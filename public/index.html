@@ -12,6 +12,7 @@
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://www.zkralec.dev/" />
     <meta property="og:site_name" content="Zachary Kralec" />
+    <meta property="og:locale" content="en_US" />
     <meta
       property="og:title"
       content="Zachary Kralec | Systems, Infrastructure & Automation"
@@ -55,12 +56,40 @@
     <link rel="apple-touch-icon" href="%PUBLIC_URL%/images/logo.png" />
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
     <title>Zachary Kralec | Systems, Infrastructure & Automation</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Zachary Kralec",
+        "url": "https://www.zkralec.dev/",
+        "sameAs": [
+          "https://github.com/zkralec",
+          "https://www.linkedin.com/in/zachary-kralec-8b5a7a263/"
+        ],
+        "alumniOf": {
+          "@type": "CollegeOrUniversity",
+          "name": "St. Mary's College of Maryland"
+        }
+      }
+    </script>
   </head>
   <body>
-    <noscript
-      >Zachary Kralec — Systems & Automation Analyst. Enable JavaScript to
-      explore the portfolio, or contact zkralec@icloud.com.</noscript
-    >
+    <noscript>
+      <p>
+        Zachary Kralec — Systems & Automation Analyst. Enable JavaScript to
+        explore the portfolio, or use the links below.
+      </p>
+      <ul>
+        <li><a href="/Zachary-Kralec-Resume.pdf">Resume (PDF)</a></li>
+        <li><a href="https://github.com/zkralec">GitHub</a></li>
+        <li>
+          <a href="https://www.linkedin.com/in/zachary-kralec-8b5a7a263/"
+            >LinkedIn</a
+          >
+        </li>
+        <li><a href="mailto:zkralec@icloud.com">zkralec@icloud.com</a></li>
+      </ul>
+    </noscript>
     <div id="root"></div>
   </body>
 </html>
