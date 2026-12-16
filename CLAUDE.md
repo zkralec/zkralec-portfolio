@@ -3,6 +3,8 @@
 Astro 7 + React 19 islands + Tailwind 4 + MDX content. Islands today: the nav menu and the
 screenshot gallery; the redesign adds an R3F hero.
 Check before saying done: `npm run check && npm run build && npm run test:e2e`
+Project skills aren't committed. If `.claude/skills/` is missing or empty, restore them from
+skills-lock.json: `npx skills install --agent claude-code`
 
 ## Scroll: native only, no exceptions
 

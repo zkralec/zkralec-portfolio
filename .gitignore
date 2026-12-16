@@ -29,4 +29,8 @@
 # Local agent configuration and keys; never part of the public portfolio.
 /config/
 
+# Agent skills, installed from skills-lock.json: npx skills install --agent claude-code
+/.agents/
+/.claude/skills/
+
 npm-debug.log*
