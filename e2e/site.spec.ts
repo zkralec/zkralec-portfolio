@@ -371,9 +371,8 @@ test.describe('native scroll on a touch screen', () => {
       expect(at).toEqual({ x: 0, y: 0 });
 
       // Chrome's synthetic touch gesture goes through the real input pipeline, so a
-      // touchmove listener that cancels it would stop the scroll. On Linux it is injected
-      // into the headless window, which stays 800 x 600 whatever the emulated viewport, so
-      // the whole swipe must stay inside that box or it is dropped.
+      // touchmove listener that cancels it would stop the scroll. It works in headless
+      // Chromium on macOS but never scrolls on Linux (cause unknown), so CI runs on macOS.
       const cdp = await page.context().newCDPSession(page);
       for (let swipe = 0; swipe < 2; swipe++) {
         // A finger dragged 300 px up the screen; a negative yDistance scrolls down.
