@@ -16,7 +16,9 @@ skills-lock.json: `npx skills install --agent claude-code`
 - ALLOWED: CSS scroll-driven animations inside @supports; IntersectionObserver / whileInView
   triggers that play at their own speed; a fixed scene driven by native scrollY (read only);
   sticky labels; native cross-document view transitions.
-- Animate only transform, opacity and filter.
+- Continuous, scroll-linked and entrance animation uses only transform, opacity and filter.
+  Short hover and focus transitions (<= 200 ms) on color, background-color and border-color
+  are fine.
 - Enforced in three places: `nativeScrollOnly` in eslint.config.js, the PreToolUse hook
   `.claude/hooks/native-scroll-guard.mjs` (runs those ESLint rules on every edit), and the
   "native scroll only" tests in e2e/site.spec.ts. A blocked edit means change the approach.
