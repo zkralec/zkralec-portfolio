@@ -1,0 +1,48 @@
+# The same checks CLAUDE.md asks for before "done". Claude's edit hooks don't see changes made
+# through the shell or by hand; this run does.
+name: CI
+
+on:
+  push:
+    branches: [main, redesign]
+  pull_request:
+    branches: [main, redesign]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - run: npm run check
+
+      - run: npm run build
+
+      # Builds again with the test-only fixture pages (E2E_FIXTURES=1) and serves that build.
+      - run: npm run test:e2e
+
+      - name: Upload Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-test-results
+          path: test-results/
+          retention-days: 7
