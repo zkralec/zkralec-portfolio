@@ -27,6 +27,8 @@
   html {
     scroll-behavior: smooth;
     scroll-padding-top: 100px;
+    /* Keeps the page from shifting sideways when the gallery dialog hides the body's overflow. */
+    scrollbar-gutter: stable;
   }
   body {
     margin: 0;
