@@ -22,9 +22,9 @@ npm run check      # astro check (types and content schemas), ESLint, Prettier
 npm run test:e2e   # Playwright against the production build
 ```
 
-The first run of `test:e2e` needs a browser: `npx playwright install chromium`. The end-to-end tests cover section navigation, page metadata, the resume PDF and image URLs, contact links, the mobile menu, the screenshot gallery, the page without JavaScript, the reveal motion, and the native-scroll rule.
+The first run of `test:e2e` needs a browser: `npx playwright install chromium`. The end-to-end tests cover section navigation, page metadata, the resume PDF and image URLs, the Request Resume fallback, contact links, the mobile menu, the screenshot gallery, the page without JavaScript, the reveal motion, and the native-scroll rule. States the real content never renders, such as the resume fallback, are test-only pages in `e2e/fixtures/`; only the Playwright build routes them (`E2E_FIXTURES=1`).
 
-Scrolling stays native: no smooth-scroll libraries, scroll pinning, scroll-snap, or wheel listeners. ESLint rejects them in `src/`, and the end-to-end tests check the built page.
+Scrolling stays native: no smooth-scroll libraries, scroll pinning, scroll-snap, wheel listeners, or non-passive touchmove listeners. ESLint rejects them in `src/`, and the end-to-end tests check the built page: no snapping or wheel interception, and the wheel, PageDown, Space, and a touch swipe all scroll it down.
 
 ## Build
 

@@ -1,0 +1,24 @@
+---
+// Test-only page, routed only in e2e builds (see astro.config.mjs): the Contact section as it
+// renders when no current resume PDF is available (resume.href: null).
+import Contact from '../../src/components/sections/Contact.astro';
+import { getProfile } from '../../src/lib/content';
+
+const profile = await getProfile();
+---
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>Resume fallback (e2e fixture)</title>
+  </head>
+  <body>
+    <main>
+      <Contact
+        links={profile.contactLinks}
+        resume={{ ...profile.resume, href: null }}
+      />
+    </main>
+  </body>
+</html>

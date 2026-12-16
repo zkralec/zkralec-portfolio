@@ -106,6 +106,29 @@ test('resume PDF and images stay at their public URLs', async ({
   }
 });
 
+test('without a current resume PDF, the resume button asks for one by email', async ({
+  page,
+}) => {
+  // A test-only page renders the Contact section with resume.href: null; see
+  // e2e/fixtures/resume-fallback.astro.
+  await page.goto('/__e2e/resume-fallback/');
+  await expect(
+    page.getByRole('link', { name: /request resume/i }),
+  ).toHaveAttribute(
+    'href',
+    'mailto:zkralec@icloud.com?subject=Resume%20request',
+  );
+  await expect(
+    page.getByRole('link', { name: /download resume/i }),
+  ).toHaveCount(0);
+  await expect(page.locator('a[download], a[href$=".pdf"]')).toHaveCount(0);
+  await expect(
+    page.getByText(
+      'Resume download is being updated. Please email me for a current copy.',
+    ),
+  ).toBeVisible();
+});
+
 test('contact links work and links that open a new tab are protected', async ({
   page,
 }) => {
@@ -276,4 +299,90 @@ test('native scroll only: no scroll-snap and nothing can intercept the wheel', a
   expect(wheel.filter((listener) => !listener.passive)).toEqual([]);
 
   expect(errors).toEqual([]);
+});
+
+// Pages whose scrolling is tested end to end. Add each case-study page here as it ships.
+const scrollPages = ['/'];
+
+/** Opens `path` once its client:load islands have hydrated and attached their listeners. */
+async function openHydrated(page: Page, path: string) {
+  await page.goto(path);
+  await expect(page.locator('astro-island[client="load"][ssr]')).toHaveCount(0);
+}
+
+/** The scroll position once it has held still for five frames (scrolling may animate). */
+function settledScroll(page: Page) {
+  return page.evaluate(async () => {
+    let last = { x: -1, y: -1 };
+    let still = 0;
+    while (still < 5) {
+      await new Promise(requestAnimationFrame);
+      const now = { x: window.scrollX, y: window.scrollY };
+      still = now.x === last.x && now.y === last.y ? still + 1 : 0;
+      last = now;
+    }
+    return last;
+  });
+}
+
+/** Expects the page to settle further down than `from`, never sideways; returns that spot. */
+async function expectScrolledDown(page: Page, from: { x: number; y: number }) {
+  await expect
+    .poll(() => page.evaluate(() => window.scrollY))
+    .toBeGreaterThan(from.y);
+  const to = await settledScroll(page);
+  expect(to.y).toBeGreaterThan(from.y);
+  expect(to.x).toBe(0);
+  return to;
+}
+
+for (const path of scrollPages) {
+  test(`native scroll only: wheel, PageDown and Space each scroll ${path} down`, async ({
+    page,
+  }) => {
+    await openHydrated(page, path);
+    const { width, height } = page.viewportSize()!;
+    await page.mouse.move(width / 2, height / 2);
+    let at = await settledScroll(page);
+    expect(at).toEqual({ x: 0, y: 0 });
+
+    await page.mouse.wheel(0, 500);
+    at = await expectScrolledDown(page, at);
+    await page.keyboard.press('PageDown');
+    at = await expectScrolledDown(page, at);
+    await page.keyboard.press('Space');
+    await expectScrolledDown(page, at);
+  });
+}
+
+test.describe('native scroll on a touch screen', () => {
+  test.use({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+  });
+
+  for (const path of scrollPages) {
+    test(`native scroll only: touch swipes scroll ${path} down`, async ({
+      page,
+    }) => {
+      await openHydrated(page, path);
+      let at = await settledScroll(page);
+      expect(at).toEqual({ x: 0, y: 0 });
+
+      // Chrome's synthetic touch gesture goes through the real input pipeline, so a
+      // touchmove listener that cancels it would stop the scroll.
+      const cdp = await page.context().newCDPSession(page);
+      for (let swipe = 0; swipe < 2; swipe++) {
+        // A finger dragged 400 px up the screen; a negative yDistance scrolls down.
+        await cdp.send('Input.synthesizeScrollGesture', {
+          x: 195,
+          y: 600,
+          yDistance: -400,
+          gestureSourceType: 'touch',
+        });
+        at = await expectScrolledDown(page, at);
+      }
+    });
+  }
 });

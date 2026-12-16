@@ -18,8 +18,10 @@ export default defineConfig({
   // Tests run against the static production build, not the dev server.
   // --ignore-lock keeps `astro preview` in the foreground: Astro 7 otherwise moves it to the
   // background when an AI agent runs it, and Playwright would see the command exit.
+  // E2E_FIXTURES=1 adds the test-only pages in e2e/fixtures/ (see astro.config.mjs).
   webServer: {
     command: `npm run build && npm run preview -- --host 127.0.0.1 --port ${port} --ignore-lock`,
+    env: { E2E_FIXTURES: '1' },
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
