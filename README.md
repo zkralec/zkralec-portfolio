@@ -2,68 +2,71 @@
 
 Source for [zkralec.dev](https://www.zkralec.dev/), the personal portfolio of Zachary Kralec. It covers enterprise IT, Microsoft 365, infrastructure, security, and workflow automation work, led by a case study of a CMMC software, services, and hardware audit program.
 
-Built with React (Create React App), Tailwind CSS, and Framer Motion. It's a single page with fragment-link navigation, so it needs no server-side routing.
+Built with Astro 7 (static output), Tailwind CSS 4, MDX content collections, and two small React islands: the navigation menu and the screenshot gallery. It's a single page with fragment-link navigation, so it needs no server-side routing.
 
 ## Run it locally
 
-Requires Node.js and npm.
+Requires Node.js 22.23.4 or later (`.nvmrc` pins 24) and npm.
 
 ```sh
 npm ci
-npm start
+npm run dev
 ```
 
-The dev server opens at `http://localhost:3000`.
+The dev server opens at `http://localhost:4321`.
 
 ## Checks
 
 ```sh
-npm run lint
-CI=true npm test -- --watchAll=false --runInBand
+npm run check      # astro check (types and content schemas), ESLint, Prettier
+npm run test:e2e   # Playwright against the production build
 ```
 
-The tests cover section navigation, the mobile menu, contact and resume links, and the screenshot gallery.
+The first run of `test:e2e` needs a browser: `npx playwright install chromium`. The end-to-end tests cover section navigation, page metadata, the resume PDF and image URLs, contact links, the mobile menu, the screenshot gallery, the page without JavaScript, the reveal motion, and the native-scroll rule.
+
+Scrolling stays native: no smooth-scroll libraries, scroll pinning, scroll-snap, or wheel listeners. ESLint rejects them in `src/`, and the end-to-end tests check the built page.
 
 ## Build
 
 ```sh
 npm run build
+npm run preview
 ```
 
-This writes a static site to `build/`, which expects to be served from the domain root (`/`). To preview the production build locally:
-
-```sh
-python3 -m http.server 4174 --bind 127.0.0.1 --directory build
-```
-
-Then open `http://127.0.0.1:4174`.
+`build` writes the static site to `dist/`, which expects to be served from the domain root (`/`). `preview` serves it at `http://localhost:4321`. Vercel builds it as an Astro project (`vercel.json`).
 
 ## Where things live
 
-| Path | What it holds |
-| --- | --- |
-| `src/data/portfolioData.js` | All page content: navigation, case study, projects, experience, education, skills, contact links, resume path |
-| `src/components/` | One component per section, plus the navigation, resume button, and accessible screenshot gallery |
-| `src/index.css`, `src/App.css`, `tailwind.config.js` | Theme, typography, layout, focus states, and reduced-motion rules |
-| `public/index.html`, `public/manifest.json` | Page title, description, canonical URL, and social preview tags |
-| `public/Zachary-Kralec-Resume.pdf` | The resume served by the Download Resume buttons |
-| `public/images/` | Screenshots, logos, and the 1200 × 630 social preview image |
-| `scripts/social-preview.html` | Editable source for the social preview image |
-| `docs/LOCAL_REVIEW.md` | Notes from the September 2026 accessibility and browser review |
+| Path                                     | What it holds                                                                                                              |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `src/content/profile.yaml`               | Navigation, hero, contact links, resume path, education, certification                                                     |
+| `src/content/experience.yaml`            | Roles, newest first by `order`                                                                                             |
+| `src/content/tech-stack.yaml`            | Skill groups                                                                                                               |
+| `src/content/projects/*.mdx`             | The case study (`kind: featured`), professional systems (`system`) and personal work (`work`); the body is the description |
+| `src/content.config.ts`                  | Schemas for every content file; the build fails on a missing or misspelled field                                           |
+| `src/components/sections/`, `src/pages/` | One Astro component per section, composed in `src/pages/index.astro`                                                       |
+| `src/components/islands/`                | The React navigation menu and accessible screenshot gallery                                                                |
+| `src/styles/`, `src/scripts/reveal.ts`   | Theme, typography, layout, focus states, and reduced-motion rules; the scroll-reveal motion                                |
+| `src/layouts/BaseLayout.astro`           | Page title, description, canonical URL, social preview tags, structured data, fonts                                        |
+| `astro.config.mjs`                       | Site URL, integrations, and the self-hosted fonts (Astro Fonts API)                                                        |
+| `public/Zachary-Kralec-Resume.pdf`       | The resume served by the Download Resume buttons                                                                           |
+| `public/images/`                         | Screenshots, logos, and the 1200 × 630 social preview image                                                                |
+| `scripts/social-preview.html`            | Editable source for the social preview image                                                                               |
+| `docs/LOCAL_REVIEW.md`                   | Notes from the September 2026 accessibility and browser review                                                             |
 
-Most content changes only touch `src/data/portfolioData.js`.
+Most content changes only touch `src/content/`.
 
 ## CMMC screenshots
 
 The case-study gallery uses sanitized screenshots with sensitive fields redacted. When replacing one:
 
 - Keep every redaction intact.
-- Match it to its entry in `cmmcScreenshots` by the screen's visible title.
+- Match it to its entry in `screenshots` in `src/content/projects/cmmc-audit.mdx` by the screen's visible title.
 - Update that entry's `width` and `height` if the image size changes, so the layout doesn't shift while it loads.
 
-| Screen | File in `public/images/` | Implementation |
-| --- | --- | --- |
-| Control review | `cmmc-control-overview.png` | Local Python application |
-| Device, Software, & Service Findings | `cmmc-findings-detail.png` | Microsoft 365 pilot |
-| Catalog Bulk Review | `cmmc-bulk-review.png` | Microsoft 365 pilot |
-| Audit history | `cmmc-audit-history.png` | Local Python application |
+| Screen                               | File in `public/images/`    | Implementation           |
+| ------------------------------------ | --------------------------- | ------------------------ |
+| Control review                       | `cmmc-control-overview.png` | Local Python application |
+| Device, Software, & Service Findings | `cmmc-findings-detail.png`  | Microsoft 365 pilot      |
+| Catalog Bulk Review                  | `cmmc-bulk-review.png`      | Microsoft 365 pilot      |
+| Audit history                        | `cmmc-audit-history.png`    | Local Python application |

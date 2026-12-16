@@ -1,11 +1,16 @@
-function SectionHeading({ eyebrow, title, description, id }) {
-  return (
-    <div className="section-heading">
-      <p className="eyebrow">{eyebrow}</p>
-      <h2 id={id}>{title}</h2>
-      {description && <p className="section-description">{description}</p>}
-    </div>
-  );
+---
+interface Props {
+  eyebrow: string;
+  title: string;
+  description?: string;
+  id: string;
 }
 
-export default SectionHeading;
+const { eyebrow, title, description, id } = Astro.props;
+---
+
+<div class="section-heading">
+  <p class="eyebrow">{eyebrow}</p>
+  <h2 id={id}>{title}</h2>
+  {description && <p class="section-description">{description}</p>}
+</div>

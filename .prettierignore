@@ -1,0 +1,13 @@
+dist/
+.astro/
+build/
+public/
+config/
+.agents/
+.claude/
+.continue/
+playwright-report/
+test-results/
+package-lock.json
+skills-lock.json
+docs/

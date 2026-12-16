@@ -1,0 +1,88 @@
+---
+kind: featured
+order: 1
+eyebrow: 01 / Featured case study
+title: CMMC Software, Services & Hardware Audit Program
+subtitle: From endpoint inventory to reviewable audit evidence.
+metrics:
+  - value: 100+
+    label: endpoints evaluated
+  - value: < 30 min
+    label: to evaluate the endpoint set
+  - value: 20+ hours
+    label: of manual software & service review replaced
+problem: Software and service review meant working through exported inventory, checking approved items, and documenting decisions by hand. Recurring reviews needed a way to reuse those decisions and retain the evidence behind them.
+constraints: Work from PDQ Connect exports, cover device, software, service, and hardware information, and preserve traceability across imports. Keep unapproved and waiting-for-approval items visible, with a documented business need and approval record.
+design: I designed an import, classification, and review workflow that compares inventory with approved baselines. Prevalence analysis helps prioritize findings; reusable decisions and bulk review reduce repeated work. Import history and searchable evidence exports keep the review traceable.
+stack:
+  - Python
+  - PowerShell
+  - Power Apps
+  - Power Automate
+  - Microsoft Lists
+  - SharePoint Online
+  - PDQ Connect
+implementations:
+  - label: Implementation 01
+    title: Local Python application
+    description: Import and transform PDQ Connect exports, review classifications against baselines, retain import snapshots and persistent audit records, and produce formatted, searchable evidence exports.
+  - label: Implementation 02
+    title: Microsoft 365 pilot
+    description: Extend the workflow through Power Apps, Power Automate, and Microsoft Lists. Connect individual findings to review history and support documented bulk decisions across related catalog items.
+scope: The evaluation results describe the audit workflow. The Microsoft 365 implementation is a pilot; its interface and features do not imply an enterprise-wide rollout.
+demonstrates: Data transformation, baseline comparison, review workflow design, Microsoft 365 integration, and evidence retention—all tied to an actual IT compliance review process.
+architectureSteps:
+  - step: '01'
+    title: Import
+    detail: Transform PDQ Connect exports into device, software, service, and hardware records.
+  - step: '02'
+    title: Compare
+    detail: Check approved baselines, flag unapproved items, and identify how widely findings occur.
+  - step: '03'
+    title: Review
+    detail: Record business need, approver, decision date, and evidence; reuse decisions individually or in bulk.
+  - step: '04'
+    title: Retain
+    detail: Keep import history and audit records, then export searchable evidence for recurring reviews.
+# Only enable an entry after its sanitized source has been supplied and visually identified.
+# Never substitute an unsanitized image or recreate the interface from the brief.
+screenshots:
+  - id: control-overview
+    title: Control review
+    implementation: Local Python application
+    src: /images/cmmc-control-overview.png
+    available: true
+    width: 1711
+    height: 919
+    alt: CMMC Control review overview with workload summary cards, device attention priorities, a classification chart, and evidence export controls. Sensitive fields are redacted.
+    caption: Overview dashboard surfacing review workload, device attention priorities, current classifications, and evidence exports.
+  - id: findings-detail
+    title: Device, Software, & Service Findings
+    implementation: Microsoft 365 pilot
+    src: /images/cmmc-findings-detail.png
+    available: true
+    width: 1708
+    height: 920
+    alt: Microsoft 365 Device, Software, & Service Findings screen with inventory filters, review status, decision source, and approval details. Sensitive fields are redacted.
+    caption: Microsoft 365 findings view connecting individual device evidence to approval status, business need, and review history.
+  - id: bulk-review
+    title: Catalog Bulk Review
+    implementation: Microsoft 365 pilot
+    src: /images/cmmc-bulk-review.png
+    available: true
+    width: 1706
+    height: 922
+    alt: Microsoft 365 Catalog Bulk Review screen with catalog filters, prevalence sorting, multi-item selection, approval fields, and a review-changes step. Sensitive fields are redacted.
+    caption: Bulk-review workflow for applying documented, reusable decisions to related catalog findings.
+  - id: audit-history
+    title: Audit history
+    implementation: Local Python application
+    src: /images/cmmc-audit-history.png
+    available: true
+    width: 1708
+    height: 921
+    alt: CMMC Audit history screen with retained import snapshots, report filenames, device and review counts, and a persistent decision log. Sensitive fields are redacted.
+    caption: Persistent import snapshots and decision history preserve traceability across recurring audit cycles.
+---
+
+An enterprise audit and compliance workflow built around PDQ Connect data, approved baselines, documented decisions, and persistent evidence. The project evolved from a local Python application into a Microsoft 365 pilot.

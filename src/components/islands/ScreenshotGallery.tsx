@@ -1,11 +1,26 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
-function ScreenshotGallery({ images }) {
-  const [active, setActive] = useState(null);
+export interface Screenshot {
+  id: string;
+  title: string;
+  implementation: string;
+  src: string;
+  width: number;
+  height: number;
+  alt: string;
+  caption: string;
+}
+
+export default function ScreenshotGallery({
+  images,
+}: {
+  images: Screenshot[];
+}) {
+  const [active, setActive] = useState<number | null>(null);
   const [zoomed, setZoomed] = useState(false);
-  const dialogRef = useRef(null);
-  const triggerRef = useRef(null);
-  const closeRef = useRef(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
   const captionId = useId();
   const helpId = useId();
@@ -13,8 +28,8 @@ function ScreenshotGallery({ images }) {
   const isOpen = active !== null;
 
   useEffect(() => {
-    if (!isOpen) return undefined;
     const dialog = dialogRef.current;
+    if (!isOpen || !dialog) return undefined;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     if (!dialog.open) dialog.showModal();
@@ -32,8 +47,10 @@ function ScreenshotGallery({ images }) {
     setZoomed(false);
     triggerRef.current?.focus();
   };
-  const move = (direction) => {
-    setActive((index) => (index + direction + images.length) % images.length);
+  const move = (direction: number) => {
+    setActive(
+      (index) => ((index ?? 0) + direction + images.length) % images.length,
+    );
     setZoomed(false);
   };
 
@@ -86,6 +103,8 @@ function ScreenshotGallery({ images }) {
           </figure>
         ))}
       </div>
+      {/* Clicking the backdrop closes the dialog; keyboard users have Escape and Close. */}
+      {/* eslint-disable-next-line jsx-a11y-x/no-noninteractive-element-interactions */}
       <dialog
         ref={dialogRef}
         className="image-dialog"
@@ -100,17 +119,17 @@ function ScreenshotGallery({ images }) {
         }}
         onKeyDown={(event) => {
           if (event.key === 'Tab') {
-            const controls = event.currentTarget.querySelectorAll(
+            const controls = event.currentTarget.querySelectorAll<HTMLElement>(
               'button:not([disabled]), [href], [tabindex="0"]',
             );
             const first = controls[0];
             const last = controls[controls.length - 1];
             if (event.shiftKey && document.activeElement === first) {
               event.preventDefault();
-              last.focus();
+              last?.focus();
             } else if (!event.shiftKey && document.activeElement === last) {
               event.preventDefault();
-              first.focus();
+              first?.focus();
             }
           }
           if (!zoomed && event.key === 'ArrowRight') {
@@ -140,8 +159,10 @@ function ScreenshotGallery({ images }) {
                 Close <span aria-hidden="true">×</span>
               </button>
             </div>
+            {/* At actual size this region scrolls, so it must take keyboard focus. */}
             <div
               className={`dialog-image${zoomed ? ' is-zoomed' : ''}`}
+              // eslint-disable-next-line jsx-a11y-x/no-noninteractive-tabindex
               tabIndex={0}
               role="region"
               aria-label="Screenshot view"
@@ -174,7 +195,7 @@ function ScreenshotGallery({ images }) {
                 {zoomed ? 'Fit image' : 'Actual size'}
               </button>
               <p aria-live="polite" aria-atomic="true">
-                {active + 1} / {images.length}
+                {(active ?? 0) + 1} / {images.length}
               </p>
               <button
                 className="button button-secondary"
@@ -197,5 +218,3 @@ function ScreenshotGallery({ images }) {
     </div>
   );
 }
-
-export default ScreenshotGallery;

@@ -1,18 +1,22 @@
-function ArchitectureDiagram({ steps }) {
-  return (
-    <ol className="workflow" aria-label="Audit workflow">
-      {steps.map((step) => (
-        <li key={step.step}>
-          <div className="workflow-top">
-            <span className="small-label accent">{step.step}</span>
-            <span aria-hidden="true">→</span>
-          </div>
-          <h4>{step.title}</h4>
-          <p>{step.detail}</p>
-        </li>
-      ))}
-    </ol>
-  );
+---
+import type { ProjectOf } from '../../lib/content';
+
+interface Props {
+  steps: ProjectOf<'featured'>['data']['architectureSteps'];
 }
 
-export default ArchitectureDiagram;
+const { steps } = Astro.props;
+---
+
+<ol class="workflow" aria-label="Audit workflow">
+  {steps.map((step) => (
+    <li>
+      <div class="workflow-top">
+        <span class="small-label accent">{step.step}</span>
+        <span aria-hidden="true">→</span>
+      </div>
+      <h4>{step.title}</h4>
+      <p>{step.detail}</p>
+    </li>
+  ))}
+</ol>

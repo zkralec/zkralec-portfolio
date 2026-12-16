@@ -1,49 +1,53 @@
-import Reveal from './Reveal';
-import SectionHeading from './SectionHeading';
+---
+import type { Profile, SkillGroup } from '../../lib/content';
+import Reveal from '../ui/Reveal.astro';
+import SectionHeading from '../ui/SectionHeading.astro';
 
-function TechStackSection({ categories, certification }) {
-  return (
-    <section
-      id="skills"
-      className="section"
-      aria-labelledby="skills-title"
-      tabIndex={-1}
-    >
-      <div className="container section-split">
-        <Reveal>
-          <SectionHeading
-            id="skills-title"
-            eyebrow="05 / Skills & certification"
-            title="A focused technical toolkit."
-            description="Tools and practices used across operational IT, administrative automation, and personal infrastructure projects."
-          />
-          <div className="certification">
-            <span className="cert-mark" aria-hidden="true">
-              S+
-            </span>
-            <div>
-              <p>{certification.name}</p>
-              <time dateTime={certification.date}>{certification.earned}</time>
-            </div>
-          </div>
-        </Reveal>
-        <div className="skills-list">
-          {categories.map((group) => (
-            <Reveal key={group.category}>
-              <div className="skill-group">
-                <h3>{group.category}</h3>
-                <ul>
-                  {group.items.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-              </div>
-            </Reveal>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
+interface Props {
+  categories: SkillGroup[];
+  certification: Profile['certification'];
 }
 
-export default TechStackSection;
+const { categories, certification } = Astro.props;
+---
+
+<section
+  id="skills"
+  class="section"
+  aria-labelledby="skills-title"
+  tabindex="-1"
+>
+  <div class="container section-split">
+    <Reveal>
+      <SectionHeading
+        id="skills-title"
+        eyebrow="05 / Skills & certification"
+        title="A focused technical toolkit."
+        description="Tools and practices used across operational IT, administrative automation, and personal infrastructure projects."
+      />
+      <div class="certification">
+        <span class="cert-mark" aria-hidden="true">
+          S+
+        </span>
+        <div>
+          <p>{certification.name}</p>
+          <time datetime={certification.date}>{certification.earned}</time>
+        </div>
+      </div>
+    </Reveal>
+    <div class="skills-list">
+      {categories.map((group) => (
+        <Reveal>
+          <div class="skill-group">
+            <h3>{group.category}</h3>
+            <ul>
+              {group.items.map((item) => (
+                <li>{item}</li>
+              ))}
+            </ul>
+          </div>
+        </Reveal>
+      ))}
+    </div>
+  </div>
+</section>

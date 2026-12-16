@@ -1,17 +1,20 @@
-function ResumeLink({ resume, className = 'button button-secondary' }) {
-  return resume.href ? (
-    <a
-      className={className}
-      href={resume.href}
-      download="Zachary-Kralec-Resume.pdf"
-    >
-      Download Resume <span aria-hidden="true">↓</span>
-    </a>
-  ) : (
-    <a className={className} href={resume.requestHref}>
-      Request Resume <span aria-hidden="true">↗</span>
-    </a>
-  );
+---
+import type { Profile } from '../../lib/content';
+
+interface Props {
+  resume: Profile['resume'];
+  class?: string;
 }
 
-export default ResumeLink;
+const { resume, class: className = 'button button-secondary' } = Astro.props;
+---
+
+{resume.href ? (
+  <a class={className} href={resume.href} download="Zachary-Kralec-Resume.pdf">
+    Download Resume <span aria-hidden="true">↓</span>
+  </a>
+) : (
+  <a class={className} href={resume.requestHref}>
+    Request Resume <span aria-hidden="true">↗</span>
+  </a>
+)}

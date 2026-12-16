@@ -1,0 +1,69 @@
+---
+import { Font } from 'astro:assets';
+import '../styles/global.css';
+
+const title = 'Zachary Kralec | Systems, Infrastructure & Automation';
+const description =
+  'Portfolio of Zachary Kralec, a systems and automation analyst building enterprise IT, Microsoft 365, infrastructure, security, and compliance workflows.';
+const twitterDescription =
+  'Enterprise IT, Microsoft 365, infrastructure, security, and compliance workflows. Explore Zachary Kralec’s professional systems and automation work.';
+const imageAlt =
+  'Zachary Kralec — Systems & Automation Analyst. Infrastructure, Microsoft 365, Security & Workflow Automation.';
+
+const canonical = new URL(Astro.url.pathname, Astro.site).href;
+const socialImage = new URL('/images/social-preview.png', Astro.site).href;
+
+const person = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: 'Zachary Kralec',
+  url: canonical,
+  sameAs: [
+    'https://github.com/zkralec',
+    'https://www.linkedin.com/in/zachary-kralec-8b5a7a263/',
+  ],
+  alumniOf: {
+    '@type': 'CollegeOrUniversity',
+    name: "St. Mary's College of Maryland",
+  },
+};
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0d1219" />
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:site_name" content="Zachary Kralec" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={socialImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={imageAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={twitterDescription} />
+    <meta name="twitter:image" content={socialImage} />
+    <meta name="twitter:image:alt" content={imageAlt} />
+    <link rel="icon" href="/images/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/images/logo.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <Font cssVariable="--font-manrope" preload={[{ weight: 400 }]} />
+    <Font cssVariable="--font-space-grotesk" preload={[{ weight: 500 }]} />
+    <title>{title}</title>
+    <script type="application/ld+json" set:html={JSON.stringify(person)} />
+  </head>
+  <body>
+    <slot />
+    <script>
+      import '../scripts/reveal';
+    </script>
+  </body>
+</html>

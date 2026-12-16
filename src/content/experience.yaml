@@ -1,0 +1,48 @@
+- id: rmc-corporate-it-analyst
+  order: 1
+  company: Resource Management Concepts Inc.
+  role: Corporate IT Analyst | Automation Systems
+  start: 2025-09
+  startLabel: September 2025
+  end: null
+  endLabel: Present
+  location: Lexington Park, Maryland
+  details:
+    - Enterprise IT support across Windows, Microsoft 365, Active Directory, Entra ID, applications, servers, endpoints, and networks.
+    - Develop a modern SharePoint Online intranet to replace a classic/on-prem site, building reusable SharePoint Framework (SPFx) web parts with React, TypeScript, and SCSS for employee resources, company information, and staff directories.
+    - Integrated published SharePoint News through SharePoint REST APIs using SPHttpClient, displaying current announcements and banner images in custom homepage components; tested and refined functionality in SharePoint.
+    - Develop Python, PowerShell, Power Apps, and Power Automate solutions for inventory, audit, remediation, update, and device lifecycle workflows.
+    - Support Tenable Nessus remediation and validation, Exchange Online migration, and Windows 11 imaging and troubleshooting; gain pilot exposure to Entra ID and Intune.
+- id: rmc-it-intern
+  order: 2
+  company: Resource Management Concepts Inc.
+  role: Information Technology Intern | Automation
+  start: 2025-06
+  startLabel: June 2025
+  end: 2025-08
+  endLabel: August 2025
+  details:
+    - Automated endpoint inventory, software auditing, device-name and user extraction, and recurring administrative tasks with PowerShell.
+    - Supported Windows deployment, server hardware, and a three-node Proxmox/Linux virtualization environment.
+- id: ltn-software-engineering-intern
+  order: 3
+  company: LTN Global Communications Inc.
+  role: Software Engineering Intern | QA Automation
+  start: 2024-05
+  startLabel: May 2024
+  end: 2024-08
+  endLabel: August 2024
+  details:
+    - Built Python test automation that reduced video-test execution time by approximately 50%, and maintained GitLab CI/CD pipelines.
+    - Tested and troubleshot across more than 15 systems and documented more than 50 TestRail cases.
+- id: sinclair-business-systems-intern
+  order: 4
+  company: Sinclair Inc.
+  role: Business Systems Analyst Intern
+  start: 2023-06
+  startLabel: June 2023
+  end: 2023-08
+  endLabel: August 2023
+  details:
+    - Participated in stakeholder meetings and requirements gathering, and built a working prototype for centralized employee training.
+    - Proposed more than 20 ServiceNow enhancements.

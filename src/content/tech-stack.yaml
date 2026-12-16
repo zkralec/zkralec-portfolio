@@ -1,0 +1,46 @@
+- id: systems-infrastructure
+  order: 1
+  category: Systems & Infrastructure
+  items:
+    - Windows 10/11
+    - Linux
+    - Active Directory
+    - Entra ID (pilot)
+    - Microsoft 365
+    - SharePoint Online
+    - Proxmox
+    - Docker
+    - Networking
+    - Endpoint imaging
+- id: automation-development
+  order: 2
+  category: Automation & Development
+  items:
+    - SharePoint Framework (SPFx)
+    - React
+    - TypeScript
+    - JavaScript
+    - SCSS
+    - SharePoint REST APIs
+    - SPHttpClient
+    - Python
+    - PowerShell
+    - Bash
+    - SQL
+    - REST APIs
+    - Power Apps
+    - Power Automate
+    - Microsoft Lists
+    - Git
+    - GitLab CI/CD
+- id: security
+  order: 3
+  category: Security
+  items:
+    - Tenable Nessus
+    - BitLocker
+    - Duo MFA
+    - Vulnerability remediation
+    - CMMC support
+    - Compliance evidence
+    - Audit documentation

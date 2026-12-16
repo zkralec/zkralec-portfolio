@@ -1,0 +1,53 @@
+---
+import Navigation from '../components/islands/Navigation';
+import Capabilities from '../components/sections/Capabilities.astro';
+import Contact from '../components/sections/Contact.astro';
+import Education from '../components/sections/Education.astro';
+import Experience from '../components/sections/Experience.astro';
+import FeaturedProject from '../components/sections/FeaturedProject.astro';
+import Footer from '../components/sections/Footer.astro';
+import Hero from '../components/sections/Hero.astro';
+import ProjectGrid from '../components/sections/ProjectGrid.astro';
+import TechStack from '../components/sections/TechStack.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import {
+  getExperience,
+  getProfile,
+  getProjects,
+  getTechStack,
+} from '../lib/content';
+
+const profile = await getProfile();
+const [featured] = await getProjects('featured');
+if (!featured)
+  throw new Error('Add a project with kind: featured in src/content/projects');
+const systems = await getProjects('system');
+const work = await getProjects('work');
+const experience = await getExperience();
+const techStack = await getTechStack();
+---
+
+<BaseLayout>
+  <div class="app-shell">
+    <a class="skip-link" href="#main-content">
+      Skip to content
+    </a>
+    <Navigation client:load items={profile.nav} />
+    <main id="main-content" tabindex="-1">
+      <Hero
+        hero={profile.hero}
+        notes={profile.heroNotes}
+        links={profile.contactLinks}
+        resume={profile.resume}
+      />
+      <FeaturedProject project={featured} />
+      <Capabilities areas={systems} />
+      <ProjectGrid projects={work} />
+      <Experience roles={experience} />
+      <Education education={profile.education} />
+      <TechStack categories={techStack} certification={profile.certification} />
+      <Contact links={profile.contactLinks} resume={profile.resume} />
+    </main>
+    <Footer />
+  </div>
+</BaseLayout>

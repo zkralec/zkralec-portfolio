@@ -1,0 +1,57 @@
+- id: main
+  nav:
+    - label: Introduction
+      href: '#top'
+    - label: Case Study
+      href: '#cmmc-audit'
+    - label: Systems
+      href: '#professional-systems'
+    - label: Personal Work
+      href: '#selected-work'
+    - label: Experience
+      href: '#experience'
+    - label: Skills
+      href: '#skills'
+    - label: Contact
+      href: '#contact'
+  contactLinks:
+    - label: Email
+      value: zkralec@icloud.com
+      href: mailto:zkralec@icloud.com
+    - label: GitHub
+      value: github.com/zkralec
+      href: https://github.com/zkralec
+    - label: LinkedIn
+      value: Zachary Kralec
+      href: https://www.linkedin.com/in/zachary-kralec-8b5a7a263/
+  # The M365 resume with the preferred RMC titles is served at the original public resume URL.
+  resume:
+    href: /Zachary-Kralec-Resume.pdf
+    publicPath: /Zachary-Kralec-Resume.pdf
+    requestHref: mailto:zkralec@icloud.com?subject=Resume%20request
+  hero:
+    eyebrow: Zachary Kralec / Enterprise IT & internal systems
+    title: Systems & Automation Analyst
+    specialization: Infrastructure, Microsoft 365, Security & Workflow Automation
+    description: I build automation and internal systems that make enterprise IT operations faster, more reliable, and easier to audit. My work spans endpoint management, Microsoft 365, infrastructure troubleshooting, security remediation, compliance workflows, and software development.
+    primaryCta:
+      label: View Selected Work
+      href: '#cmmc-audit'
+  heroNotes:
+    - label: Systems
+      value: Windows, endpoints & Microsoft 365
+    - label: Automation
+      value: Python, PowerShell & Power Platform
+    - label: Security
+      value: Remediation, evidence & audit readiness
+  education:
+    school: St. Mary's College of Maryland
+    degree: B.S. in Computer Science
+    minor: Minor in Business
+    gpa: 3.6 / 4.0
+    graduated: 2026-05
+    graduatedLabel: May 2026
+  certification:
+    name: CompTIA Security+ CE
+    earned: Earned August 2026
+    date: 2026-08

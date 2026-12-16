@@ -133,7 +133,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-space-grotesk);
   font-size: 1.35rem;
   letter-spacing: -0.09em;
   width: 40px;
@@ -285,7 +285,7 @@
 }
 .case-intro-copy .lead {
   color: var(--ink);
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-space-grotesk);
   font-size: 1.3rem;
   line-height: 1.4;
   margin-bottom: 16px;
@@ -325,7 +325,7 @@
   padding: 0;
 }
 .results dd {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-space-grotesk);
   font-size: clamp(2.1rem, 3.8vw, 3.2rem);
   color: var(--accent);
   letter-spacing: -0.045em;
@@ -624,7 +624,7 @@
 }
 .project-number {
   color: var(--accent);
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-space-grotesk);
   font-size: 0.85rem;
 }
 .status-text {
@@ -805,7 +805,7 @@
   height: 48px;
   border: 1px solid #5f7799;
   border-radius: 5px 5px 14px 14px;
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-space-grotesk);
   color: var(--accent);
 }
 .certification p {

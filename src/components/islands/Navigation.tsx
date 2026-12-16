@@ -1,20 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
 
-function Navigation({ items }) {
+export interface NavItem {
+  label: string;
+  href: string;
+}
+
+export default function Navigation({ items }: { items: NavItem[] }) {
   const [open, setOpen] = useState(false);
-  const toggleRef = useRef(null);
-  const headerRef = useRef(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!open) return undefined;
-    const dismiss = (event) => {
+    const dismiss = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setOpen(false);
         toggleRef.current?.focus();
       }
     };
-    const outside = (event) => {
-      if (!headerRef.current?.contains(event.target)) setOpen(false);
+    const outside = (event: PointerEvent) => {
+      if (!headerRef.current?.contains(event.target as Node)) setOpen(false);
     };
     const desktop = window.matchMedia('(min-width: 1100px)');
     const resize = () => {
@@ -69,7 +74,7 @@ function Navigation({ items }) {
                 // A collapsed navigation should transfer keyboard focus to the destination.
                 if (open)
                   document
-                    .querySelector(item.href)
+                    .querySelector<HTMLElement>(item.href)
                     ?.focus({ preventScroll: true });
               }}
             >
@@ -81,5 +86,3 @@ function Navigation({ items }) {
     </header>
   );
 }
-
-export default Navigation;
