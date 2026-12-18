@@ -52,8 +52,8 @@ export default defineConfig({
     },
     {
       provider: fontProviders.google(),
-      name: 'Martian Mono',
-      cssVariable: '--font-martian-mono',
+      name: 'IBM Plex Mono',
+      cssVariable: '--font-plex-mono',
       weights: [400, 500],
       styles: ['normal'],
       subsets: ['latin'],

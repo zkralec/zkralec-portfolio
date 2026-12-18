@@ -64,12 +64,12 @@
   ); /* The brightest line: cream. */
 
   /* --------------------------------------------------------------------- Type: families */
-  /* Clash Display 500 for h1, h2 and the hero line; General Sans for everything else; Martian
+  /* Clash Display 500 for h1, h2 and the hero line; General Sans for everything else; IBM Plex
      Mono for labels and code. The display face is the one preloaded (BaseLayout.astro). */
   --font-*: initial;
   --font-display: var(--font-clash-display, sans-serif);
   --font-body: var(--font-general-sans, sans-serif);
-  --font-mono: var(--font-martian-mono, monospace);
+  --font-mono: var(--font-plex-mono, monospace);
   --default-font-family: var(--font-body);
   --default-mono-font-family: var(--font-mono);
 
