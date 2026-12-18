@@ -2,9 +2,18 @@
 import { Font } from 'astro:assets';
 import '../styles/global.css';
 
-const title = 'Zachary Kralec | Systems, Infrastructure & Automation';
-const description =
-  'Portfolio of Zachary Kralec, a systems and automation analyst building enterprise IT, Microsoft 365, infrastructure, security, and compliance workflows.';
+interface Props {
+  title?: string;
+  description?: string;
+  /** Keeps a page out of search results, such as /styleguide. */
+  noindex?: boolean;
+}
+
+const {
+  title = 'Zachary Kralec | Systems, Infrastructure & Automation',
+  description = 'Portfolio of Zachary Kralec, a systems and automation analyst building enterprise IT, Microsoft 365, infrastructure, security, and compliance workflows.',
+  noindex = false,
+} = Astro.props;
 const twitterDescription =
   'Enterprise IT, Microsoft 365, infrastructure, security, and compliance workflows. Explore Zachary Kralec’s professional systems and automation work.';
 const imageAlt =
@@ -36,6 +45,7 @@ const person = {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#15181c" />
     <meta name="description" content={description} />
+    {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonical} />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonical} />
@@ -59,6 +69,7 @@ const person = {
     <Font cssVariable="--font-clash-display" preload={[{ weight: 500 }]} />
     <Font cssVariable="--font-general-sans" />
     <Font cssVariable="--font-martian-mono" />
+    <slot name="head" />
     <title>{title}</title>
     <script type="application/ld+json" set:html={JSON.stringify(person)} />
   </head>

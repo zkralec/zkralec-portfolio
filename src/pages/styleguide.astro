@@ -1,0 +1,1677 @@
+---
+/**
+ * /styleguide: every token and component state of the design system, built from
+ * src/styles/tokens.css and the real content. Nothing here is typed twice: hex values, contrast
+ * ratios, sizes and dates are computed at build time. Kept out of search results.
+ */
+import tokensCss from '../styles/tokens.css?raw';
+import Arrow from '../components/ui/Arrow.astro';
+import DateText from '../components/ui/DateText.astro';
+import SectionHeading from '../components/ui/SectionHeading.astro';
+import SiteNav from '../components/ui/SiteNav.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { checkPairs, contrast, mixLinear, readTokens } from '../lib/color';
+import {
+  getExperience,
+  getProfile,
+  getProjects,
+  getTechStack,
+} from '../lib/content';
+import { typeset } from '../lib/typeset';
+
+const tokens = readTokens(tokensCss);
+const hex = (name: string) => {
+  const value = tokens[name];
+  if (!value?.startsWith('#')) throw new Error(`No color token ${name}`);
+  return value;
+};
+
+const profile = await getProfile();
+const [featured] = await getProjects('featured');
+const experience = await getExperience();
+const [firstSkills] = await getTechStack();
+const firstRole = experience.at(-1)!;
+
+const sections = [
+  { label: 'Color', href: '#color' },
+  { label: 'Contrast', href: '#contrast' },
+  { label: 'Type', href: '#type' },
+  { label: 'Space', href: '#space' },
+  { label: 'Motion', href: '#motion' },
+  { label: 'Components', href: '#components' },
+  { label: 'Avoid', href: '#avoid' },
+];
+
+// ------------------------------------------------------------------------------- Color
+const neutrals = [
+  ['--color-graphite', 'Page canvas'],
+  ['--color-graphite-1', 'Header, code blocks'],
+  ['--color-graphite-2', 'Panels, figure captions'],
+  ['--color-graphite-3', 'Hovered or pressed panel'],
+  ['--color-rule', 'Hairline dividers (decorative)'],
+  ['--color-rule-strong', 'A control’s border'],
+  ['--color-text', 'Primary text and headings'],
+  ['--color-text-2', 'Secondary text'],
+  ['--color-text-3', 'Labels and metadata'],
+].map(([name, use]) => ({ name, use, value: hex(name) }));
+
+// Artata's temperature scale: t = 0 is 2,500 K, t = 1 is 12,000 K.
+const kelvin = new Intl.NumberFormat('en-US');
+const ramp = [0, 25, 50, 75, 100].map((step) => ({
+  name: `--color-ramp-${step}`,
+  value: hex(`--color-ramp-${step}`),
+  kelvin: `${kelvin.format(2500 + (9500 * step) / 100)} K`,
+  onGraphite: contrast(hex(`--color-ramp-${step}`), hex('--color-graphite')),
+  line: hex(`--color-particle-line-${step}`),
+  lineName: `--color-particle-line-${step}`,
+  lineOnGraphite: contrast(
+    hex(`--color-particle-line-${step}`),
+    hex('--color-graphite'),
+  ),
+}));
+
+const roles = [
+  ['--color-canvas', 'Page background'],
+  ['--color-focus-ring', 'The focus ring, everywhere'],
+  ['--color-link-underline', 'Link underline'],
+  ['--color-link-underline-hover', 'Link underline, hovered'],
+  ['--color-action', 'Primary button'],
+  ['--color-action-hover', 'Primary button, hovered'],
+  ['--color-action-pressed', 'Primary button, pressed'],
+  ['--color-on-action', 'Text on a primary button'],
+  ['--color-selection', 'Selected text'],
+].map(([name, use]) => ({ name, use, value: hex(name) }));
+
+// A seeded sample of the particle field: same seed, same picture, every build.
+function seeded(seed: number) {
+  return () => {
+    seed = (seed + 0x6d2b79f5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rampAt = (t: number) =>
+  t < 0.5
+    ? mixLinear(hex('--color-ramp-0'), hex('--color-ramp-50'), t * 2)
+    : mixLinear(hex('--color-ramp-50'), hex('--color-ramp-100'), t * 2 - 1);
+const random = seeded(23);
+const field = { width: 640, height: 280 };
+const clearZone = { x: 0, y: 150, width: 330, height: 130 };
+const inClearZone = (x: number, y: number) =>
+  x < clearZone.x + clearZone.width + 12 && y > clearZone.y - 12;
+const stars: { x: number; y: number; r: number; color: string }[] = [];
+const lines: { x: number; y: number; color: string }[] = [];
+while (stars.length < 34) {
+  const x = 12 + random() * (field.width - 24);
+  const y = 12 + random() * (field.height - 24);
+  if (inClearZone(x, y)) continue;
+  const color = rampAt(
+    Math.min(1, Math.max(0, x / field.width + (random() - 0.5) * 0.35)),
+  );
+  stars.push({ x, y, r: 1.1 + random() * 1.6, color });
+  for (let i = 0; i < 16; i++) {
+    const angle = random() * Math.PI * 2;
+    const distance = 4 + random() * random() * 46;
+    const lx = x + Math.cos(angle) * distance;
+    const ly = y + Math.sin(angle) * distance * 0.7;
+    if (inClearZone(lx, ly)) continue;
+    lines.push({ x: lx, y: ly, color });
+  }
+}
+const lineAlpha = Number(
+  /--particle-line-alpha:\s*([\d.]+)/.exec(tokensCss)?.[1] ?? 0,
+);
+
+// ---------------------------------------------------------------------------- Contrast
+const checked = checkPairs(tokens);
+const closest = checked.reduce((a, b) =>
+  a.ratio / a.minimum < b.ratio / b.minimum ? a : b,
+);
+const ratio = (value: number) => `${value.toFixed(2)}:1`;
+
+// -------------------------------------------------------------------------------- Type
+/** "clamp(1rem, 0.93rem + 0.29vw, 1.125rem)" → "16 → 18 px"; "0.75rem" → "12 px". */
+const pixels = (value: string) => {
+  const rems = [...value.matchAll(/([\d.]+)rem/g)].map(
+    (m) => Number(m[1]) * 16,
+  );
+  const [first, last] = value.startsWith('clamp')
+    ? [rems[0], rems.at(-1)]
+    : [rems[0], rems[0]];
+  const round = (n = 0) => Math.round(n * 10) / 10;
+  return first === last
+    ? `${round(first)} px`
+    : `${round(first)}–${round(last)} px`;
+};
+/** The tokens tokens.css declares under a prefix, first declaration only (media overrides skipped). */
+const declared = (prefix: string) => {
+  const seen = new Map<string, string>();
+  for (const [, name, value] of tokensCss.matchAll(
+    new RegExp(`(${prefix}[\\w-]*?):\\s*([^;]+);`, 'g'),
+  ))
+    if (!name.includes('--', 2) && !seen.has(name))
+      seen.set(name, value.replace(/\s+/g, ' '));
+  return [...seen].map(([name, value]) => ({ name, value }));
+};
+
+const scaleRoles: Record<string, { use: string; class: string }> = {
+  '--text-label': {
+    use: 'Mono capitals: data labels',
+    class: 'sg-sample-label',
+  },
+  '--text-small': { use: 'Captions, metadata, tags', class: 'sg-sample-body' },
+  '--text-control': {
+    use: 'Buttons and nav links',
+    class: 'sg-sample-control',
+  },
+  '--text-body': { use: 'Running text', class: 'sg-sample-body' },
+  '--text-lead': { use: 'Lead paragraphs', class: 'sg-sample-body' },
+  '--text-h3': { use: 'h3 in the body face', class: 'sg-sample-h3' },
+  '--text-h2': { use: 'h2 in the display face', class: 'sg-sample-display' },
+  '--text-h1': { use: 'h1 in the display face', class: 'sg-sample-display' },
+  '--text-display': { use: 'The hero line', class: 'sg-sample-display' },
+};
+const scale = declared('--text-').map((token) => ({
+  ...token,
+  px: pixels(token.value),
+  ...(scaleRoles[token.name] ?? { use: '', class: 'sg-sample-body' }),
+}));
+const leading = declared('--leading-');
+const tracking = declared('--tracking-');
+const measures = declared('--container-');
+
+// ------------------------------------------------------------------------ Space, radii
+const spacing = declared('--spacing-').map((token) => ({
+  ...token,
+  px: pixels(token.value),
+}));
+const radii = declared('--radius-');
+const strokes = [
+  '--border-width',
+  '--focus-width',
+  '--focus-offset',
+  '--target-min',
+  '--header-height',
+]
+  .map((name) => declared(name)[0])
+  .filter(Boolean);
+const layers = declared('--layer-');
+const particleTokens = declared('--particle-');
+const rampGradient = declared('--ramp')[0];
+const fontTokens = declared('--font-').filter(({ name }) =>
+  ['--font-display', '--font-body', '--font-mono'].includes(name),
+);
+const displayWeight = declared('--display-weight')[0];
+
+// ------------------------------------------------------------------------------ Motion
+const reducedBlock =
+  /@media \(prefers-reduced-motion: reduce\)\s*{\s*:root\s*{([^}]*)}/.exec(
+    tokensCss,
+  )?.[1] ?? '';
+const reduced = Object.fromEntries(
+  [...reducedBlock.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, n, v]) => [
+    n,
+    v,
+  ]),
+);
+const durations = declared('--duration-').map((token) => ({
+  ...token,
+  reduced: reduced[token.name] ?? token.value,
+}));
+const travel = declared('--travel-').map((token) => ({
+  ...token,
+  reduced: reduced[token.name] ?? token.value,
+}));
+const easings = declared('--ease-').map((token) => {
+  const [x1, y1, x2, y2] = (
+    /cubic-bezier\(([^)]+)\)/.exec(token.value)?.[1] ?? '0,0,1,1'
+  )
+    .split(',')
+    .map(Number);
+  // The curve in a 100 × 60 box, time to the right and progress upward.
+  const path = `M0 60 C${x1 * 100} ${60 - y1 * 60} ${x2 * 100} ${60 - y2 * 60} 100 0`;
+  return { ...token, path };
+});
+
+// ------------------------------------------------------------------------- Typesetting
+const typesetExamples = [
+  `${profile.education.school.replace('’', "'")}`,
+  'the "Living particles" milestone',
+  'Microsoft 365 and Power Platform',
+].map((input) => ({ input, output: typeset(input) }));
+---
+
+<BaseLayout
+  title="Design system | Zachary Kralec"
+  description="Tokens and components for zkralec.dev: Direction A, Particle Field."
+  noindex
+>
+  <SiteNav items={sections} brandHref="/" />
+
+  <main id="main-content" tabindex="-1" class="sg">
+    <header class="container sg-intro">
+      <h1>Design system</h1>
+      <p class="sg-lead">
+        Direction A, Particle Field: Artata’s graphite, cool grey text and the
+        copper-to-ice ramp as the only accent. Every value on this page is read
+        from <code>src/styles/tokens.css</code> when the site builds, so it
+        can’t drift from the code.
+      </p>
+      <dl class="sg-facts">
+        <div>
+          <dt class="label">Tokens</dt>
+          <dd>
+            <code>src/styles/tokens.css</code>
+          </dd>
+        </div>
+        <div>
+          <dt class="label">Components</dt>
+          <dd>
+            <code>src/styles/components.css</code>
+          </dd>
+        </div>
+        <div>
+          <dt class="label">Checks</dt>
+          <dd>
+            <code>e2e/design-system.spec.ts</code>
+          </dd>
+        </div>
+      </dl>
+    </header>
+
+    {/* ---------------------------------------------------------------------- Color */}
+    <section
+      id="color"
+      class="container sg-section"
+      aria-labelledby="color-title"
+      tabindex="-1"
+    >
+      <SectionHeading
+        id="color-title"
+        title="Color"
+        description="Graphite neutrals from Artata’s own interface, and one accent: the copper-to-ice ramp, a color-temperature scale mixed in linear light."
+      />
+
+      <h3 class="sg-h3">Neutrals</h3>
+      <ul class="sg-swatches">
+        {neutrals.map((swatch) => (
+          <li>
+            <span class="sg-chip" style={`background:${swatch.value}`}></span>
+            <code>{swatch.name}</code>
+            <span class="sg-value">{swatch.value}</span>
+            <span class="sg-swatch-use">{swatch.use}</span>
+          </li>
+        ))}
+      </ul>
+
+      <h3 class="sg-h3">The copper-to-ice ramp</h3>
+      <figure class="sg-ramp-figure">
+        <div class="sg-ramp" aria-hidden="true"></div>
+        <figcaption>
+          <code>{rampGradient?.name}</code>{' '}
+          <span class="sg-value">{rampGradient?.value}</span>
+        </figcaption>
+      </figure>
+      <ul class="sg-swatches sg-swatches-ramp">
+        {ramp.map((stop) => (
+          <li>
+            <span class="sg-chip" style={`background:${stop.value}`}></span>
+            <code>{stop.name}</code>
+            <span class="sg-value">
+              {stop.value} / {stop.kelvin}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      <h3 class="sg-h3">Roles</h3>
+      <p class="sg-note">Components use these, not the raw stops.</p>
+      <ul class="sg-swatches">
+        {roles.map((swatch) => (
+          <li>
+            <span class="sg-chip" style={`background:${swatch.value}`}></span>
+            <code>{swatch.name}</code>
+            <span class="sg-value">{swatch.value}</span>
+            <span class="sg-swatch-use">{swatch.use}</span>
+          </li>
+        ))}
+      </ul>
+
+      <h3 class="sg-h3">Particle field</h3>
+      <p class="sg-note">
+        Stars are commits; lines are the lines each commit shipped. A line takes
+        its commit’s color at {Math.round(lineAlpha * 100)}% so it recedes: the
+        most that keeps primary text at 4.5:1 over the brightest line. Behind
+        text the hero allows no stars and no overlapping lines.
+      </p>
+      <figure class="sg-field">
+        <svg
+          viewBox={`0 0 ${field.width} ${field.height}`}
+          aria-hidden="true"
+          focusable="false"
+        >
+          {lines.map((dot) => (
+            <circle
+              cx={dot.x.toFixed(1)}
+              cy={dot.y.toFixed(1)}
+              r="0.75"
+              fill={dot.color}
+              fill-opacity={lineAlpha}
+            />
+          ))}
+          {stars.map((dot) => (
+            <circle
+              cx={dot.x.toFixed(1)}
+              cy={dot.y.toFixed(1)}
+              r={dot.r.toFixed(2)}
+              fill={dot.color}
+            />
+          ))}
+        </svg>
+        <figcaption class="sg-field-text">
+          <span class="sg-field-title">Text sits in a clear zone.</span>
+          No stars behind it, and secondary text never sits over the field.
+        </figcaption>
+      </figure>
+      <div
+        class="sg-table-wrap"
+        role="region"
+        aria-label="Star and line colors per ramp stop"
+        tabindex="0"
+      >
+        <table class="sg-table">
+          <caption class="sr-only">Star and line colors per ramp stop</caption>
+          <thead>
+            <tr>
+              <th scope="col">Stop</th>
+              <th scope="col">Star</th>
+              <th scope="col">Star on graphite</th>
+              <th scope="col">Line</th>
+              <th scope="col">Line on graphite</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ramp.map((stop) => (
+              <tr>
+                <th scope="row">
+                  <code>{stop.name}</code>
+                </th>
+                <td>
+                  <span
+                    class="sg-dot"
+                    style={`background:${stop.value}`}
+                  ></span>
+                  <span class="sg-value">{stop.value}</span>
+                </td>
+                <td>{ratio(stop.onGraphite)}</td>
+                <td>
+                  <span class="sg-dot" style={`background:${stop.line}`}></span>
+                  <code>{stop.lineName}</code>{' '}
+                  <span class="sg-value">{stop.line}</span>
+                </td>
+                <td>{ratio(stop.lineOnGraphite)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <ul class="sg-token-list sg-after-table">
+        <li>
+          <code>--color-particle-line-max</code>{' '}
+          <span class="sg-value">{hex('--color-particle-line-max')}</span>
+        </li>
+        {particleTokens.map((token) => (
+          <li>
+            <code>{token.name}</code>{' '}
+            <span class="sg-value">{token.value}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    {/* ------------------------------------------------------------------- Contrast */}
+    <section
+      id="contrast"
+      class="container sg-section"
+      aria-labelledby="contrast-title"
+      tabindex="-1"
+    >
+      <SectionHeading
+        id="contrast-title"
+        title="Contrast"
+        description={`${checked.filter((p) => p.passes).length} of ${checked.length} allowed pairs pass WCAG AA. The closest is ${closest.text} on ${closest.background}, at ${ratio(closest.ratio)}.`}
+      />
+      <p class="sg-note">
+        Text needs 4.5:1; borders and the focus ring need 3:1. A pair that isn’t
+        listed isn’t allowed. Add it to <code>src/lib/color.ts</code> first, and
+        the test checks it.
+      </p>
+      <div
+        class="sg-table-wrap"
+        role="region"
+        aria-label="Contrast of every allowed text and background pair"
+        tabindex="0"
+      >
+        <table class="sg-table sg-contrast">
+          <caption class="sr-only">
+            Contrast of every allowed text and background pair
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Sample</th>
+              <th scope="col">Text</th>
+              <th scope="col">Background</th>
+              <th scope="col">Ratio</th>
+              <th scope="col">Needs</th>
+              <th scope="col">Result</th>
+              <th scope="col">Use</th>
+            </tr>
+          </thead>
+          <tbody>
+            {checked.map((pair) => (
+              <tr>
+                <td>
+                  {pair.minimum < 4.5 ? (
+                    // Borders and the focus ring: a stroke, not text, held to 3:1.
+                    <span
+                      class="sg-contrast-sample"
+                      style={`background:${pair.backgroundHex}`}
+                      aria-hidden="true"
+                    >
+                      <span
+                        class="sg-contrast-stroke"
+                        style={`border-color:${pair.textHex}`}
+                      />
+                    </span>
+                  ) : (
+                    <span
+                      class="sg-contrast-sample"
+                      style={`color:${pair.textHex};background:${pair.backgroundHex}`}
+                    >
+                      Aa
+                    </span>
+                  )}
+                </td>
+                <td>
+                  <code>{pair.text}</code>
+                </td>
+                <td>
+                  <code>{pair.background}</code>
+                </td>
+                <td>{ratio(pair.ratio)}</td>
+                <td>{pair.minimum}:1</td>
+                <td>{pair.passes ? 'Pass' : 'Fail'}</td>
+                <td>{pair.use}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    {/* ----------------------------------------------------------------------- Type */}
+    <section
+      id="type"
+      class="container sg-section"
+      aria-labelledby="type-title"
+      tabindex="-1"
+    >
+      <SectionHeading
+        id="type-title"
+        title="Typography"
+        description="Bringhurst’s classical scale, fluid between a 390 px and a 1440 px screen. Nothing renders below 12 px."
+      />
+
+      <h3 class="sg-h3">Families</h3>
+      <dl class="sg-families">
+        <div>
+          <dt>
+            <code>{fontTokens[0]?.name}</code>
+          </dt>
+          <dd class="sg-family-display">Clash Display 500</dd>
+          <dd class="sg-value">
+            {fontTokens[0]?.value} / <code>{displayWeight?.name}</code>{' '}
+            {displayWeight?.value}
+          </dd>
+        </div>
+        <div>
+          <dt>
+            <code>{fontTokens[1]?.name}</code>
+          </dt>
+          <dd class="sg-family-body">General Sans 400, 500 and 600</dd>
+          <dd class="sg-value">{fontTokens[1]?.value}</dd>
+        </div>
+        <div>
+          <dt>
+            <code>{fontTokens[2]?.name}</code>
+          </dt>
+          <dd class="sg-family-mono">Martian Mono 400 and 500</dd>
+          <dd class="sg-value">{fontTokens[2]?.value}</dd>
+        </div>
+      </dl>
+
+      <h3 class="sg-h3">Scale</h3>
+      <ul class="sg-scale">
+        {scale.map((step) => (
+          <li>
+            <div class="sg-scale-meta">
+              <code>{step.name}</code>
+              <span class="sg-value">{step.px}</span>
+              <span class="sg-swatch-use">{step.use}</span>
+            </div>
+            <p class={step.class} style={`font-size:var(${step.name})`}>
+              Every particle is a line I’ve shipped
+            </p>
+          </li>
+        ))}
+      </ul>
+
+      <div class="sg-columns">
+        <div>
+          <h3 class="sg-h3">Leading</h3>
+          <ul class="sg-token-list">
+            {leading.map((token) => (
+              <li>
+                <code>{token.name}</code>{' '}
+                <span class="sg-value">{token.value}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <h3 class="sg-h3">Tracking</h3>
+          <ul class="sg-token-list">
+            {tracking.map((token) => (
+              <li>
+                <code>{token.name}</code>{' '}
+                <span class="sg-value">{token.value}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <h3 class="sg-h3">Widths</h3>
+          <ul class="sg-token-list">
+            {measures.map((token) => (
+              <li>
+                <code>{token.name}</code>{' '}
+                <span class="sg-value">{token.value}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <h3 class="sg-h3">Line length</h3>
+      <p class="sg-note">
+        Running text stops at <code>--container-measure</code>: 60–75 characters
+        a line. The test measures real lines of this paragraph.
+      </p>
+      <p class="sg-measure" data-measure-sample>
+        {profile.hero.description}
+      </p>
+
+      <h3 class="sg-h3">Rules the system applies for you</h3>
+      <ul class="sg-rules">
+        <li>
+          <strong>Headings balance</strong> (<code>text-wrap: balance</code>)
+          and paragraphs avoid one-word last lines (<code>pretty</code>).
+        </li>
+        <li>
+          <strong>Quotes curl</strong> and product names stay on one line:
+          content strings pass through <code>typeset()</code> in the content
+          schemas, and MDX through smartypants.
+          <table class="sg-table sg-typeset">
+            <caption class="sr-only">typeset() input and output</caption>
+            <thead>
+              <tr>
+                <th scope="col">In the content file</th>
+                <th scope="col">On the page</th>
+              </tr>
+            </thead>
+            <tbody>
+              {typesetExamples.map((example) => (
+                <tr>
+                  <td>
+                    <code>{example.input}</code>
+                  </td>
+                  <td>{example.output}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </li>
+        <li>
+          <strong>Dates come from data.</strong> Content stores{' '}
+          <code>{profile.education.graduated}</code>; the page shows{' '}
+          <DateText value={profile.education.graduated} />, through{' '}
+          <code>Intl.DateTimeFormat</code>.
+        </li>
+        <li>
+          <strong>Nothing under 12 px</strong>, including labels, captions and
+          the dialog. The test checks every text node.
+        </li>
+      </ul>
+    </section>
+
+    {/* ---------------------------------------------------------------------- Space */}
+    <section
+      id="space"
+      class="container sg-section"
+      aria-labelledby="space-title"
+      tabindex="-1"
+    >
+      <SectionHeading
+        id="space-title"
+        title="Space and shape"
+        description="A 4 px base with one step per row. Only these steps exist in Tailwind, so p-5 is 24 px."
+      />
+      <ul class="sg-spacing">
+        {spacing.map((step) => (
+          <li>
+            <code>{step.name}</code>
+            <span class="sg-value">{step.px}</span>
+            <span class="sg-bar" style={`width:var(${step.name})`}></span>
+          </li>
+        ))}
+      </ul>
+
+      <h3 class="sg-h3">Radii</h3>
+      <p class="sg-note">
+        Radius follows role. There is no one radius for everything.
+      </p>
+      <ul class="sg-radii">
+        {radii.map((token) => (
+          <li>
+            <span
+              class="sg-radius"
+              style={`border-radius:var(${token.name})`}
+            ></span>
+            <code>{token.name}</code>
+            <span class="sg-value">{token.value}</span>
+          </li>
+        ))}
+      </ul>
+      <p class="sg-note">
+        No drop shadows: depth comes from the graphite steps.
+      </p>
+
+      <div class="sg-columns">
+        <div>
+          <h3 class="sg-h3">Strokes and targets</h3>
+          <ul class="sg-token-list">
+            {strokes.map((token) => (
+              <li>
+                <code>{token.name}</code>{' '}
+                <span class="sg-value">{token.value}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <h3 class="sg-h3">Layers</h3>
+          <ul class="sg-token-list">
+            {layers.map((token) => (
+              <li>
+                <code>{token.name}</code>{' '}
+                <span class="sg-value">{token.value}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    {/* --------------------------------------------------------------------- Motion */}
+    <section
+      id="motion"
+      class="container sg-section"
+      aria-labelledby="motion-title"
+      tabindex="-1"
+    >
+      <SectionHeading
+        id="motion-title"
+        title="Motion"
+        description="One orchestrated moment, when the particles settle. Everything else is quick and small, and under reduced motion nothing travels."
+      />
+      <div
+        class="sg-table-wrap"
+        role="region"
+        aria-label="Durations and travel, with their reduced-motion values"
+        tabindex="0"
+      >
+        <table class="sg-table">
+          <caption class="sr-only">
+            Durations and travel, with their reduced-motion values
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Token</th>
+              <th scope="col">Default</th>
+              <th scope="col">Reduced motion</th>
+            </tr>
+          </thead>
+          <tbody>
+            {[...durations, ...travel].map((token) => (
+              <tr>
+                <th scope="row">
+                  <code>{token.name}</code>
+                </th>
+                <td>{token.value}</td>
+                <td>{token.reduced}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="sg-h3">Easings</h3>
+      <p class="sg-note">Hover or focus the curves to play each one.</p>
+      <ul class="sg-easings">
+        {easings.map((easing) => (
+          <li>
+            <button
+              type="button"
+              class="sg-easing"
+              style={`--easing:var(${easing.name})`}
+            >
+              <svg viewBox="-4 -4 108 68" aria-hidden="true" focusable="false">
+                <path class="sg-easing-axis" d="M0 0V60H100"></path>
+                <path class="sg-easing-curve" d={easing.path}></path>
+              </svg>
+              <span class="sg-easing-track" aria-hidden="true">
+                <span class="sg-easing-dot"></span>
+              </span>
+              <code>{easing.name}</code>
+              <span class="sg-value">{easing.value}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p class="sg-note">
+        Animate only <code>transform</code>, <code>opacity</code> and{' '}
+        <code>filter</code>. Hover and focus may fade <code>color</code>,{' '}
+        <code>background-color</code> and <code>border-color</code> within{' '}
+        <code>--duration-quick</code>.
+      </p>
+    </section>
+
+    {/* ----------------------------------------------------------------- Components */}
+    <section
+      id="components"
+      class="container sg-section"
+      aria-labelledby="components-title"
+      tabindex="-1"
+    >
+      <SectionHeading
+        id="components-title"
+        title="Components"
+        description="Every state, shown statically, then live. Tab through the live row to see the focus ring."
+      />
+
+      <h3 class="sg-h3">Buttons</h3>
+      <div
+        class="sg-table-wrap"
+        role="region"
+        aria-label="Button states"
+        tabindex="0"
+      >
+        <table class="sg-table sg-states">
+          <caption class="sr-only">Button states</caption>
+          <thead>
+            <tr>
+              <th scope="col">Variant</th>
+              <th scope="col">Default</th>
+              <th scope="col">Hover</th>
+              <th scope="col">Pressed</th>
+              <th scope="col">Focus visible</th>
+            </tr>
+          </thead>
+          <tbody>
+            {['primary', 'secondary'].map((variant) => (
+              <tr>
+                <th scope="row">
+                  {variant === 'primary' ? 'Primary' : 'Secondary'}
+                </th>
+                {[undefined, 'hover', 'active', 'focus'].map((state) => (
+                  <td>
+                    <span
+                      class={`button button-${variant}`}
+                      data-state={state}
+                      aria-hidden="true"
+                    >
+                      {variant === 'primary'
+                        ? 'View selected work'
+                        : 'Download resume'}
+                    </span>
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <div class="sg-live">
+        <span class="label">Live</span>
+        <a class="button button-primary" href="#components">
+          View selected work
+        </a>
+        <a
+          class="button button-secondary"
+          href={profile.resume.publicPath}
+          download
+        >
+          Download resume <Arrow direction="down" />
+        </a>
+        <button class="button button-secondary" type="button">
+          Actual size
+        </button>
+      </div>
+
+      <h3 class="sg-h3">Links</h3>
+      <div
+        class="sg-table-wrap"
+        role="region"
+        aria-label="Link states"
+        tabindex="0"
+      >
+        <table class="sg-table sg-states">
+          <caption class="sr-only">Link states</caption>
+          <thead>
+            <tr>
+              <th scope="col">Kind</th>
+              <th scope="col">Default</th>
+              <th scope="col">Hover</th>
+              <th scope="col">Focus visible</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row">In text</th>
+              <td>
+                <span class="link" aria-hidden="true">
+                  Case study
+                </span>
+              </td>
+              <td>
+                <span class="link" data-state="hover" aria-hidden="true">
+                  Case study
+                </span>
+              </td>
+              <td>
+                <span class="link" data-state="focus" aria-hidden="true">
+                  Case study
+                </span>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Leaves the site</th>
+              <td>
+                <span class="link" aria-hidden="true">
+                  GitHub <Arrow direction="up-right" />
+                </span>
+              </td>
+              <td>
+                <span class="link" data-state="hover" aria-hidden="true">
+                  GitHub <Arrow direction="up-right" />
+                </span>
+              </td>
+              <td>
+                <span class="link" data-state="focus" aria-hidden="true">
+                  GitHub <Arrow direction="up-right" />
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sg-live-text">
+        <span class="label">Live</span>
+        Read the <a href="#color">color section</a>, or see the code on{' '}
+        <a href="https://github.com/zkralec" target="_blank" rel="noreferrer">
+          GitHub <Arrow direction="up-right" />
+          <span class="sr-only"> (opens in a new tab)</span>
+        </a>
+        .
+      </p>
+
+      <h3 class="sg-h3">Arrows</h3>
+      <p class="sg-note">
+        Inline SVG, because none of the fonts has these glyphs. An arrow says
+        where a link goes; most links need none.
+      </p>
+      <ul class="sg-arrows">
+        <li>
+          <Arrow direction="up-right" /> Leaves the site
+        </li>
+        <li>
+          <Arrow direction="down" /> Downloads a file
+        </li>
+        <li>
+          <Arrow direction="up" /> Back to the top
+        </li>
+        <li>
+          <Arrow direction="left" /> Previous
+        </li>
+        <li>
+          <Arrow direction="right" /> Next, or a step in a sequence
+        </li>
+      </ul>
+
+      <div class="sg-columns">
+        <div>
+          <h3 class="sg-h3">Labels</h3>
+          <p class="sg-note">For data only, never above a heading.</p>
+          <ul class="sg-label-specimens">
+            <li class="label">Torus knot / 2 : 3</li>
+            <li class="label">
+              {featured?.data.screenshots[0]?.implementation}
+            </li>
+            <li class="label">
+              <DateText value={firstRole.start} /> –{' '}
+              <DateText value={firstRole.end ?? firstRole.start} />
+            </li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="sg-h3">Tags</h3>
+          <p class="sg-note">
+            No separators, so nothing dangles at a line end.
+          </p>
+          <ul class="tag-list">
+            {firstSkills?.items.map((item) => (
+              <li>{item}</li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <h3 class="sg-h3">Focus ring</h3>
+      <p class="sg-note">
+        One style everywhere: 2 px of pale ice, 3 px clear of the element. It
+        passes 3:1 on graphite and on panels.
+      </p>
+      <div class="sg-focus">
+        <span class="sg-focus-tile" data-state="focus" aria-hidden="true">
+          On graphite
+        </span>
+        <span
+          class="sg-focus-tile sg-focus-panel"
+          data-state="focus"
+          aria-hidden="true"
+        >
+          On a panel
+        </span>
+        <span
+          class="button button-primary"
+          data-state="focus"
+          aria-hidden="true"
+        >
+          On a button
+        </span>
+      </div>
+
+      <h3 class="sg-h3">Section heading</h3>
+      <div class="sg-frame">
+        <div class="section-heading">
+          <p class="sg-specimen-h2-real">A foundation in real operations.</p>
+          <p>
+            Enterprise IT, automation, software testing, and business systems.
+          </p>
+        </div>
+      </div>
+
+      <h3 class="sg-h3">Navigation</h3>
+      <p class="sg-note">
+        The header at the top of this page is the real component, with this
+        page’s sections as its links. No JavaScript: wide screens get one sticky
+        row, narrow ones wrap the links under the name.
+      </p>
+
+      <h3 class="sg-h3">Long-form text</h3>
+      <div class="sg-frame">
+        <div class="prose">
+          <p>
+            A case study reads top to bottom in one column. Body text is
+            secondary grey; <strong>emphasis</strong> lifts to primary, and a{' '}
+            <a href="#type">link in a sentence</a> is underlined in copper.
+          </p>
+          <h2>How a commit becomes a star</h2>
+          <p>
+            Each commit is one particle. Its color comes from the ramp, and the
+            lines it shipped gather around it at a third of its strength.
+          </p>
+          <ul>
+            <li>Stars hold their seeded rest pose under reduced motion.</li>
+            <li>A line keeps its ID as it moves between forms.</li>
+          </ul>
+          <blockquote>
+            <p>The browser owns the scroll.</p>
+          </blockquote>
+          <h3>Run the checks</h3>
+          <p>
+            Before calling anything done, run <code>npm run check</code>, then
+            press <kbd>Enter</kbd>.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    {/* ---------------------------------------------------------------------- Avoid */}
+    <section
+      id="avoid"
+      class="container sg-section"
+      aria-labelledby="avoid-title"
+      tabindex="-1"
+    >
+      <SectionHeading
+        id="avoid-title"
+        title="Patterns to avoid"
+        description="The first design review found these on the home page. They read as template, so the system leaves them out."
+      />
+      <div
+        class="sg-table-wrap"
+        role="region"
+        aria-label="Patterns to avoid and what to do instead"
+        tabindex="0"
+      >
+        <table class="sg-table sg-avoid">
+          <caption class="sr-only">
+            Patterns to avoid and what to do instead
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Avoid</th>
+              <th scope="col">Do instead</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <span class="label">04 / Experience</span> above every heading
+              </td>
+              <td>
+                A plain heading. Numbers only for a real sequence, such as the
+                four audit steps.
+              </td>
+            </tr>
+            <tr>
+              <td>One accent-colored word in a headline</td>
+              <td>
+                One color. Size, weight and the line break carry the emphasis.
+              </td>
+            </tr>
+            <tr>
+              <td>A subtitle joined with middle dots</td>
+              <td>Two short sentences, or one line.</td>
+            </tr>
+            <tr>
+              <td>An arrow on every link and button</td>
+              <td>An arrow only when it says where the link goes.</td>
+            </tr>
+            <tr>
+              <td>Text under 12 px</td>
+              <td>
+                <code>--text-label</code> (12 px) is the floor.
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Straight quotes, such as <code>Mary's</code>
+              </td>
+              <td>
+                Write them straight; <code>typeset()</code> curls them.
+              </td>
+            </tr>
+            <tr>
+              <td>A date typed as a label next to its data</td>
+              <td>
+                Store <code>YYYY-MM</code> and render it with{' '}
+                <code>DateText</code>.
+              </td>
+            </tr>
+            <tr>
+              <td>Drop shadows, gradient washes, one radius on everything</td>
+              <td>Graphite steps for depth; radius by role.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container sg-footer">
+    <p>
+      Built from <code>src/styles/tokens.css</code>.
+    </p>
+    <a href="#main-content">
+      Back to top <Arrow direction="up" />
+    </a>
+  </footer>
+</BaseLayout>
+
+<style>
+  .sg {
+    padding-bottom: var(--spacing-section);
+  }
+  .sg-intro {
+    display: grid;
+    gap: var(--spacing-5);
+    padding-block: var(--spacing-8) var(--spacing-7);
+  }
+  .sg-lead {
+    max-width: var(--container-measure);
+    color: var(--color-text-2);
+    font-size: var(--text-lead);
+    line-height: var(--leading-lead);
+  }
+  .sg-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-3) var(--spacing-7);
+  }
+  .sg-facts dd {
+    margin-top: var(--spacing-1);
+    color: var(--color-text-2);
+  }
+  .sg-section {
+    padding-top: var(--spacing-section);
+    border-top: var(--border-width) solid var(--color-rule);
+  }
+  .sg-section + .sg-section {
+    margin-top: 0;
+  }
+  .sg-h3 {
+    margin-top: var(--spacing-8);
+    margin-bottom: var(--spacing-3);
+  }
+  .section-heading + .sg-h3 {
+    margin-top: 0;
+  }
+  .sg-note {
+    margin-bottom: var(--spacing-5);
+    color: var(--color-text-2);
+    font-size: var(--text-small);
+  }
+  .sg-columns {
+    display: grid;
+    gap: 0 var(--spacing-7);
+  }
+  @media (min-width: 48rem) {
+    .sg-columns {
+      grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    }
+  }
+
+  .sg-label-specimens {
+    display: grid;
+    gap: var(--spacing-3);
+  }
+  .sg-label-specimens .label:not(:first-child) {
+    color: var(--color-text-2);
+  }
+
+  /* Color */
+  .sg-swatches {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    gap: var(--spacing-5);
+  }
+  .sg-swatches li {
+    display: grid;
+    gap: var(--spacing-1);
+    align-content: start;
+  }
+  .sg-chip {
+    height: 4.5rem;
+    margin-bottom: var(--spacing-2);
+    border: var(--border-width) solid var(--color-rule);
+    border-radius: var(--radius-hair);
+  }
+  .sg-swatches li {
+    font-size: var(--text-small);
+  }
+  .sg-swatch-use {
+    color: var(--color-text-2);
+    font-size: var(--text-small);
+  }
+  .sg-ramp {
+    height: 3rem;
+    margin-bottom: var(--spacing-5);
+    border-radius: var(--radius-hair);
+    background: var(--ramp);
+  }
+  .sg-swatches-ramp {
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  }
+  @media (width < 40rem) {
+    .sg-swatches li {
+      grid-template-columns: 4rem 1fr;
+      column-gap: var(--spacing-4);
+    }
+    .sg-swatches .sg-chip {
+      grid-row: span 4;
+      height: 4rem;
+      margin-bottom: 0;
+    }
+  }
+  .sg-field {
+    position: relative;
+    max-width: none;
+    margin-bottom: var(--spacing-5);
+    border: var(--border-width) solid var(--color-rule);
+    border-radius: var(--radius-hair);
+    background: var(--color-graphite);
+    overflow: hidden;
+  }
+  .sg-field svg {
+    width: 100%;
+    height: auto;
+  }
+  .sg-field-text {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 52%;
+    padding: clamp(0.75rem, 2.5vw, 1.5rem);
+    color: var(--color-text);
+    font-size: var(--text-small);
+  }
+  .sg-field-title {
+    display: block;
+    font-weight: 600;
+  }
+  @media (max-width: 40rem) {
+    .sg-field-text {
+      position: static;
+      width: auto;
+      border-top: var(--border-width) solid var(--color-rule);
+    }
+  }
+  .sg-dot {
+    display: inline-block;
+    width: 0.75rem;
+    height: 0.75rem;
+    margin-right: var(--spacing-2);
+    border-radius: var(--radius-round);
+    vertical-align: -0.1em;
+  }
+
+  /* Tables */
+  .sg-table-wrap {
+    overflow-x: auto;
+    border: var(--border-width) solid var(--color-rule);
+    border-radius: var(--radius-hair);
+  }
+  .sg-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-small);
+    font-variant-numeric: tabular-nums;
+  }
+  .sg-table th,
+  .sg-table td {
+    padding: var(--spacing-3) var(--spacing-4);
+    border-bottom: var(--border-width) solid var(--color-rule);
+    text-align: left;
+    vertical-align: middle;
+  }
+  .sg-table tbody tr:last-child > * {
+    border-bottom: 0;
+  }
+  .sg-table thead th {
+    background: var(--color-graphite-1);
+    color: var(--color-text-3);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .sg-table tbody th {
+    font-weight: 500;
+  }
+  .sg-table td {
+    color: var(--color-text-2);
+  }
+  /* A token's value is code: mono and small like a label, but in its own case. */
+  .sg-value {
+    color: var(--color-text-3);
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+  .sg-table-wrap code {
+    white-space: nowrap;
+  }
+  .sg-contrast-stroke {
+    width: 1.75rem;
+    height: 1rem;
+    border: var(--focus-width) solid;
+    border-radius: var(--radius-hair);
+  }
+  .sg-contrast-sample {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 3rem;
+    height: 2rem;
+    border: var(--border-width) solid var(--color-rule);
+    border-radius: var(--radius-hair);
+    font-weight: 500;
+  }
+  .sg-states td {
+    padding-block: var(--spacing-5);
+  }
+  .sg-typeset {
+    margin-top: var(--spacing-3);
+    border: var(--border-width) solid var(--color-rule);
+  }
+
+  /* Type */
+  .sg-families {
+    display: grid;
+    gap: var(--spacing-4);
+  }
+  .sg-families dd {
+    margin-top: var(--spacing-1);
+    font-size: var(--text-lead);
+  }
+  .sg-families dd.sg-value {
+    font-size: var(--text-label);
+  }
+  .sg-ramp-figure {
+    max-width: none;
+    margin-bottom: var(--spacing-5);
+  }
+  .sg-ramp-figure .sg-ramp {
+    margin-bottom: var(--spacing-2);
+  }
+  .sg-ramp-figure figcaption {
+    font-size: var(--text-small);
+  }
+  .sg-after-table {
+    margin-top: var(--spacing-5);
+  }
+  .sg-family-display {
+    font-family: var(--font-display);
+    font-weight: var(--display-weight);
+    letter-spacing: var(--tracking-display);
+  }
+  .sg-family-mono {
+    font-family: var(--font-mono);
+  }
+  .sg-scale {
+    display: grid;
+    border-top: var(--border-width) solid var(--color-rule);
+  }
+  .sg-scale > li {
+    display: grid;
+    gap: var(--spacing-2) var(--spacing-6);
+    max-width: none;
+    padding-block: var(--spacing-4);
+    border-bottom: var(--border-width) solid var(--color-rule);
+  }
+  @media (min-width: 64rem) {
+    .sg-scale > li {
+      grid-template-columns: 16rem minmax(0, 1fr);
+      align-items: baseline;
+    }
+  }
+  .sg-scale-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-1) var(--spacing-3);
+    align-items: baseline;
+  }
+  .sg-scale-meta .sg-swatch-use {
+    flex-basis: 100%;
+  }
+  .sg-scale p {
+    max-width: none;
+    overflow-wrap: anywhere;
+  }
+  .sg-sample-label {
+    font-family: var(--font-mono);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    color: var(--color-text-2);
+  }
+  .sg-sample-control {
+    font-weight: 500;
+  }
+  .sg-sample-h3 {
+    font-weight: 600;
+    letter-spacing: var(--tracking-heading);
+    line-height: var(--leading-heading);
+  }
+  .sg-sample-display {
+    font-family: var(--font-display);
+    font-weight: var(--display-weight);
+    letter-spacing: var(--tracking-display);
+    line-height: var(--leading-title);
+  }
+  .sg-token-list {
+    display: grid;
+    gap: var(--spacing-2);
+  }
+  .sg-token-list li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-1) var(--spacing-3);
+    align-items: baseline;
+  }
+  .sg-measure {
+    padding-left: var(--spacing-4);
+    border-left: var(--focus-width) solid var(--color-rule);
+  }
+  .sg-rules {
+    display: grid;
+    gap: var(--spacing-4);
+    color: var(--color-text-2);
+  }
+  .sg-rules strong {
+    color: var(--color-text);
+    font-weight: 600;
+  }
+
+  /* Space */
+  .sg-spacing {
+    display: grid;
+    gap: var(--spacing-2);
+  }
+  .sg-spacing li {
+    display: grid;
+    grid-template-columns: 9.5rem 6rem minmax(0, 1fr);
+    gap: var(--spacing-3);
+    align-items: center;
+    max-width: none;
+  }
+  .sg-bar {
+    display: block;
+    max-width: 100%;
+    height: 0.75rem;
+    border-radius: var(--radius-hair);
+    background: var(--color-ramp-75);
+  }
+  .sg-radii {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-6);
+    margin-bottom: var(--spacing-5);
+  }
+  .sg-radii li {
+    display: grid;
+    gap: var(--spacing-1);
+  }
+  .sg-radius {
+    width: 6rem;
+    height: 4rem;
+    margin-bottom: var(--spacing-2);
+    border: var(--border-width) solid var(--color-rule-strong);
+    background: var(--color-graphite-2);
+  }
+
+  /* Motion */
+  .sg-easings {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: var(--spacing-5);
+    margin-bottom: var(--spacing-5);
+  }
+  .sg-easing {
+    display: grid;
+    gap: var(--spacing-2);
+    width: 100%;
+    padding: var(--spacing-4);
+    border: var(--border-width) solid var(--color-rule);
+    border-radius: var(--radius-hair);
+    background: none;
+    text-align: left;
+    transition: border-color var(--duration-quick) var(--ease-standard);
+  }
+  .sg-easing:hover {
+    border-color: var(--color-rule-strong);
+  }
+  .sg-easing svg {
+    width: 100%;
+    height: auto;
+    margin-bottom: var(--spacing-2);
+    overflow: visible;
+  }
+  .sg-easing-axis {
+    fill: none;
+    stroke: var(--color-rule);
+    stroke-width: 1;
+  }
+  .sg-easing-curve {
+    fill: none;
+    stroke: var(--color-ramp-75);
+    stroke-width: 2;
+  }
+  .sg-easing-track {
+    position: relative;
+    display: block;
+    height: 0.75rem;
+    margin-bottom: var(--spacing-2);
+    border-radius: var(--radius-round);
+    background: var(--color-graphite-2);
+  }
+  .sg-easing-dot {
+    position: absolute;
+    inset: 0;
+    display: block;
+    transition: transform var(--duration-slow) var(--easing);
+  }
+  .sg-easing-dot::before {
+    content: '';
+    display: block;
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: var(--radius-round);
+    background: var(--color-ramp-50);
+  }
+  .sg-easing:is(:hover, :focus-visible) .sg-easing-dot {
+    transform: translateX(calc(100% - 0.75rem));
+  }
+  @media (prefers-reduced-motion: reduce) {
+    /* Reduced motion: no travel. The dot only brightens. */
+    .sg-easing:is(:hover, :focus-visible) .sg-easing-dot {
+      transform: none;
+    }
+    .sg-easing-dot::before {
+      opacity: 0.5;
+      transition: opacity var(--duration-slow) linear;
+    }
+    .sg-easing:is(:hover, :focus-visible) .sg-easing-dot::before {
+      opacity: 1;
+    }
+  }
+
+  /* Components */
+  .sg-live,
+  .sg-live-text {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-3) var(--spacing-4);
+    margin-top: var(--spacing-4);
+  }
+  .sg-live-text {
+    display: block;
+  }
+  .sg-live-text .label {
+    margin-right: var(--spacing-3);
+  }
+  .sg-arrows {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-3) var(--spacing-6);
+  }
+  .sg-arrows li {
+    display: inline-flex;
+    gap: var(--spacing-2);
+    align-items: center;
+    color: var(--color-text-2);
+  }
+  .sg-arrows .arrow {
+    color: var(--color-text);
+  }
+  .sg-focus {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-6);
+    padding: var(--spacing-5);
+  }
+  .sg-focus-tile {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    padding: 0 var(--spacing-4);
+    border-radius: var(--radius-hair);
+    color: var(--color-text-2);
+    font-size: var(--text-small);
+  }
+  .sg-focus-panel {
+    background: var(--color-graphite-2);
+  }
+  .sg-frame {
+    padding: var(--spacing-6);
+    border: var(--border-width) solid var(--color-rule);
+    border-radius: var(--radius-hair);
+  }
+  .sg-frame .section-heading {
+    margin-bottom: 0;
+  }
+  .sg-specimen-h2-real {
+    max-width: none;
+    font-family: var(--font-display);
+    font-size: var(--text-h2);
+    font-weight: var(--display-weight);
+    letter-spacing: var(--tracking-display);
+    line-height: var(--leading-title);
+    text-wrap: balance;
+  }
+  .sg-avoid td:first-child {
+    color: var(--color-text-3);
+  }
+  .sg-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--spacing-4);
+    padding-block: var(--spacing-6);
+    border-top: var(--border-width) solid var(--color-rule);
+    color: var(--color-text-3);
+    font-size: var(--text-small);
+  }
+  .sg-footer a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    min-height: var(--target-min);
+  }
+  .sg-footer a:hover {
+    color: var(--color-text);
+  }
+</style>

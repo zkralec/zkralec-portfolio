@@ -116,6 +116,21 @@ export default defineConfig(
   astro.configs['flat/recommended'],
   astro.configs['flat/jsx-a11y-recommended'],
   {
+    files: ['**/*.astro'],
+    rules: {
+      // A wide table scrolls inside a labelled role="region" that takes keyboard focus, so it
+      // can be scrolled without a mouse (WCAG 2.1.1). The plugin's default allows tabpanel only.
+      'astro/jsx-a11y/no-noninteractive-tabindex': [
+        'error',
+        {
+          tags: [],
+          roles: ['tabpanel', 'region'],
+          allowExpressionValues: true,
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.tsx'],
     ...jsxA11y.configs.recommended,
   },

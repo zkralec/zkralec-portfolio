@@ -307,7 +307,7 @@ test('native scroll only: no scroll-snap and nothing can intercept the wheel', a
 });
 
 // Pages whose scrolling is tested end to end. Add each case-study page here as it ships.
-const scrollPages = ['/'];
+const scrollPages = ['/', '/styleguide/'];
 
 /** Opens `path` once its client:load islands have hydrated and attached their listeners. */
 async function openHydrated(page: Page, path: string) {
