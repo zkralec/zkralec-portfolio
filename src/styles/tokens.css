@@ -1,0 +1,227 @@
+/*
+ * Design tokens: Direction A, "Particle Field".
+ *
+ * The single source for color, type, spacing, radii and motion. The @theme block is Tailwind 4's
+ * theme: each token is a CSS variable on :root and a utility (bg-graphite-2, text-body,
+ * font-mono, rounded-control, ease-settle, max-w-measure). Tailwind's default palette, fonts,
+ * sizes, radii, shadows and easings are reset, so only these exist. Tokens with no Tailwind
+ * namespace (durations, travel, particles, layers) are plain variables in the :root block.
+ *
+ * /styleguide renders every token, and src/lib/color.ts reads this file to check contrast, so
+ * colors stay plain #rrggbb literals or var() aliases of them.
+ */
+
+@theme static {
+  /* -------------------------------------------------------------- Color: graphite neutrals */
+  /* Artata's canvas and UI greys. A higher number sits closer to the viewer. */
+  --color-*: initial;
+  --color-graphite: #15181c; /* Page canvas. */
+  --color-graphite-1: #1b1f24; /* Header, code blocks. */
+  --color-graphite-2: #20252b; /* Panels, figure captions (Artata's control fill). */
+  --color-graphite-3: #2a3037; /* Hovered or pressed panel. */
+  --color-rule: #3b4148; /* Hairline dividers. Decorative only: 1.7:1. */
+  --color-rule-strong: #68717b; /* Borders that mark a control's edge: 3.6:1. */
+
+  --color-text: #dce3eb; /* Primary text and headings (Artata's text grey). */
+  --color-text-2: #a5afb9; /* Secondary text: descriptions, captions. */
+  --color-text-3: #8e99a5; /* Labels and metadata. The dimmest text: 4.6:1 on graphite-3. */
+
+  /* --------------------------------------------------------- Color: the copper-to-ice ramp */
+  /* The only accent. It is a color-temperature scale (Artata maps 2,500 K to 12,000 K) mixed
+     in linear light: build gradients and mixes with `in srgb-linear` (see --ramp below). */
+  --color-ramp-0: #ff982e; /* Copper. The coolest star. */
+  --color-ramp-25: #f9c7a0; /* Copper and cream, 50:50 in linear light. */
+  --color-ramp-50: #f3ead7; /* Cream. The white-hot middle. */
+  --color-ramp-75: #b6c2ec; /* Cream and ice, 50:50 in linear light. */
+  --color-ramp-100: #388bff; /* Ice. The hottest star. */
+
+  /* ---------------------------------------------------------- Color: roles (reach for these) */
+  --color-canvas: var(--color-graphite);
+  --color-focus-ring: var(--color-ramp-75);
+  --color-link-underline: var(--color-ramp-0);
+  --color-link-underline-hover: var(--color-ramp-50);
+  --color-action: var(--color-ramp-50);
+  --color-action-hover: var(--color-ramp-25);
+  --color-action-pressed: var(--color-ramp-0);
+  --color-on-action: var(--color-graphite);
+  --color-selection: var(--color-ramp-75);
+  --color-on-selection: var(--color-graphite);
+
+  /* ---------------------------------------------------------------- Color: particle field */
+  /* Stars are commits: a ramp color at full strength, 5.3:1 or more on graphite. Lines are the
+     lines each commit shipped, in their commit's color at --particle-line-alpha, so they
+     recede to 1.6–2.6:1. That alpha is the most that keeps --color-text at 4.5:1 over the
+     brightest line. Behind text the hero allows no stars and no overlapping lines, and
+     secondary text and labels never sit over the field. These are each ramp stop at that
+     alpha over graphite, for posters and checks. */
+  --color-particle-line-0: #604122;
+  --color-particle-line-25: #5e5046;
+  --color-particle-line-50: #5c5b58;
+  --color-particle-line-75: #494e5f;
+  --color-particle-line-100: #203d65;
+  --color-particle-line-max: var(
+    --color-particle-line-50
+  ); /* The brightest line: cream. */
+
+  /* --------------------------------------------------------------------- Type: families */
+  /* Clash Display 500 for h1, h2 and the hero line; General Sans for everything else; Martian
+     Mono for labels and code. The display face is the one preloaded (BaseLayout.astro). */
+  --font-*: initial;
+  --font-display: var(--font-clash-display, sans-serif);
+  --font-body: var(--font-general-sans, sans-serif);
+  --font-mono: var(--font-martian-mono, monospace);
+  --default-font-family: var(--font-body);
+  --default-mono-font-family: var(--font-mono);
+
+  /* ------------------------------------------------------------------------ Type: scale */
+  /* Bringhurst's classical scale (12 14 16 18 21 24 36 48 60 72 96), fluid between a 390 px
+     and a 1440 px viewport. Nothing renders below 12 px. */
+  --text-*: initial;
+  --text-label: 0.75rem; /* 12: mono uppercase labels. The floor. */
+  --text-label--line-height: var(--leading-label);
+  --text-label--letter-spacing: var(--tracking-label);
+  --text-small: 0.875rem; /* 14: captions, metadata, tags. */
+  --text-small--line-height: 1.5;
+  --text-control: 1rem; /* 16: buttons and nav links, fixed so controls don't grow. */
+  --text-control--line-height: 1.25;
+  --text-body: clamp(1rem, 0.93rem + 0.29vw, 1.125rem); /* 16 → 18 */
+  --text-body--line-height: var(--leading-body);
+  --text-lead: clamp(1.125rem, 1.04rem + 0.38vw, 1.3125rem); /* 18 → 21 */
+  --text-lead--line-height: var(--leading-lead);
+  --text-h3: clamp(1.3125rem, 1.2rem + 0.48vw, 1.5rem); /* 21 → 24 */
+  --text-h3--line-height: var(--leading-heading);
+  --text-h2: clamp(2rem, 1.63rem + 1.52vw, 3rem); /* 32 → 48 */
+  --text-h2--line-height: var(--leading-title);
+  --text-h1: clamp(2.75rem, 2.09rem + 2.67vw, 4.5rem); /* 44 → 72 */
+  --text-h1--line-height: var(--leading-title);
+  --text-display: clamp(3.25rem, 2.23rem + 4.19vw, 6rem); /* 52 → 96 */
+  --text-display--line-height: var(--leading-display);
+
+  --leading-*: initial;
+  --leading-label: 1.4;
+  --leading-body: 1.6;
+  --leading-lead: 1.45;
+  --leading-heading: 1.2; /* h3, h4 */
+  --leading-title: 1.06; /* h1, h2 */
+  --leading-display: 0.96;
+
+  --tracking-*: initial;
+  --tracking-label: 0.12em; /* Mono uppercase labels. */
+  --tracking-heading: -0.015em; /* h3, h4 in the body face. */
+  --tracking-display: -0.01em; /* h1, h2 and display, in the display face. */
+
+  /* ---------------------------------------------------------------------------- Layout */
+  --container-*: initial;
+  --container-page: 78rem; /* 1248: the widest content column. */
+  --container-measure: 33em; /* Body text: 60–75 characters a line, measured by the tests. */
+  --container-measure-narrow: 28em; /* Lead paragraphs and captions. */
+
+  /* --------------------------------------------------------------------------- Spacing */
+  /* A 4 px base, one step per row, roughly doubling every two. p-5 is 24 px, not 20: only
+     these steps exist. */
+  --spacing: initial;
+  --spacing-0: 0;
+  --spacing-1: 0.25rem; /* 4 */
+  --spacing-2: 0.5rem; /* 8 */
+  --spacing-3: 0.75rem; /* 12 */
+  --spacing-4: 1rem; /* 16 */
+  --spacing-5: 1.5rem; /* 24 */
+  --spacing-6: 2rem; /* 32 */
+  --spacing-7: 3rem; /* 48 */
+  --spacing-8: 4rem; /* 64 */
+  --spacing-9: 6rem; /* 96 */
+  --spacing-10: 8rem; /* 128 */
+  --spacing-gutter: clamp(
+    1.25rem,
+    0.79rem + 1.9vw,
+    3rem
+  ); /* 20 → 48: the page edge. */
+  --spacing-section: clamp(
+    4rem,
+    2.51rem + 6.1vw,
+    8rem
+  ); /* 64 → 128: between sections. */
+
+  /* ----------------------------------------------------------------------------- Radii */
+  /* Radius follows role; there is no one radius for everything. */
+  --radius-*: initial;
+  --radius-hair: 2px; /* Figures, posters, code and tags: nearly square, like a plate. */
+  --radius-control: 6px; /* Buttons (Artata's controls use 5 px). */
+  --radius-round: 999px; /* Dots and round markers only. */
+
+  /* No drop shadows, blurs or preset animations: depth comes from the graphite steps. */
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+  --animate-*: initial;
+
+  /* ---------------------------------------------------------------------------- Easing */
+  --ease-*: initial;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1); /* Most UI changes. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1); /* Entrances. */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1); /* Morphs between two forms. */
+  --ease-settle: cubic-bezier(
+    0.16,
+    1,
+    0.3,
+    1
+  ); /* A long tail: particles coming to rest. */
+}
+
+:root {
+  --display-weight: 500; /* Goes with --font-display; see Type: families. */
+
+  /* The ramp as one gradient, mixed in linear light like Artata's temperature scale. */
+  --ramp: linear-gradient(
+    90deg in srgb-linear,
+    var(--color-ramp-0),
+    var(--color-ramp-50),
+    var(--color-ramp-100)
+  );
+
+  /* Particle field (colors are in @theme above). */
+  --particle-star-alpha: 1;
+  --particle-line-alpha: 0.32;
+  --particle-star-size: 3px; /* The largest star, in CSS pixels. */
+  --particle-line-size: 1px;
+
+  /* Strokes. */
+  --border-width: 1px;
+  --focus-width: 2px;
+  --focus-offset: 3px;
+  --target-min: 44px; /* The smallest touch target for a primary control. */
+  --header-height: 4.5rem; /* The sticky one-row header, from 64rem up. Anchors clear it. */
+
+  /* Motion. Continuous, scroll-linked and entrance motion animates only transform, opacity
+     and filter. Hover and focus may fade color, background-color and border-color within
+     --duration-quick. */
+  --duration-instant: 100ms; /* Press feedback. */
+  --duration-quick: 160ms; /* Hover and focus color. Never above 200 ms. */
+  --duration-moderate: 320ms; /* A disclosure opening, a small entrance. */
+  --duration-slow: 640ms; /* One section entrance, a view transition. */
+  --duration-settle: 2400ms; /* Particles settling into a form, once, on load. */
+  --travel-small: 8px; /* Entrance offset for a small item. */
+  --travel-medium: 16px; /* Entrance offset for a block. */
+  --travel-large: 48px; /* Parallax depth: the most anything moves. */
+
+  /* Stacking. */
+  --layer-field: 0; /* The particle canvas and its poster. */
+  --layer-content: 1;
+  --layer-header: 30;
+  --layer-skip-link: 100;
+}
+
+/* Reduced motion: nothing travels, transitions become short fades, and particles hold their
+   rest pose because settling takes no time. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-quick: 100ms;
+    --duration-moderate: 120ms;
+    --duration-slow: 160ms;
+    --duration-settle: 0ms;
+    --travel-small: 0px;
+    --travel-medium: 0px;
+    --travel-large: 0px;
+  }
+}
