@@ -1,94 +1,89 @@
-/* Tailwind scans src/ only. app.css stays unlayered, so it overrides Tailwind's base
-   and utility layers the same way it followed Tailwind 3's output in the CRA build. */
+/* Tailwind scans src/ only. Layers, lowest first: Tailwind's theme (tokens.css), base (below),
+   components (components.css), utilities. app.css is the home page's pre-redesign layout; it
+   stays unlayered, so it wins over all of them until the redesign replaces it. */
 @import 'tailwindcss' source('..');
+@import './tokens.css';
+@import './components.css';
 @import './app.css';
-
-@theme inline {
-  --color-canvas: var(--canvas);
-  --color-ink: var(--ink);
-  --color-muted: var(--muted);
-  --color-accent: var(--accent);
-  --color-line: var(--line);
-  --font-sans: var(--font-manrope);
-  --font-display: var(--font-space-grotesk);
-}
 
 @layer base {
   :root {
     color-scheme: dark;
-    --canvas: #0d1219;
-    --surface: #131c26;
-    --ink: #edf1f7;
-    --muted: #a4afbe;
-    --body-muted: #b4becc;
-    --accent: #9dbdff;
-    --line: #2c3745;
   }
   html {
+    background: var(--color-canvas);
     scroll-behavior: smooth;
-    scroll-padding-top: 100px;
-    /* Keeps the page from shifting sideways when the gallery dialog hides the body's overflow. */
+    scroll-padding-top: var(--spacing-6);
+    /* Keeps the page from shifting sideways when a dialog hides the body's overflow. */
     scrollbar-gutter: stable;
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
   }
   body {
     margin: 0;
-    background: var(--canvas);
-    color: var(--ink);
-    font-family: var(--font-manrope);
-    font-size: 16px;
-    line-height: 1.75;
+    background: var(--color-canvas);
+    color: var(--color-text);
+    font-family: var(--font-body);
+    font-size: var(--text-body);
+    line-height: var(--leading-body);
+    font-kerning: normal;
+    font-synthesis-weight: none;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    text-rendering: optimizeLegibility;
   }
-  * {
-    box-sizing: border-box;
-  }
-  a {
-    color: inherit;
-    text-decoration: none;
-  }
-  button {
-    font: inherit;
-    cursor: pointer;
-    color: inherit;
-  }
-  img {
-    display: block;
-    max-width: 100%;
-    height: auto;
-  }
+
+  /* Headings: h1 and h2 in the display face, h3 and h4 in the body face. Balanced lines, so
+     no heading ends on one orphaned word. One color: no accent-colored words. */
   h1,
   h2,
   h3,
-  h4,
+  h4 {
+    margin: 0;
+    color: var(--color-text);
+    text-wrap: balance;
+  }
+  h1,
+  h2 {
+    font-family: var(--font-display);
+    font-weight: var(--display-weight);
+    letter-spacing: var(--tracking-display);
+    line-height: var(--leading-title);
+  }
+  h1 {
+    font-size: var(--text-h1);
+  }
+  h2 {
+    font-size: var(--text-h2);
+  }
+  h3,
+  h4 {
+    font-family: var(--font-body);
+    font-weight: 600;
+    letter-spacing: var(--tracking-heading);
+    line-height: var(--leading-heading);
+  }
+  h3 {
+    font-size: var(--text-h3);
+  }
+  h4 {
+    font-size: var(--text-body);
+  }
+
+  /* Running text: 60–75 characters a line, and no one-word last lines. */
+  p,
+  li,
+  dd,
+  figcaption,
+  blockquote {
+    max-width: var(--container-measure);
+    text-wrap: pretty;
+  }
   p,
   figure,
+  blockquote,
   dl,
   dd {
     margin: 0;
-  }
-  h1,
-  h2,
-  h3,
-  h4 {
-    font-family: var(--font-space-grotesk);
-    font-weight: 500;
-  }
-  h2 {
-    font-size: clamp(2.3rem, 4vw, 3.8rem);
-    line-height: 1.08;
-    letter-spacing: -0.055em;
-  }
-  h3 {
-    font-size: 1.7rem;
-    line-height: 1.2;
-    letter-spacing: -0.035em;
-  }
-  h4 {
-    font-size: 1.3rem;
-    line-height: 1.35;
-    letter-spacing: -0.025em;
   }
   ul,
   ol {
@@ -96,42 +91,121 @@
     padding: 0;
     list-style: none;
   }
-  :focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 5px;
-    border-radius: 2px;
+
+  /* A link with no class is a link in running text: underlined in copper. Components that
+     style their own links (buttons, the nav) give them a class. */
+  a {
+    color: inherit;
+    text-decoration: none;
   }
-  [tabindex='-1']:focus:not(:focus-visible) {
+  /* A link inside running text. Links that are components (nav, rows, buttons) carry a class. */
+  :where(p, li, dd, td, figcaption, blockquote) a:not([class]) {
+    text-decoration: underline;
+    text-decoration-color: var(--color-link-underline);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+  }
+  :where(p, li, dd, td, figcaption, blockquote) a:not([class]):hover {
+    text-decoration-color: var(--color-link-underline-hover);
+    text-decoration-thickness: 2px;
+  }
+
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+  a,
+  button,
+  summary {
+    touch-action: manipulation;
+  }
+  img,
+  svg,
+  video,
+  canvas {
+    display: block;
+    max-width: 100%;
+  }
+  img {
+    height: auto;
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-mono);
+    /* A step smaller than the text around it, but never under the 12px floor. */
+    font-size: max(0.875em, var(--text-label));
+  }
+  :not(pre) > code,
+  kbd {
+    padding: 0.1em 0.35em;
+    border-radius: var(--radius-hair);
+    background: var(--color-graphite-1);
+  }
+  kbd {
+    border: var(--border-width) solid var(--color-rule);
+  }
+  pre {
+    overflow-x: auto;
+    padding: var(--spacing-4) var(--spacing-5);
+    border-radius: var(--radius-hair);
+    background: var(--color-graphite-1);
+  }
+  hr {
+    height: 0;
+    margin: 0;
+    border: 0;
+    border-top: var(--border-width) solid var(--color-rule);
+  }
+
+  @media (min-width: 64rem) {
+    html {
+      scroll-padding-top: calc(var(--header-height) + var(--spacing-6));
+    }
+  }
+
+  /* One focus style everywhere: a 2px pale-ice ring that clears the element by 3px. */
+  :focus-visible {
+    outline: var(--focus-width) solid var(--color-focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+  /* Sections take focus from the nav's anchors so the next Tab starts there; they aren't
+     controls, so they show no ring. */
+  [tabindex='-1']:focus {
     outline: none;
   }
   ::selection {
-    background: #9dbdff;
-    color: #0d1219;
+    background: var(--color-selection);
+    color: var(--color-on-selection);
   }
+
   @media (prefers-reduced-motion: reduce) {
     html {
       scroll-behavior: auto;
     }
+    /* Nothing loops or travels. Transitions stay: the motion tokens shorten them to fades. */
     *,
     *::before,
     *::after {
       animation: none !important;
-      transition: none !important;
       scroll-behavior: auto !important;
     }
   }
 }
 
-/* Reveal: content rises 12px once as it enters the viewport (see src/scripts/reveal.ts).
-   Without JavaScript, or with reduced motion, it simply stays in place. */
+/* Reveal: content rises once as it enters the viewport (see src/scripts/reveal.ts). Without
+   JavaScript, or with reduced motion, it simply stays in place. */
 @keyframes reveal-rise {
   from {
-    transform: translateY(12px);
+    transform: translateY(var(--travel-small));
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-reveal].is-revealed {
-    animation: reveal-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1)
-      var(--reveal-delay, 0s);
+    animation: reveal-rise var(--duration-moderate) var(--ease-out)
+      var(--reveal-delay, 0s) backwards;
   }
 }

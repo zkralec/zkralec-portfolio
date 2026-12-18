@@ -30,29 +30,34 @@ export default defineConfig({
   ],
   // compressHTML keeps Astro 7's default, 'jsx': the templates were ported from JSX,
   // so JSX whitespace rules reproduce the exact text the React build rendered.
+  // Self-hosted at build time, with size-adjusted fallbacks (optimizedFallbacks, on by default).
+  // BaseLayout renders a <Font> for each and preloads the display face. Arrows are inline SVG
+  // (src/components/ui/Arrow.astro), so no font needs arrow glyphs.
   fonts: [
-    // Self-hosted at build time; same families and weights the Google Fonts @import loaded.
-    // optimizedFallbacks is off so glyphs these fonts lack (the → ↗ ↘ arrows) still fall
-    // back to the system sans-serif, as they did on the CRA site, not to a resized Arial.
     {
-      provider: fontProviders.google(),
-      name: 'Manrope',
-      cssVariable: '--font-manrope',
-      weights: [400, 500, 600, 700, 800],
+      provider: fontProviders.fontshare(),
+      name: 'General Sans',
+      cssVariable: '--font-general-sans',
+      weights: [400, 500, 600],
       styles: ['normal'],
-      subsets: ['latin'],
       fallbacks: ['sans-serif'],
-      optimizedFallbacks: false,
+    },
+    {
+      provider: fontProviders.fontshare(),
+      name: 'Clash Display',
+      cssVariable: '--font-clash-display',
+      weights: [500],
+      styles: ['normal'],
+      fallbacks: ['sans-serif'],
     },
     {
       provider: fontProviders.google(),
-      name: 'Space Grotesk',
-      cssVariable: '--font-space-grotesk',
-      weights: [500, 700],
+      name: 'Martian Mono',
+      cssVariable: '--font-martian-mono',
+      weights: [400, 500],
       styles: ['normal'],
       subsets: ['latin'],
-      fallbacks: ['sans-serif'],
-      optimizedFallbacks: false,
+      fallbacks: ['monospace'],
     },
   ],
   vite: {

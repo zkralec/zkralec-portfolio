@@ -1,0 +1,205 @@
+/* The design system's shared components. Each one renders on /styleguide in every state.
+   data-state="hover|active|focus" shows a state statically there; nothing else sets it. */
+
+/* The page column. Tailwind has a `container` utility of its own; this extends it, and
+   max-width: none cancels the breakpoint widths it would otherwise add. */
+@utility container {
+  width: min(var(--container-page), 100% - 2 * var(--spacing-gutter));
+  max-width: none;
+  margin-inline: auto;
+}
+
+@layer components {
+  .skip-link {
+    position: fixed;
+    top: var(--spacing-3);
+    left: var(--spacing-3);
+    z-index: var(--layer-skip-link);
+    padding: var(--spacing-2) var(--spacing-4);
+    border-radius: var(--radius-control);
+    background: var(--color-action);
+    color: var(--color-on-action);
+    font-weight: 500;
+    transform: translateY(-200%);
+  }
+  .skip-link:focus {
+    transform: none;
+  }
+
+  /* Label: small mono capitals for data only — a designation, a count, a date, a status.
+     Never an eyebrow above a heading and never a section number. */
+  .label {
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    font-weight: 400;
+    line-height: var(--leading-label);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-3);
+  }
+
+  /* Buttons. One primary per view; the rest are secondary. A button names its action. */
+  .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-3);
+    min-height: var(--target-min);
+    padding: 0 var(--spacing-5);
+    border: var(--border-width) solid transparent;
+    border-radius: var(--radius-control);
+    font-family: var(--font-body);
+    font-size: var(--text-control);
+    font-weight: 500;
+    line-height: var(--text-control--line-height);
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    transition-property: background-color, border-color, color;
+    transition-duration: var(--duration-quick);
+    transition-timing-function: var(--ease-standard);
+  }
+  .button-primary {
+    background: var(--color-action);
+    color: var(--color-on-action);
+  }
+  .button-primary:hover,
+  .button-primary[data-state='hover'] {
+    background: var(--color-action-hover);
+  }
+  .button-primary:active,
+  .button-primary[data-state='active'] {
+    background: var(--color-action-pressed);
+    transition-duration: var(--duration-instant);
+  }
+  .button-secondary {
+    border-color: var(--color-rule-strong);
+    background: transparent;
+    color: var(--color-text);
+  }
+  .button-secondary:hover,
+  .button-secondary[data-state='hover'] {
+    border-color: var(--color-ramp-50);
+    background: var(--color-graphite-2);
+  }
+  .button-secondary:active,
+  .button-secondary[data-state='active'] {
+    background: var(--color-graphite-3);
+    transition-duration: var(--duration-instant);
+  }
+  [data-state='focus'] {
+    outline: var(--focus-width) solid var(--color-focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+
+  /* A text link that needs a class (in running text, a bare <a> already looks like this). */
+  .link {
+    text-decoration: underline;
+    text-decoration-color: var(--color-link-underline);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+  }
+  .link:hover,
+  .link[data-state='hover'] {
+    text-decoration-color: var(--color-link-underline-hover);
+    text-decoration-thickness: 2px;
+  }
+
+  /* Arrows are inline SVG (Arrow.astro): no font in the system has → ↗ ↘. */
+  .arrow {
+    display: inline-block;
+    flex: none;
+    width: 0.875em;
+    height: 0.875em;
+    vertical-align: -0.075em;
+  }
+
+  /* Tags: a wrapping set of short items, such as a tech stack. No separators, so nothing
+     dangles at the end of a line. */
+  .tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2);
+  }
+  .tag-list > li {
+    max-width: none;
+    padding: var(--spacing-1) var(--spacing-2);
+    border: var(--border-width) solid var(--color-rule);
+    border-radius: var(--radius-hair);
+    color: var(--color-text-2);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+
+  /* Section heading: the h2 and, when it helps, one sentence under it. No label above. */
+  .section-heading {
+    display: grid;
+    gap: var(--spacing-5);
+    margin-bottom: var(--spacing-7);
+  }
+  .section-heading > p {
+    max-width: var(--container-measure-narrow);
+    color: var(--color-text-2);
+    font-size: var(--text-lead);
+    line-height: var(--leading-lead);
+  }
+
+  /* Long-form text: case studies and other MDX. */
+  .prose {
+    max-width: var(--container-measure);
+    color: var(--color-text-2);
+  }
+  .prose > * + * {
+    margin-top: 1em;
+  }
+  .prose :where(h2, h3) {
+    color: var(--color-text);
+    font-family: var(--font-body);
+    font-weight: 600;
+    letter-spacing: var(--tracking-heading);
+  }
+  .prose h2 {
+    margin-top: 2.25em;
+    font-size: var(--text-h3);
+    line-height: var(--leading-heading);
+  }
+  .prose h3 {
+    margin-top: 1.75em;
+    font-size: var(--text-body);
+  }
+  .prose :where(h2, h3) + * {
+    margin-top: 0.5em;
+  }
+  .prose strong {
+    color: var(--color-text);
+    font-weight: 600;
+  }
+  .prose :where(ul, ol) {
+    padding-left: 1.25em;
+  }
+  .prose ul {
+    list-style: disc;
+  }
+  .prose ol {
+    list-style: decimal;
+  }
+  .prose li + li {
+    margin-top: 0.35em;
+  }
+  .prose li::marker {
+    color: var(--color-text-3);
+  }
+  .prose blockquote {
+    padding-left: var(--spacing-5);
+    border-left: var(--focus-width) solid var(--color-ramp-0);
+    color: var(--color-text);
+    font-size: var(--text-lead);
+    line-height: var(--leading-lead);
+  }
+  .prose figcaption {
+    margin-top: var(--spacing-3);
+    color: var(--color-text-3);
+    font-size: var(--text-small);
+  }
+}

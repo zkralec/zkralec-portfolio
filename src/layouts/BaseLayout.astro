@@ -34,7 +34,7 @@ const person = {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0d1219" />
+    <meta name="theme-color" content="#15181c" />
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
     <meta property="og:type" content="website" />
@@ -55,8 +55,10 @@ const person = {
     <link rel="icon" href="/images/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/images/logo.png" />
     <link rel="manifest" href="/manifest.json" />
-    <Font cssVariable="--font-manrope" preload={[{ weight: 400 }]} />
-    <Font cssVariable="--font-space-grotesk" preload={[{ weight: 500 }]} />
+    {/* The faces tokens.css names. Only the display face is preloaded. */}
+    <Font cssVariable="--font-clash-display" preload={[{ weight: 500 }]} />
+    <Font cssVariable="--font-general-sans" />
+    <Font cssVariable="--font-martian-mono" />
     <title>{title}</title>
     <script type="application/ld+json" set:html={JSON.stringify(person)} />
   </head>
