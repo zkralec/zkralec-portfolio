@@ -293,16 +293,27 @@ test('the home page avoids the template patterns from the design review', async 
 });
 
 // Tailwind ships its own `container`; components.css extends it with the token widths.
+// Measured against the page's own width: where scrollbars take space (CI's macOS runner has
+// no trackpad, so it shows classic ones), the reserved gutter narrows the page, not the column.
 test('the page column keeps its gutter and its token width', async ({
   page,
 }) => {
-  for (const [width, left] of [
-    [390, 20],
-    [1440, (1440 - 1248) / 2],
-  ]) {
+  for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/styleguide/');
-    const box = await page.locator('main .container').first().boundingBox();
-    expect(Math.round(box!.x), `${width}px`).toBe(left);
+    const column = await page
+      .locator('main .container')
+      .first()
+      .evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return {
+          left: Math.round(box.left),
+          right: Math.round(document.documentElement.clientWidth - box.right),
+          width: Math.round(box.width),
+        };
+      });
+    expect(column.right, `${width}px: centered`).toBe(column.left);
+    if (width === 390) expect(column.left, '--spacing-gutter').toBe(20);
+    else expect(column.width, '--container-page').toBe(1248);
   }
 });
