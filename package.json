@@ -10,11 +10,13 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check && npm run lint && npm run format:check",
+    "check": "astro check && npm run lint && npm run format:check && npm run test:scripts",
     "lint": "eslint . --max-warnings=0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:e2e": "playwright test",
+    "test:scripts": "node --test \"scripts/**/*.test.ts\"",
+    "commits": "node --env-file-if-exists=.env scripts/commits/build.ts",
     "astro": "astro"
   },
   "dependencies": {

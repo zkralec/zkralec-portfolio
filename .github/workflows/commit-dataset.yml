@@ -1,0 +1,60 @@
+# Rebuilds src/data/commits.json (scripts/commits/build.ts) every week and on demand, and commits it
+# only when it changed, so Vercel deploys the new data.
+#
+# GitHub runs scheduled and manually started workflows from the copy of this file on the default
+# branch, so it lives on main as well as on BRANCH, the branch it updates.
+#
+# Secrets: COMMITS_READ_TOKEN (fine-grained, read-only Contents on the private repos),
+# COMMITS_SALT and COMMITS_PRIVATE_REPOS. build.ts says what each one is.
+name: Commit dataset
+
+on:
+  schedule:
+    - cron: '0 7 * * 1' # Mondays, 07:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: commit-dataset
+  cancel-in-progress: false
+
+env:
+  # The branch the dataset is built on and committed to: redesign until launch, then main.
+  BRANCH: redesign
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.BRANCH }}
+
+      # build.ts needs only Node and git: no npm ci.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Build the dataset
+        env:
+          # A secret's name can't start with GITHUB_, so the token is renamed here.
+          GITHUB_TOKEN: ${{ secrets.COMMITS_READ_TOKEN }}
+          COMMITS_SALT: ${{ secrets.COMMITS_SALT }}
+          COMMITS_PRIVATE_REPOS: ${{ secrets.COMMITS_PRIVATE_REPOS }}
+        run: node scripts/commits/build.ts
+
+      - name: Commit it if it changed
+        run: |
+          if [ -z "$(git status --porcelain -- src/data/commits.json)" ]; then
+            echo "The dataset hasn't changed."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src/data/commits.json
+          git commit --quiet -m 'Update the commit dataset'
+          git pull --quiet --rebase origin "$BRANCH"
+          git push --quiet origin "HEAD:$BRANCH"
