@@ -1,5 +1,6 @@
 ---
 import type { Profile, SkillGroup } from '../../lib/content';
+import DateText from '../ui/DateText.astro';
 import Reveal from '../ui/Reveal.astro';
 import SectionHeading from '../ui/SectionHeading.astro';
 
@@ -30,7 +31,9 @@ const { categories, certification } = Astro.props;
         </span>
         <div>
           <p>{certification.name}</p>
-          <time datetime={certification.date}>{certification.earned}</time>
+          <p class="certification-date">
+            Earned <DateText value={certification.date} />
+          </p>
         </div>
       </div>
     </Reveal>

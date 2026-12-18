@@ -1,5 +1,6 @@
 ---
 import type { Profile } from '../../lib/content';
+import DateText from '../ui/DateText.astro';
 import Reveal from '../ui/Reveal.astro';
 
 interface Props {
@@ -19,8 +20,7 @@ const { education } = Astro.props;
     <Reveal>
       <h2 id="education-title">Education</h2>
       <p class="education-date">
-        Graduated{' '}
-        <time datetime={education.graduated}>{education.graduatedLabel}</time>
+        Graduated <DateText value={education.graduated} />
       </p>
     </Reveal>
     <Reveal>

@@ -1,0 +1,15 @@
+---
+import { formatYearMonth } from '../../lib/dates';
+
+/** A month and year from content data, as `<time>`: "2026-05" renders "May 2026". */
+interface Props {
+  value: string;
+  class?: string;
+}
+
+const { value, class: className } = Astro.props;
+---
+
+<time class={className} datetime={value}>
+  {formatYearMonth(value)}
+</time>

@@ -1,5 +1,6 @@
 ---
 import type { Role } from '../../lib/content';
+import DateText from '../ui/DateText.astro';
 import Reveal from '../ui/Reveal.astro';
 import SectionHeading from '../ui/SectionHeading.astro';
 
@@ -29,12 +30,8 @@ const { roles } = Astro.props;
         <Reveal>
           <article class="experience-role">
             <p class="role-date">
-              <time datetime={role.start}>{role.startLabel}</time> –{' '}
-              {role.end ? (
-                <time datetime={role.end}>{role.endLabel}</time>
-              ) : (
-                <span class="accent">{role.endLabel}</span>
-              )}
+              <DateText value={role.start} /> –{' '}
+              {role.end ? <DateText value={role.end} /> : 'Present'}
             </p>
             <h3>{role.company}</h3>
             <p class="role-title">{role.role}</p>

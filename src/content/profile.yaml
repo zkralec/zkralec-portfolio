@@ -35,7 +35,7 @@
     specialization: Infrastructure, Microsoft 365, Security & Workflow Automation
     description: I build automation and internal systems that make enterprise IT operations faster, more reliable, and easier to audit. My work spans endpoint management, Microsoft 365, infrastructure troubleshooting, security remediation, compliance workflows, and software development.
     primaryCta:
-      label: View Selected Work
+      label: View selected work
       href: '#cmmc-audit'
   heroNotes:
     - label: Systems
@@ -50,8 +50,6 @@
     minor: Minor in Business
     gpa: 3.6 / 4.0
     graduated: 2026-05
-    graduatedLabel: May 2026
   certification:
     name: CompTIA Security+ CE
-    earned: Earned August 2026
     date: 2026-08

@@ -1,15 +1,19 @@
 import { defineCollection } from 'astro:content';
 import { file, glob } from 'astro/loaders';
 import { z } from 'astro/zod';
+import { typeset } from './lib/typeset';
 
+/** Text people read: curly quotes and unbreakable product names (src/lib/typeset.ts). */
+const text = z.string().transform(typeset);
+/** A month as data. Pages format it with src/lib/dates.ts; never store a typed label. */
 const yearMonth = z.string().regex(/^\d{4}-\d{2}$/, 'Use YYYY-MM');
-const link = z.object({ label: z.string(), href: z.string() });
+const link = z.object({ label: text, href: z.string() });
 
 const profile = defineCollection({
   loader: file('src/content/profile.yaml'),
   schema: z.object({
     nav: z.array(link),
-    contactLinks: z.array(link.extend({ value: z.string() })),
+    contactLinks: z.array(link.extend({ value: text })),
     resume: z.object({
       // Leave href empty to swap the download button for a mailto request.
       href: z.string().nullish(),
@@ -17,24 +21,22 @@ const profile = defineCollection({
       requestHref: z.string(),
     }),
     hero: z.object({
-      eyebrow: z.string(),
-      title: z.string(),
-      specialization: z.string(),
-      description: z.string(),
+      eyebrow: text,
+      title: text,
+      specialization: text,
+      description: text,
       primaryCta: link,
     }),
-    heroNotes: z.array(z.object({ label: z.string(), value: z.string() })),
+    heroNotes: z.array(z.object({ label: text, value: text })),
     education: z.object({
-      school: z.string(),
-      degree: z.string(),
-      minor: z.string(),
-      gpa: z.string(),
+      school: text,
+      degree: text,
+      minor: text,
+      gpa: text,
       graduated: yearMonth,
-      graduatedLabel: z.string(),
     }),
     certification: z.object({
-      name: z.string(),
-      earned: z.string(),
+      name: text,
       date: yearMonth,
     }),
   }),
@@ -44,14 +46,13 @@ const experience = defineCollection({
   loader: file('src/content/experience.yaml'),
   schema: z.object({
     order: z.number().int(),
-    company: z.string(),
-    role: z.string(),
+    company: text,
+    role: text,
     start: yearMonth,
-    startLabel: z.string(),
+    /** null while the role is current. */
     end: yearMonth.nullable(),
-    endLabel: z.string(),
-    location: z.string().optional(),
-    details: z.array(z.string()),
+    location: text.optional(),
+    details: z.array(text),
   }),
 });
 
@@ -59,8 +60,8 @@ const techStack = defineCollection({
   loader: file('src/content/tech-stack.yaml'),
   schema: z.object({
     order: z.number().int(),
-    category: z.string(),
-    items: z.array(z.string()),
+    category: text,
+    items: z.array(text),
   }),
 });
 
@@ -68,33 +69,34 @@ const techStack = defineCollection({
 const featuredProject = z.object({
   kind: z.literal('featured'),
   order: z.number().int(),
-  eyebrow: z.string(),
-  title: z.string(),
-  subtitle: z.string(),
-  metrics: z.array(z.object({ value: z.string(), label: z.string() })),
-  problem: z.string(),
-  constraints: z.string(),
-  design: z.string(),
-  stack: z.array(z.string()),
+  eyebrow: text,
+  title: text,
+  subtitle: text,
+  metrics: z.array(z.object({ value: text, label: text })),
+  problem: text,
+  constraints: text,
+  design: text,
+  stack: z.array(text),
   implementations: z.array(
-    z.object({ label: z.string(), title: z.string(), description: z.string() }),
+    z.object({ label: text, title: text, description: text }),
   ),
-  scope: z.string(),
-  demonstrates: z.string(),
+  scope: text,
+  demonstrates: text,
+  // A real sequence, so its steps keep their numbers.
   architectureSteps: z.array(
-    z.object({ step: z.string(), title: z.string(), detail: z.string() }),
+    z.object({ step: z.string(), title: text, detail: text }),
   ),
   screenshots: z.array(
     z.object({
       id: z.string(),
-      title: z.string(),
-      implementation: z.string(),
+      title: text,
+      implementation: text,
       src: z.string(),
       available: z.boolean(),
       width: z.number().int(),
       height: z.number().int(),
-      alt: z.string(),
-      caption: z.string(),
+      alt: text,
+      caption: text,
     }),
   ),
 });
@@ -102,25 +104,24 @@ const featuredProject = z.object({
 const professionalSystem = z.object({
   kind: z.literal('system'),
   order: z.number().int(),
-  number: z.string(),
-  title: z.string(),
-  status: z.string(),
-  details: z.array(z.object({ title: z.string(), text: z.string() })),
-  outcome: z.string(),
-  tech: z.array(z.string()),
+  title: text,
+  status: text,
+  details: z.array(z.object({ title: text, text })),
+  outcome: text,
+  tech: z.array(text),
 });
 
 const personalWork = z.object({
   kind: z.literal('work'),
   order: z.number().int(),
-  title: z.string(),
-  eyebrow: z.string(),
-  tech: z.array(z.string()),
+  title: text,
+  eyebrow: text,
+  tech: z.array(text),
   links: z.array(link),
   // A project shows either an app-screen gallery or a list of highlights.
-  gallery: z.array(z.object({ src: z.string(), alt: z.string() })).optional(),
+  gallery: z.array(z.object({ src: z.string(), alt: text })).optional(),
   logo: z.string().optional(),
-  highlights: z.array(z.string()).optional(),
+  highlights: z.array(text).optional(),
 });
 
 const projects = defineCollection({
