@@ -1,5 +1,4 @@
 ---
-import Navigation from '../components/islands/Navigation';
 import Capabilities from '../components/sections/Capabilities.astro';
 import Contact from '../components/sections/Contact.astro';
 import Education from '../components/sections/Education.astro';
@@ -9,6 +8,7 @@ import Footer from '../components/sections/Footer.astro';
 import Hero from '../components/sections/Hero.astro';
 import ProjectGrid from '../components/sections/ProjectGrid.astro';
 import TechStack from '../components/sections/TechStack.astro';
+import SiteNav from '../components/ui/SiteNav.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import {
   getExperience,
@@ -29,10 +29,7 @@ const techStack = await getTechStack();
 
 <BaseLayout>
   <div class="app-shell">
-    <a class="skip-link" href="#main-content">
-      Skip to content
-    </a>
-    <Navigation client:load items={profile.nav} />
+    <SiteNav items={profile.nav} />
     <main id="main-content" tabindex="-1">
       <Hero
         hero={profile.hero}

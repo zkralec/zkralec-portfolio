@@ -1,0 +1,129 @@
+---
+/**
+ * The site header: plain HTML and CSS, no JavaScript, the same at every width. Every link is
+ * always visible. Wide screens get one sticky row; narrower ones let the links wrap under the
+ * name in a header that scrolls away with the page, so it never covers content.
+ */
+interface NavItem {
+  label: string;
+  href: string;
+}
+
+interface Props {
+  items: NavItem[];
+  /** Where the name links to: the top of this page, or home from another page. */
+  brandHref?: string;
+  /** The href of the page the visitor is on, marked with aria-current. */
+  current?: string;
+}
+
+const { items, brandHref = '#top', current } = Astro.props;
+---
+
+<header class="site-header">
+  <div class="container site-header-inner">
+    <a class="brand" href={brandHref}>
+      Zachary Kralec
+    </a>
+    <nav aria-label="Primary">
+      <ul>
+        {items.map((item) => (
+          <li>
+            <a
+              class="nav-link"
+              href={item.href}
+              aria-current={item.href === current ? 'page' : undefined}
+            >
+              {item.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<style>
+  .site-header {
+    position: relative;
+    z-index: var(--layer-header);
+    border-bottom: var(--border-width) solid var(--color-rule);
+    background: var(--color-canvas);
+  }
+  .site-header-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: var(--spacing-6);
+    padding-block: var(--spacing-2);
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    color: var(--color-text);
+    font-size: var(--text-control);
+    font-weight: 600;
+  }
+  nav {
+    flex-basis: 100%;
+  }
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--spacing-4);
+  }
+  li {
+    max-width: none;
+  }
+  .nav-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    color: var(--color-text-2);
+    font-size: var(--text-small);
+    font-weight: 500;
+    transition: color var(--duration-quick) var(--ease-standard);
+  }
+  .brand:hover,
+  .nav-link:hover {
+    color: var(--color-text);
+  }
+  .brand:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--color-link-underline);
+    text-underline-offset: 0.3em;
+  }
+  .nav-link[aria-current='page'] {
+    color: var(--color-text);
+    text-decoration: underline;
+    text-decoration-color: var(--color-link-underline);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.45em;
+  }
+
+  /* One row once every link fits beside the name. */
+  @media (min-width: 64rem) {
+    .site-header {
+      position: sticky;
+      top: 0;
+      background: var(--color-canvas);
+    }
+    .site-header-inner {
+      flex-wrap: nowrap;
+      min-height: var(--header-height);
+      padding-block: 0;
+    }
+    nav {
+      flex-basis: auto;
+    }
+    ul {
+      column-gap: var(--spacing-6);
+    }
+    .nav-link {
+      font-size: var(--text-control);
+      min-height: var(--target-min);
+    }
+  }
+</style>

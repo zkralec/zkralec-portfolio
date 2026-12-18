@@ -144,32 +144,38 @@ test('contact links work and links that open a new tab are protected', async ({
   }
 });
 
-test.describe('mobile navigation', () => {
-  test.use({ viewport: { width: 390, height: 844 } });
+// The nav is plain HTML and CSS (src/components/ui/SiteNav.astro): no island to hydrate.
+test.describe('navigation without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
 
-  test('opens, closes on Escape, and moves focus to the chosen section', async ({
-    page,
-  }) => {
+  for (const width of [390, 768, 1440]) {
+    test(`every link shows and moves focus to its section at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto('/');
+      const nav = page.getByRole('navigation', { name: 'Primary' });
+      const links = await nav.getByRole('link').all();
+      expect(links.length).toBeGreaterThan(0);
+      for (const link of links) await expect(link).toBeVisible();
+
+      await nav.getByRole('link', { name: 'Experience' }).click();
+      await expect(page).toHaveURL(/#experience$/);
+      const section = page.getByRole('region', {
+        name: 'A foundation in real operations.',
+      });
+      await expect(section).toBeFocused();
+      await expect(section).toBeInViewport();
+    });
+  }
+
+  test('the header sticks only where it fits on one row', async ({ page }) => {
+    const header = page.locator('header.site-header');
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    await hydrated(page, '.site-header');
-    // Its label flips between "Menu" and "Close", so find it by what it controls.
-    const toggle = page.locator('button[aria-controls="primary-navigation"]');
-    await expect(toggle).toHaveAccessibleName(/menu/i);
-    await toggle.click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await page.keyboard.press('Escape');
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(toggle).toBeFocused();
-
-    await toggle.click();
-    await page
-      .getByRole('navigation', { name: 'Primary' })
-      .getByRole('link', { name: 'Experience' })
-      .click();
-    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await expect(
-      page.getByRole('region', { name: 'A foundation in real operations.' }),
-    ).toBeFocused();
+    await expect(header).toHaveCSS('position', 'sticky');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(header).not.toHaveCSS('position', 'sticky');
   });
 });
 
@@ -265,10 +271,9 @@ test('native scroll only: no scroll-snap and nothing can intercept the wheel', a
   });
 
   await page.goto('/');
-  // Hydrate both islands (the gallery waits until it is visible), then reach the bottom.
+  // Hydrate the gallery island (it waits until it is visible), then reach the bottom.
   await page.locator('.case-gallery').scrollIntoViewIfNeeded();
   await hydrated(page, '.case-gallery');
-  await hydrated(page, '.site-header');
   await page
     .locator('#contact')
     .evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
