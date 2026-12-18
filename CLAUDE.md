@@ -1,6 +1,6 @@
 # zkralec.dev
 
-Astro 7 + React 19 islands + Tailwind 4 + MDX content. Islands today: the nav menu and the
+Astro 7 + React 19 islands + Tailwind 4 + MDX content. The only island today is the
 screenshot gallery; the redesign adds an R3F hero.
 Check before saying done: `npm run check && npm run build && npm run test:e2e`
 Project skills aren't committed. If `.claude/skills/` is missing or empty, restore them from
@@ -49,14 +49,34 @@ skills-lock.json: `npx skills install --agent claude-code`
 
 ## Design
 
-Targets for new and redesigned UI. The design-system step turns them into rules.
+Rules. tokens.css and components.css are the source of truth; /styleguide renders every token
+and state, and e2e/design-system.spec.ts checks the rules below. Follow the frontend-design skill
+for new UI.
 
-- Follow the frontend-design skill. Tokens go in src/styles/tokens.css. No Inter, Roboto,
-  Space Grotesk or purple gradients. Palette: Artata graphite + copper-to-ice accent.
-- Fonts: self-hosted, one display face preloaded, size-adjusted fallbacks.
-- Until the design system replaces them, the current site keeps Space Grotesk and Manrope, with
-  `optimizedFallbacks: false` in astro.config.mjs (the comment there says why). Leave them as
-  they are.
+- Every color, size, space, radius, duration and easing is a token in src/styles/tokens.css
+  (Tailwind 4 `@theme`); shared classes live in src/styles/components.css. A new value is a new
+  token, shown on /styleguide. src/styles/app.css and the home-page sections predate these rules:
+  their colors and fonts map onto the tokens, but literal sizes, radii and eyebrow labels remain
+  until the home redesign replaces them. Write new UI against the tokens, not app.css.
+- Color: graphite neutrals, and the copper-to-ice ramp as the only accent, used through the role
+  tokens (action, focus ring, link underline, selection). Every text/background pair in use is
+  listed in `pairs` in src/lib/color.ts and passes AA; add the pair there before using it. Hero
+  particles: stars take the full ramp color, lines `--particle-line-alpha`; text sits over clear
+  field only.
+- Type: fonts self-hosted through Astro's fonts API with size-adjusted fallbacks (optimizedFallbacks
+  on), the display face preloaded; families come from `--font-display`, `--font-body` and
+  `--font-mono`. Never Inter, Roboto or Space Grotesk, and no purple gradients.
+- Text: 12 px minimum (`--text-label`). Running text stays within `--container-measure` (60–75
+  characters). Headings balance, body text is pretty. A headline is one color.
+- `.label` (mono, uppercase, tracked) marks data: dates, counts, designations. Headings stand
+  alone, without eyebrows or "01 /" numbers; number only a real sequence.
+- Copy: content strings pass through `typeset()` (src/lib/typeset.ts) in src/content.config.ts,
+  which curls quotes and keeps product names on one line; MDX gets smartypants. Dates are stored
+  as YYYY-MM and rendered by `<DateText>`. Lists separate items with layout rather than "·".
+- Arrows are `<Arrow>` (inline SVG: none of the fonts has the glyphs), used only to say where a
+  link goes: off the site, a download, back to top, previous and next.
+- Navigation is src/components/ui/SiteNav.astro: plain HTML and CSS that works with JavaScript off
+  at every width.
 
 ## Definition of done (show evidence)
 
