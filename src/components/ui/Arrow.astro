@@ -1,0 +1,40 @@
+---
+/**
+ * An arrow drawn as inline SVG, because no font in the system has → ↗ ↘. It scales with the
+ * text around it and takes its color. Decorative: the link or button text carries the meaning.
+ *
+ * Use one only where it says where the link goes:
+ *   up-right  leaves the site (a new tab or another domain)
+ *   down      downloads a file
+ *   up        returns to the top of the page
+ *   left / right  previous and next
+ */
+interface Props {
+  direction: 'right' | 'left' | 'up' | 'down' | 'up-right';
+  class?: string;
+}
+
+const { direction, class: className } = Astro.props;
+const rotation = {
+  right: 0,
+  'up-right': -45,
+  up: -90,
+  left: 180,
+  down: 90,
+}[direction];
+---
+
+<svg
+  class:list={['arrow', className]}
+  viewBox="0 0 16 16"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.5"
+  stroke-linecap="square"
+  aria-hidden="true"
+  focusable="false"
+>
+  <g transform={`rotate(${rotation} 8 8)`}>
+    <path d="M2.5 8h10.25M9 3.75 13.25 8 9 12.25"></path>
+  </g>
+</svg>

@@ -26,7 +26,6 @@ const areas = await Promise.all(
     <Reveal>
       <SectionHeading
         id="systems-title"
-        eyebrow="02 / Professional systems"
         title="Automation in day-to-day IT."
         description="Work built around the details that matter in operations: ownership, repeatability, validation, and a record of what changed."
       />
@@ -35,14 +34,15 @@ const areas = await Promise.all(
       {areas.map(({ Description, ...area }) => (
         <Reveal>
           <article class="professional-project">
-            <div class="project-number" aria-hidden="true">
-              {area.number}
-            </div>
             <div class="professional-summary">
               <p class="status-text">{area.status}</p>
               <h3>{area.title}</h3>
               <Description />
-              <p class="technology-list">{area.tech.join(' / ')}</p>
+              <ul class="tag-list technology-list">
+                {area.tech.map((item) => (
+                  <li>{item}</li>
+                ))}
+              </ul>
             </div>
             <div class="professional-details">
               <dl>

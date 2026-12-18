@@ -60,7 +60,7 @@ export default function ScreenshotGallery({
     <div className="case-gallery">
       <div className="gallery-heading">
         <h3>Inside the workflow</h3>
-        <p>Sanitized screens · Select an image to enlarge</p>
+        <p>Screens are sanitized. Select one to enlarge it.</p>
       </div>
       <div className="screenshot-grid">
         {images.map((item, index) => (
@@ -70,12 +70,7 @@ export default function ScreenshotGallery({
               index === 0 ? 'screenshot screenshot-lead' : 'screenshot'
             }
           >
-            <div className="screenshot-label">
-              <span>
-                {String(index + 1).padStart(2, '0')} / {item.implementation}
-              </span>
-              <span aria-hidden="true">↗</span>
-            </div>
+            <p className="screenshot-label label">{item.implementation}</p>
             <button
               className="screenshot-button"
               type="button"
@@ -184,7 +179,7 @@ export default function ScreenshotGallery({
                 onClick={() => move(-1)}
                 aria-label="Previous screenshot"
               >
-                ← <span>Previous</span>
+                <Arrow direction="left" /> <span>Previous</span>
               </button>
               <button
                 className="button button-secondary"
@@ -203,7 +198,7 @@ export default function ScreenshotGallery({
                 onClick={() => move(1)}
                 aria-label="Next screenshot"
               >
-                <span>Next</span> →
+                <span>Next</span> <Arrow direction="right" />
               </button>
             </div>
             <p className="dialog-help" id={helpId}>
@@ -216,5 +211,25 @@ export default function ScreenshotGallery({
         )}
       </dialog>
     </div>
+  );
+}
+
+/** The same arrow as src/components/ui/Arrow.astro, for this island. */
+function Arrow({ direction }: { direction: 'left' | 'right' }) {
+  return (
+    <svg
+      className="arrow"
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="square"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <g transform={`rotate(${direction === 'left' ? 180 : 0} 8 8)`}>
+        <path d="M2.5 8h10.25M9 3.75 13.25 8 9 12.25" />
+      </g>
+    </svg>
   );
 }

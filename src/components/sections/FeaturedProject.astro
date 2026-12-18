@@ -52,14 +52,15 @@ const screenshots = data.screenshots.filter((item) => item.available);
 
     <div class="case-detail-grid">
       <Reveal>
-        <p class="eyebrow">The thinking behind the workflow</p>
         <h3 class="case-detail-title">
-          Make the review repeatable.
-          <br />
-          <span class="muted">Keep the evidence connected.</span>
+          Make the review repeatable. Keep the evidence connected.
         </h3>
         <p class="technology-label">Technologies</p>
-        <p class="technology-list">{data.stack.join(' / ')}</p>
+        <ul class="tag-list technology-list">
+          {data.stack.map((item) => (
+            <li>{item}</li>
+          ))}
+        </ul>
       </Reveal>
       <div class="case-prose">
         <Reveal>

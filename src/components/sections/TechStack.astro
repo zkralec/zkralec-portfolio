@@ -21,7 +21,6 @@ const { categories, certification } = Astro.props;
     <Reveal>
       <SectionHeading
         id="skills-title"
-        eyebrow="05 / Skills & certification"
         title="A focused technical toolkit."
         description="Tools and practices used across operational IT, administrative automation, and personal infrastructure projects."
       />
@@ -40,7 +39,7 @@ const { categories, certification } = Astro.props;
         <Reveal>
           <div class="skill-group">
             <h3>{group.category}</h3>
-            <ul>
+            <ul class="tag-list">
               {group.items.map((item) => (
                 <li>{item}</li>
               ))}

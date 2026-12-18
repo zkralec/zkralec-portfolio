@@ -1,4 +1,6 @@
 ---
+import Arrow from '../ui/Arrow.astro';
+
 const year = new Date().getFullYear();
 ---
 
@@ -6,6 +8,6 @@ const year = new Date().getFullYear();
   <p>© {year} Zachary Kralec</p>
   <p>Systems. Automation. Evidence.</p>
   <a href="#top">
-    Back to top <span aria-hidden="true">↑</span>
+    Back to top <Arrow direction="up" />
   </a>
 </footer>

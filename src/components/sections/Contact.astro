@@ -1,5 +1,6 @@
 ---
 import type { Profile } from '../../lib/content';
+import Arrow from '../ui/Arrow.astro';
 import Reveal from '../ui/Reveal.astro';
 import ResumeLink from '../ui/ResumeLink.astro';
 
@@ -19,16 +20,11 @@ const { links, resume } = Astro.props;
 >
   <div class="container section-split">
     <Reveal>
-      <p class="eyebrow">06 / Contact</p>
-      <h2 id="contact-title">
-        Let’s make IT
-        <br />
-        <span class="muted">work better.</span>
-      </h2>
+      <h2 id="contact-title">Let’s make IT work better.</h2>
       <p class="section-description">
         I’m interested in systems automation, infrastructure and cloud
-        operations, systems administration, security operations, and Microsoft
-        365 / Power Platform roles.
+        operations, systems administration, security operations, and
+        Microsoft&nbsp;365&nbsp;/ Power&nbsp;Platform roles.
       </p>
       <p class="contact-invitation">
         If your team needs someone who can troubleshoot the workflow and build
@@ -52,7 +48,7 @@ const { links, resume } = Astro.props;
           >
             <span class="small-label">{link.label}</span>
             <span>{link.value}</span>
-            <span aria-hidden="true">↗</span>
+            {external && <Arrow direction="up-right" />}
             {external && <span class="sr-only"> (opens in a new tab)</span>}
           </a>
         );

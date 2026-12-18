@@ -1,5 +1,6 @@
 ---
 import type { Profile } from '../../lib/content';
+import Arrow from '../ui/Arrow.astro';
 import Reveal from '../ui/Reveal.astro';
 import ResumeLink from '../ui/ResumeLink.astro';
 
@@ -23,10 +24,8 @@ const { hero, notes, links, resume } = Astro.props;
   <div class="container hero-content">
     <Reveal>
       <p class="eyebrow">{hero.eyebrow}</p>
-      <h1 id="intro-title" class="hero-title" aria-label={hero.title}>
-        Systems &amp;
-        <br />
-        <span>Automation</span> Analyst<span class="accent">.</span>
+      <h1 id="intro-title" class="hero-title">
+        {hero.title}
       </h1>
       <p class="hero-specialization">{hero.specialization}</p>
     </Reveal>
@@ -35,21 +34,21 @@ const { hero, notes, links, resume } = Astro.props;
         <p class="hero-description">{hero.description}</p>
         <div class="hero-actions">
           <a href={hero.primaryCta.href} class="button button-primary">
-            {hero.primaryCta.label} <span aria-hidden="true">↘</span>
+            {hero.primaryCta.label}
           </a>
           <ResumeLink resume={resume} />
         </div>
-        <div class="hero-social" aria-label="Connect with Zachary">
+        <div class="hero-social">
           {links
             .filter((link) => link.label !== 'Email')
             .map((link) => (
-              <a href={link.href} target="_blank" rel="noreferrer">
-                {link.label} <span aria-hidden="true">↗</span>
+              <a class="link" href={link.href} target="_blank" rel="noreferrer">
+                {link.label} <Arrow direction="up-right" />
                 <span class="sr-only"> (opens in a new tab)</span>
               </a>
             ))}
-          <a href="#contact">
-            Contact <span aria-hidden="true">↗</span>
+          <a class="link" href="#contact">
+            Contact
           </a>
         </div>
       </Reveal>
@@ -64,8 +63,8 @@ const { hero, notes, links, resume } = Astro.props;
     </div>
     <div class="hero-footnote">
       <span>Built around real operational workflows.</span>
-      <a href="#cmmc-audit">
-        Explore the work <span aria-hidden="true">↓</span>
+      <a class="link" href="#cmmc-audit">
+        Explore the work
       </a>
     </div>
   </div>
