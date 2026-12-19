@@ -36,6 +36,7 @@ const config: Config = {
   emails: [ME.email, ME_NOREPLY.email],
   names: ['zkralec', 'Zachary Kralec'],
   ownAccounts: ['me'],
+  labeledPrivate: [],
 };
 
 const lines = (count: number, tag: string, from = 0) =>
@@ -344,6 +345,32 @@ describe('a private repo', () => {
 
   test('refuses to run without a salt', () => {
     assert.throws(() => buildDataset([input], config), /COMMITS_SALT/);
+  });
+
+  test('carries a label only when config.labeledPrivate names the repo', async () => {
+    const other = await read(entry('me/other-fixture', true));
+    const labeled = { ...config, labeledPrivate: ['Secret-Fixture'] };
+    const { dataset } = buildDataset(
+      [input, other],
+      labeled,
+      'salt-one-0123456789',
+    );
+    assert.deepEqual(dataset.repos, [
+      { private: true, label: 'secret-fixture' },
+      { private: true },
+    ]);
+    // Still no messages or hashes, and the unlabeled repo's name never appears.
+    const json = serialize(dataset);
+    assert.ok(dataset.commits.every((commit) => !('message' in commit)));
+    assert.ok(!json.includes('other-fixture'));
+  });
+
+  test('fails when a labeled name matches no private repo', () => {
+    const renamed = { ...config, labeledPrivate: ['renamed'] };
+    assert.throws(
+      () => buildDataset([input], renamed, 'salt-one-0123456789'),
+      /labeledPrivate lists "renamed"/,
+    );
   });
 
   test('a commit in a public and a private repo is kept as public', async () => {

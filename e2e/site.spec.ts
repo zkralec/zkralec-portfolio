@@ -1,22 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
+import { caseStudies } from './work';
 
 const sectionIds = [
   'top',
-  'cmmc-audit',
-  'professional-systems',
-  'selected-work',
+  'work',
+  'other-work',
   'experience',
   'education',
   'skills',
   'contact',
 ];
-
-/** Waits until the React island that contains `selector` has hydrated. */
-async function hydrated(page: Page, selector: string) {
-  await expect(
-    page.locator('astro-island', { has: page.locator(selector) }),
-  ).not.toHaveAttribute('ssr');
-}
 
 test('every navigation link has a labelled section', async ({ page }) => {
   await page.goto('/');
@@ -100,7 +93,6 @@ test('resume PDF and images stay at their public URLs', async ({
       '/sitemap.xml',
     ]),
   ]);
-  expect(assets).toContain('/images/cmmc-control-overview.png');
   for (const asset of assets) {
     expect((await request.get(asset)).status(), asset).toBe(200);
   }
@@ -219,51 +211,6 @@ test.describe('navigation without JavaScript', () => {
   });
 });
 
-test('gallery supports keyboard browsing, wraparound, zoom, and closing back to the trigger', async ({
-  page,
-}) => {
-  await page.goto('/');
-  const trigger = page.getByRole('button', { name: 'Enlarge Control review' });
-  await trigger.scrollIntoViewIfNeeded();
-  await hydrated(page, '.case-gallery');
-  await trigger.click();
-
-  let dialog = page.getByRole('dialog', { name: 'Control review' });
-  await expect(
-    dialog.getByRole('button', { name: 'Close enlarged screenshot' }),
-  ).toBeFocused();
-  expect(await page.evaluate(() => document.body.style.overflow)).toBe(
-    'hidden',
-  );
-
-  await page.keyboard.press('ArrowRight');
-  dialog = page.getByRole('dialog', {
-    name: 'Device, Software, & Service Findings',
-  });
-  await expect(dialog.getByRole('img')).toHaveAttribute(
-    'src',
-    '/images/cmmc-findings-detail.png',
-  );
-  await dialog.getByRole('button', { name: 'Previous screenshot' }).click();
-  await page.keyboard.press('ArrowLeft');
-  dialog = page.getByRole('dialog', { name: 'Audit history' });
-  await expect(dialog).toBeVisible();
-
-  await dialog.getByRole('button', { name: 'Actual size' }).click();
-  await expect(
-    dialog.getByRole('button', { name: 'Fit image' }),
-  ).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.press('ArrowRight');
-  await expect(dialog).toBeVisible();
-
-  await dialog
-    .getByRole('button', { name: 'Close enlarged screenshot' })
-    .click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
-  await expect(trigger).toBeFocused();
-});
-
 test('all content is in the HTML without JavaScript', async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
@@ -274,7 +221,9 @@ test('all content is in the HTML without JavaScript', async ({ browser }) => {
       .getAttribute('aria-labelledby');
     await expect(page.locator(`#${labelId}`)).toBeVisible();
   }
-  await expect(page.getByRole('button', { name: /^Enlarge / })).toHaveCount(4);
+  await expect(
+    page.locator('#work').getByRole('link', { name: /.+/ }),
+  ).toHaveCount(4);
   await expect(
     page.getByRole('link', { name: /download resume/i }).first(),
   ).toBeVisible();
@@ -311,9 +260,6 @@ test('native scroll only: no scroll-snap and nothing can intercept the wheel', a
   });
 
   await page.goto('/');
-  // Hydrate the gallery island (it waits until it is visible), then reach the bottom.
-  await page.locator('.case-gallery').scrollIntoViewIfNeeded();
-  await hydrated(page, '.case-gallery');
   await page
     .locator('#contact')
     .evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
@@ -338,16 +284,21 @@ test('native scroll only: no scroll-snap and nothing can intercept the wheel', a
     );
   };
   expect(await listenersOf('window')).toEqual([]);
-  // React delegates every event type to its island roots; those listeners are passive,
-  // so they can never cancel a scroll. Anything non-passive would be a violation.
+  // React, once an island ships, delegates every event type to its roots; those listeners are
+  // passive, so they can never cancel a scroll. Anything non-passive would be a violation.
   const wheel = await listenersOf('document');
   expect(wheel.filter((listener) => !listener.passive)).toEqual([]);
 
   expect(errors).toEqual([]);
 });
 
-// Pages whose scrolling is tested end to end. Add each case-study page here as it ships.
-const scrollPages = ['/', '/styleguide/', '/lab/archive/'];
+// Pages whose scrolling is tested end to end: every page that ships, plus the studies.
+const scrollPages = [
+  '/',
+  ...caseStudies.map((slug) => `/work/${slug}/`),
+  '/styleguide/',
+  '/lab/archive/',
+];
 
 /** Opens `path` once its client:load islands have hydrated and attached their listeners. */
 async function openHydrated(page: Page, path: string) {

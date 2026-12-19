@@ -10,6 +10,8 @@ export interface DatasetRepo {
   /** owner/name; absent for a private repo. */
   name?: string;
   private?: true;
+  /** A private repo with a case study: its name without the owner (config.labeledPrivate). */
+  label?: string;
 }
 
 export interface DatasetCommit {
@@ -98,6 +100,27 @@ function languageLookup(config: Config) {
 const lower = (list: string[]) =>
   new Set(list.map((item) => item.toLowerCase()));
 
+/**
+ * Each input's label: its repo name when it's private and config.labeledPrivate lists it. A run
+ * that reads private repos fails when a listed name matches none of them, so a renamed repo
+ * can't quietly lose its case study's counts. A run without private repos (--public-only) skips
+ * the check.
+ */
+function privateLabels(inputs: RepoInput[], config: Config) {
+  const wanted = lower(config.labeledPrivate);
+  const labels = inputs.map(({ entry }) => {
+    const name = entry.repo.split('/')[1].toLowerCase();
+    return entry.private && wanted.has(name) ? name : undefined;
+  });
+  if (inputs.some(({ entry }) => entry.private))
+    for (const name of wanted)
+      if (!labels.includes(name))
+        throw new Error(
+          `config.labeledPrivate lists "${name}", but no repo in COMMITS_PRIVATE_REPOS has that name.`,
+        );
+  return labels;
+}
+
 export function buildDataset(
   inputs: RepoInput[],
   config: Config,
@@ -105,6 +128,7 @@ export function buildDataset(
 ): { dataset: Dataset; report: Report } {
   if (inputs.some((input) => input.entry.private) && !salt)
     throw new Error('COMMITS_SALT is needed to hash private commits.');
+  const labelOf = privateLabels(inputs, config);
 
   const emails = lower(config.emails);
   const agentEmails = lower(config.agentEmails);
@@ -253,8 +277,10 @@ export function buildDataset(
         id === OTHER ? 'Other' : config.languages[id].name,
       ]),
     ),
-    repos: inputs.map(({ entry }) =>
-      entry.private ? { private: true } : { name: entry.repo },
+    repos: inputs.map(({ entry }, i) =>
+      entry.private
+        ? { private: true, ...(labelOf[i] ? { label: labelOf[i] } : {}) }
+        : { name: entry.repo },
     ),
     totals: {
       commits: commits.length,
@@ -318,9 +344,10 @@ export function formatSummary(
   options: { revealPrivate?: boolean; bytes: number; gzipBytes: number },
 ): string {
   let privateCount = 0;
-  const labels = report.repos.map((repo) =>
+  // A labeled repo's name is public already (config.labeledPrivate), so the summary shows it.
+  const labels = report.repos.map((repo, i) =>
     repo.private
-      ? `private #${++privateCount}${options.revealPrivate ? ` (${repo.name})` : ''}`
+      ? `private #${++privateCount}${options.revealPrivate || dataset.repos[i].label ? ` (${repo.name})` : ''}`
       : repo.name,
   );
   const repoRows = report.repos

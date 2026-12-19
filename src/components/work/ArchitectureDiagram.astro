@@ -1,0 +1,375 @@
+---
+/**
+ * A case study's architecture diagram as inline SVG, from its `architecture` data
+ * (src/content.config.ts). Each node is placed twice: a wide layout of up to four columns and a
+ * narrow one of two. A container query shows the wide layout only where it fits at full size, so
+ * no text is ever drawn smaller than it's set. Both drawings are aria-hidden; screen readers get
+ * the same diagram as a list, and the figcaption names the figure.
+ *
+ * Geometry is in SVG user units, which are CSS pixels at full size. Text width is estimated from
+ * average character widths, so keep labels to three short words and notes to a short phrase.
+ */
+import type { Work } from '../../lib/content';
+
+type Architecture = Work['data']['architecture'];
+type Node = Architecture['nodes'][number];
+type Layout = 'wide' | 'narrow';
+
+interface Props extends Architecture {
+  /** Makes marker ids unique on the page: the case study's slug. */
+  id: string;
+}
+
+const { id, caption, nodes, edges } = Astro.props;
+
+const NODE_WIDTH = 148;
+const GAP_X: Record<Layout, number> = { wide: 42, narrow: 40 };
+const GAP_Y = 40;
+const INSET = 12; // Text inset from the box edge.
+const LABEL_LINE = 18; // 14 px semibold label.
+const NOTE_LINE = 16; // 12 px note.
+const NOTE_GAP = 4;
+const MARGIN = 1; // Room for the outer strokes.
+const BEND = 6; // Corner radius where a connector turns.
+const PAIR_OFFSET = 5; // Two connectors between the same nodes, one each way, sit apart.
+// Average advance per character, with room to spare: General Sans 600 at 14 px, 400 at 12 px.
+const LABEL_CHAR = 8.2;
+const NOTE_CHAR = 6.6;
+
+/** Breaks text into lines of at most `max` characters, on spaces. */
+function wrap(text: string, max: number): string[] {
+  const lines: string[] = [];
+  for (const word of text.split(/\s+/)) {
+    const last = lines.at(-1);
+    if (last !== undefined && last.length + 1 + word.length <= max)
+      lines[lines.length - 1] = `${last} ${word}`;
+    else lines.push(word);
+  }
+  return lines;
+}
+
+const textWidth = NODE_WIDTH - 2 * INSET;
+const wrapped = nodes.map((node) => ({
+  ...node,
+  labelLines: wrap(node.label, Math.floor(textWidth / LABEL_CHAR)),
+  noteLines: node.note
+    ? wrap(node.note, Math.floor(textWidth / NOTE_CHAR))
+    : [],
+}));
+// One height for every box, so rows line up.
+const labelRows = Math.max(...wrapped.map((node) => node.labelLines.length));
+const noteRows = Math.max(...wrapped.map((node) => node.noteLines.length));
+const nodeHeight =
+  2 * INSET +
+  labelRows * LABEL_LINE +
+  (noteRows ? NOTE_GAP + noteRows * NOTE_LINE : 0);
+
+interface Box {
+  node: (typeof wrapped)[number];
+  x: number;
+  y: number;
+  col: number;
+  row: number;
+}
+
+function draw(layout: Layout) {
+  const cellOf = (node: Node) => (layout === 'wide' ? node.at : node.narrow);
+  const columns = Math.max(...nodes.map((node) => cellOf(node)[0])) + 1;
+  const rows = Math.max(...nodes.map((node) => cellOf(node)[1])) + 1;
+  const width =
+    columns * NODE_WIDTH + (columns - 1) * GAP_X[layout] + 2 * MARGIN;
+  const height = rows * nodeHeight + (rows - 1) * GAP_Y + 2 * MARGIN;
+
+  const boxes = new Map<string, Box>(
+    wrapped.map((node) => {
+      const [col, row] = cellOf(node);
+      return [
+        node.id,
+        {
+          node,
+          col,
+          row,
+          x: MARGIN + col * (NODE_WIDTH + GAP_X[layout]),
+          y: MARGIN + row * (nodeHeight + GAP_Y),
+        },
+      ];
+    }),
+  );
+
+  const paths = edges.map((edge) => {
+    const a = boxes.get(edge.from)!;
+    const b = boxes.get(edge.to)!;
+    const reverse = edges.some((e) => e.from === edge.to && e.to === edge.from);
+    const offset = reverse ? (edge.from < edge.to ? -1 : 1) * PAIR_OFFSET : 0;
+    const centerX = (box: Box) => box.x + NODE_WIDTH / 2;
+    const centerY = (box: Box) => box.y + nodeHeight / 2;
+    const right = b.col > a.col;
+    const down = b.row > a.row;
+
+    if (a.row === b.row) {
+      const y = centerY(a) + offset;
+      return `M${right ? a.x + NODE_WIDTH : a.x} ${y}H${right ? b.x : b.x + NODE_WIDTH}`;
+    }
+    if (a.col === b.col) {
+      const x = centerX(a) + offset;
+      return `M${x} ${down ? a.y + nodeHeight : a.y}V${down ? b.y : b.y + nodeHeight}`;
+    }
+    const sx = right ? 1 : -1;
+    const sy = down ? 1 : -1;
+    if (edge.route === 'hvh') {
+      const x1 = right ? a.x + NODE_WIDTH : a.x;
+      const y1 = centerY(a);
+      const gap = right
+        ? b.x - GAP_X[layout] / 2
+        : b.x + NODE_WIDTH + GAP_X[layout] / 2;
+      const y2 = centerY(b);
+      const x2 = right ? b.x : b.x + NODE_WIDTH;
+      return (
+        `M${x1} ${y1}H${gap - sx * BEND}Q${gap} ${y1} ${gap} ${y1 + sy * BEND}` +
+        `V${y2 - sy * BEND}Q${gap} ${y2} ${gap + sx * BEND} ${y2}H${x2}`
+      );
+    }
+    if (edge.route === 'hv') {
+      const x1 = right ? a.x + NODE_WIDTH : a.x;
+      const y1 = centerY(a);
+      const x2 = centerX(b);
+      const y2 = down ? b.y : b.y + nodeHeight;
+      return `M${x1} ${y1}H${x2 - sx * BEND}Q${x2} ${y1} ${x2} ${y1 + sy * BEND}V${y2}`;
+    }
+    const x1 = centerX(a);
+    const y1 = down ? a.y + nodeHeight : a.y;
+    const y2 = centerY(b);
+    const x2 = right ? b.x : b.x + NODE_WIDTH;
+    return `M${x1} ${y1}V${y2 - sy * BEND}Q${x1} ${y2} ${x1 + sx * BEND} ${y2}H${x2}`;
+  });
+
+  return { columns, width, height, boxes: [...boxes.values()], paths };
+}
+
+const wide = draw('wide');
+const narrow = draw('narrow');
+const layouts = [
+  { name: 'wide', ...wide },
+  { name: 'narrow', ...narrow },
+] as const;
+
+const hasExternal = nodes.some((node) => node.external);
+const hasMine = nodes.some((node) => node.mine);
+
+// The same diagram as text: each node, then where it leads.
+const list = new Intl.ListFormat('en', { type: 'conjunction' });
+const labelOf = new Map(nodes.map((node) => [node.id, node.label]));
+const described = nodes.map((node) => {
+  const targets = edges
+    .filter((edge) => edge.from === node.id)
+    .map((edge) => labelOf.get(edge.to)!);
+  const kind = node.mine
+    ? ' (my part)'
+    : node.external
+      ? ' (outside the project)'
+      : '';
+  return `${node.label}${kind}${node.note ? `: ${node.note}` : ''}.${
+    targets.length ? ` Leads to ${list.format(targets)}.` : ''
+  }`;
+});
+---
+
+<figure class="diagram" data-columns={wide.columns}>
+  <div class="diagram-drawings">
+    {layouts.map((layout) => (
+      <svg
+        class={`diagram-${layout.name}`}
+        width={layout.width}
+        height={layout.height}
+        viewBox={`0 0 ${layout.width} ${layout.height}`}
+        aria-hidden="true"
+        focusable="false"
+      >
+        <defs>
+          <marker
+            id={`${id}-${layout.name}-arrow`}
+            viewBox="0 0 8 8"
+            refX="8"
+            refY="4"
+            markerWidth="8"
+            markerHeight="8"
+            markerUnits="userSpaceOnUse"
+            orient="auto"
+          >
+            <path class="diagram-arrowhead" d="M0 0L8 4L0 8z" />
+          </marker>
+        </defs>
+        {layout.paths.map((d) => (
+          <path
+            class="diagram-edge"
+            d={d}
+            marker-end={`url(#${id}-${layout.name}-arrow)`}
+          />
+        ))}
+        {layout.boxes.map((box) => (
+          <g
+            class:list={[
+              'diagram-node',
+              {
+                'is-external': box.node.external,
+                'is-mine': box.node.mine,
+              },
+            ]}
+          >
+            <rect x={box.x} y={box.y} width={NODE_WIDTH} height={nodeHeight} />
+            {box.node.labelLines.map((line, i) => (
+              <text
+                class="diagram-label"
+                x={box.x + INSET}
+                y={box.y + INSET + (i + 1) * LABEL_LINE - 5}
+              >
+                {line}
+              </text>
+            ))}
+            {box.node.noteLines.map((line, i) => (
+              <text
+                class="diagram-note"
+                x={box.x + INSET}
+                y={
+                  box.y +
+                  INSET +
+                  box.node.labelLines.length * LABEL_LINE +
+                  NOTE_GAP +
+                  (i + 1) * NOTE_LINE -
+                  4
+                }
+              >
+                {line}
+              </text>
+            ))}
+          </g>
+        ))}
+      </svg>
+    ))}
+  </div>
+  <ol class="sr-only">
+    {described.map((line) => (
+      <li>{line}</li>
+    ))}
+  </ol>
+  <figcaption>
+    {caption}
+    {(hasExternal || hasMine) && (
+      <span class="diagram-key">
+        {hasMine && (
+          <span>
+            <svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+              <rect class="key-mine" x="1" y="1" width="10" height="10" />
+            </svg>
+            My part
+          </span>
+        )}
+        {hasExternal && (
+          <span>
+            <svg viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+              <rect class="key-external" x="1" y="1" width="10" height="10" />
+            </svg>
+            Outside the project
+          </span>
+        )}
+      </span>
+    )}
+  </figcaption>
+</figure>
+
+<style>
+  .diagram {
+    container-type: inline-size;
+  }
+  .diagram svg {
+    height: auto;
+  }
+  /* The wide drawing only where it fits at full size: 4 columns need 45rem, 3 need 33rem. */
+  .diagram-wide {
+    display: none;
+  }
+  @container (min-width: 33rem) {
+    .diagram[data-columns='3'] .diagram-wide {
+      display: block;
+    }
+    .diagram[data-columns='3'] .diagram-narrow {
+      display: none;
+    }
+  }
+  @container (min-width: 45rem) {
+    .diagram[data-columns='4'] .diagram-wide {
+      display: block;
+    }
+    .diagram[data-columns='4'] .diagram-narrow {
+      display: none;
+    }
+  }
+
+  .diagram-node rect {
+    fill: var(--color-graphite-2);
+    stroke: var(--color-rule-strong);
+    stroke-width: var(--border-width);
+    rx: var(--radius-hair);
+  }
+  .diagram-node.is-external rect {
+    fill: var(--color-canvas);
+    stroke-dasharray: var(--spacing-1);
+  }
+  .diagram-node.is-mine rect {
+    stroke: var(--color-highlight);
+    stroke-width: var(--focus-width);
+  }
+  .diagram-label {
+    fill: var(--color-text);
+    font-family: var(--font-body);
+    font-size: var(--text-small);
+    font-weight: 600;
+  }
+  .diagram-note {
+    fill: var(--color-text-2);
+    font-family: var(--font-body);
+    font-size: var(--text-label);
+  }
+  .diagram-edge {
+    fill: none;
+    stroke: var(--color-text-3);
+    stroke-width: var(--border-width);
+  }
+  .diagram-arrowhead {
+    fill: var(--color-text-3);
+  }
+
+  figcaption {
+    margin-top: var(--spacing-4);
+    color: var(--color-text-3);
+    font-size: var(--text-small);
+  }
+  .diagram-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2) var(--spacing-5);
+    margin-top: var(--spacing-2);
+  }
+  .diagram-key > span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-2);
+  }
+  .diagram-key svg {
+    width: var(--spacing-3);
+    height: var(--spacing-3);
+  }
+  .key-external,
+  .key-mine {
+    fill: none;
+    stroke-width: var(--border-width);
+  }
+  .key-external {
+    stroke: var(--color-rule-strong);
+    stroke-dasharray: var(--spacing-1) var(--spacing-1);
+  }
+  .key-mine {
+    stroke: var(--color-highlight);
+    stroke-width: var(--focus-width);
+  }
+</style>

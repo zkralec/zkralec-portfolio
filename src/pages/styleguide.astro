@@ -11,12 +11,16 @@ import SectionHeading from '../components/ui/SectionHeading.astro';
 import SiteNav from '../components/ui/SiteNav.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import { checkPairs, contrast, mixLinear, readTokens } from '../lib/color';
+import ArchitectureDiagram from '../components/work/ArchitectureDiagram.astro';
+import PosterSlot from '../components/work/PosterSlot.astro';
+import WorkFacts from '../components/work/WorkFacts.astro';
 import {
   getExperience,
   getProfile,
-  getProjects,
   getTechStack,
+  getWork,
 } from '../lib/content';
+import { formatCount, statsFor } from '../lib/work';
 import { typeset } from '../lib/typeset';
 
 const tokens = readTokens(tokensCss);
@@ -27,7 +31,49 @@ const hex = (name: string) => {
 };
 
 const profile = await getProfile();
-const [featured] = await getProjects('featured');
+const work = await getWork();
+// The first case study the commit dataset has counts for: real data for the label and facts.
+const counted = work
+  .map((entry) => ({ entry, stats: statsFor(entry.data.repos) }))
+  .find(({ stats }) => stats);
+// A small diagram that shows every node and edge style.
+const sampleDiagram = {
+  caption:
+    'Each node is a part of the system. A dashed node sits outside the project, and a copper one is the part I built.',
+  nodes: [
+    {
+      id: 'source',
+      label: 'Source',
+      note: 'Outside the project',
+      external: true,
+      mine: false,
+      at: [0, 0] as [number, number],
+      narrow: [0, 0] as [number, number],
+    },
+    {
+      id: 'step',
+      label: 'Step',
+      note: 'The team’s part',
+      external: false,
+      mine: false,
+      at: [1, 0] as [number, number],
+      narrow: [1, 0] as [number, number],
+    },
+    {
+      id: 'mine',
+      label: 'Mine',
+      note: 'The part I built',
+      external: false,
+      mine: true,
+      at: [2, 0] as [number, number],
+      narrow: [1, 1] as [number, number],
+    },
+  ],
+  edges: [
+    { from: 'source', to: 'step', route: 'hv' as const },
+    { from: 'step', to: 'mine', route: 'hv' as const },
+  ],
+};
 const experience = await getExperience();
 const [firstSkills] = await getTechStack();
 const firstRole = experience.at(-1)!;
@@ -80,6 +126,7 @@ const roles = [
   ['--color-action-pressed', 'Primary button, pressed'],
   ['--color-on-action', 'Text on a primary button'],
   ['--color-selection', 'Selected text'],
+  ['--color-highlight', 'My part of an architecture diagram'],
 ].map(([name, use]) => ({ name, use, value: hex(name) }));
 
 // A seeded sample of the particle field: same seed, same picture, every build.
@@ -197,6 +244,7 @@ const strokes = [
   .map((name) => declared(name)[0])
   .filter(Boolean);
 const layers = declared('--layer-');
+const posterTokens = declared('--poster-');
 const particleTokens = declared('--particle-');
 const rampGradient = declared('--ramp')[0];
 const fontTokens = declared('--font-').filter(({ name }) =>
@@ -970,9 +1018,11 @@ const typesetExamples = [
           <p class="sg-note">For data only, never above a heading.</p>
           <ul class="sg-label-specimens">
             <li class="label">Torus knot / 2 : 3</li>
-            <li class="label">
-              {featured?.data.screenshots[0]?.implementation}
-            </li>
+            {counted && (
+              <li class="label">
+                {formatCount(counted.stats!.commits)} commits
+              </li>
+            )}
             <li class="label">
               <DateText value={firstRole.start} /> –{' '}
               <DateText value={firstRole.end ?? firstRole.start} />
@@ -1033,6 +1083,38 @@ const typesetExamples = [
         page’s sections as its links. No JavaScript: wide screens get one sticky
         row, narrow ones wrap the links under the name.
       </p>
+
+      <h3 class="sg-h3">Case study parts</h3>
+      <p class="sg-note">
+        The poster slot keeps its size before the particle engine fills it, so
+        nothing below it moves. Its ratio comes from{' '}
+        {posterTokens.map((token, i) => (
+          <>
+            {i > 0 && ' and '}
+            <code>{token.name}</code> ({token.value})
+          </>
+        ))}
+        . Facts come from the content and the commit dataset, never typed.
+      </p>
+      <div class="sg-columns">
+        <div>
+          <PosterSlot slug="styleguide" />
+        </div>
+        <div>
+          {counted && (
+            <WorkFacts
+              context={counted.entry.data.context}
+              role={counted.entry.data.role}
+              period={{ start: counted.stats!.first, end: counted.stats!.last }}
+              stats={counted.stats}
+              stack={counted.entry.data.stack}
+            />
+          )}
+        </div>
+      </div>
+      <div class="sg-frame">
+        <ArchitectureDiagram id="styleguide" {...sampleDiagram} />
+      </div>
 
       <h3 class="sg-h3">Long-form text</h3>
       <div class="sg-frame">

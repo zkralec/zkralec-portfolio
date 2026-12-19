@@ -1,0 +1,22 @@
+---
+/**
+ * A project's months as `<time>`s: one month when it starts and ends in the same one, "now" for
+ * an end of null (still going), and a spaced en dash between the two otherwise.
+ */
+import DateText from './DateText.astro';
+
+interface Props {
+  start: string;
+  end: string | null;
+}
+
+const { start, end } = Astro.props;
+---
+
+{start === end ? (
+  <DateText value={start} />
+) : (
+  <>
+    <DateText value={start} /> – {end ? <DateText value={end} /> : 'now'}
+  </>
+)}

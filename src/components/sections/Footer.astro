@@ -1,13 +1,19 @@
 ---
 import Arrow from '../ui/Arrow.astro';
 
+interface Props {
+  /** The element at the top of the page: the home page's #top, or a case study's main. */
+  topHref?: string;
+}
+
+const { topHref = '#top' } = Astro.props;
 const year = new Date().getFullYear();
 ---
 
 <footer class="container site-footer">
   <p>© {year} Zachary Kralec</p>
   <p>Systems. Automation. Evidence.</p>
-  <a href="#top">
+  <a href={topHref}>
     Back to top <Arrow direction="up" />
   </a>
 </footer>

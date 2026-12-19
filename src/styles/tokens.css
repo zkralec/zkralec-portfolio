@@ -46,6 +46,9 @@
   --color-on-action: var(--color-graphite);
   --color-selection: var(--color-ramp-75);
   --color-on-selection: var(--color-graphite);
+  --color-highlight: var(
+    --color-ramp-0
+  ); /* The part that's mine in a team project's diagram: a boundary, not text. */
 
   /* ---------------------------------------------------------------- Color: particle field */
   /* Stars are commits: a ramp color at full strength, 5.3:1 or more on graphite. Lines are the
@@ -118,6 +121,7 @@
   --container-page: 78rem; /* 1248: the widest content column. */
   --container-measure: 33em; /* Body text: 60–75 characters a line, measured by the tests. */
   --container-measure-narrow: 28em; /* Lead paragraphs and captions. */
+  --container-fact: 10rem; /* 160: the narrowest column of a facts list. */
 
   /* --------------------------------------------------------------------------- Spacing */
   /* A 4 px base, one step per row, roughly doubling every two. p-5 is 24 px, not 20: only
@@ -188,6 +192,12 @@
   --particle-line-alpha: 0.32;
   --particle-star-size: 3px; /* The largest star, in CSS pixels. */
   --particle-line-size: 1px;
+
+  /* The particle poster: each case study's fixed slot at the top of its page and on its home
+     card. The engine renders the poster at exactly this size, as an <img> with these width and
+     height attributes; the slot holds the ratio at every width, so filling it shifts nothing. */
+  --poster-width: 1200;
+  --poster-height: 900;
 
   /* Strokes. */
   --border-width: 1px;

@@ -1,0 +1,143 @@
+---
+order: 3
+title: CMMC audit program
+# TODO: confirm with RMC what's OK to publish, including naming RMC here and the stack below.
+context: Resource Management Concepts
+# The three figures come from the brief behind the old site's case study.
+outcome: An audit pipeline that turns endpoint inventory exports into reviewable evidence, evaluating 100+ endpoints in under 30 minutes and replacing 20+ hours of manual software and service review.
+role: Designer and developer
+# TODO: add `period` (start and end months). The code isn't in the commit dataset, so the page
+# can't take its dates or counts from there.
+stack:
+  - Python
+  - PowerShell
+  - Power Apps
+  - Power Automate
+  - Microsoft Lists
+  - SharePoint Online
+links: []
+linksNote: 'The code and the data belong to the company, so there’s no public repo or demo. (TODO: offer a walkthrough here if you want to.)'
+architecture:
+  caption: The audit as a pipeline. Each inventory export is normalized, kept as a snapshot and matched against the approved baselines. Findings go to review, every decision is logged with its evidence, and logged decisions join the baselines for the next import.
+  nodes:
+    - id: export
+      label: Inventory
+      note: Exports from the endpoint tool
+      external: true
+      at: [0, 0]
+      narrow: [0, 0]
+    - id: import
+      label: Import
+      note: Normalize and snapshot each run
+      at: [1, 0]
+      narrow: [1, 0]
+    - id: match
+      label: Matching
+      note: Against baselines, by prevalence
+      at: [2, 0]
+      narrow: [1, 1]
+    - id: review
+      label: Review
+      note: One at a time or in bulk
+      at: [3, 0]
+      narrow: [1, 2]
+    - id: baselines
+      label: Baselines
+      note: Approved items, past decisions
+      at: [2, 1]
+      narrow: [0, 1]
+    - id: log
+      label: Decision log
+      note: Need, approver, date, evidence
+      at: [3, 1]
+      narrow: [0, 2]
+    - id: evidence
+      label: Evidence export
+      note: Searchable, per review cycle
+      at: [3, 2]
+      narrow: [0, 3]
+  edges:
+    - { from: export, to: import }
+    - { from: import, to: match }
+    - { from: baselines, to: match }
+    - { from: match, to: review }
+    - { from: review, to: log }
+    - { from: log, to: baselines }
+    - { from: log, to: evidence }
+screenshots:
+  - src: /images/cmmc-control-overview.png
+    width: 1711
+    height: 919
+    alt: CMMC Control review overview with workload summary cards, device attention priorities, a classification chart, and evidence export controls. Sensitive fields are redacted.
+    caption: The local application’s overview, with the review workload, the devices that need attention first, current classifications and evidence exports.
+  - src: /images/cmmc-findings-detail.png
+    width: 1708
+    height: 920
+    alt: Microsoft 365 Device, Software, & Service Findings screen with inventory filters, review status, decision source, and approval details. Sensitive fields are redacted.
+    caption: The Microsoft 365 pilot’s findings view, which ties each device’s evidence to its approval status, business need and review history.
+  - src: /images/cmmc-bulk-review.png
+    width: 1706
+    height: 922
+    alt: Microsoft 365 Catalog Bulk Review screen with catalog filters, prevalence sorting, multi-item selection, approval fields, and a review-changes step. Sensitive fields are redacted.
+    caption: Bulk review in the pilot, sorted by prevalence. One documented decision applies to a set of related findings, after a review-changes step.
+  - src: /images/cmmc-audit-history.png
+    width: 1708
+    height: 921
+    alt: CMMC Audit history screen with retained import snapshots, report filenames, device and review counts, and a persistent decision log. Sensitive fields are redacted.
+    caption: Import snapshots and the decision log, kept across audit cycles so any past review can be traced.
+---
+
+TODO: confirm with RMC what’s OK to publish. The text describes the architecture generically; the screenshots are the ones the old site showed.
+
+## Problem and constraints
+
+Preparing for CMMC means keeping a current record of the software, services and hardware on every endpoint, and of why each one is allowed. (TODO: check this framing.) Before this program, that review meant working through exported inventory by hand, checking every item against the approved lists and writing each decision down. The next review started from scratch, even though most of the decisions had already been made.
+
+The program had to:
+
+- **Start from the inventory the company already had.** The input is the endpoint management tool’s exports of devices, software, services and hardware.
+- **Stay traceable.** Every finding has to lead back to the import it came from, and every decision to the evidence behind it.
+- **Keep open items visible.** Unapproved items and items waiting for approval stay in view until they have a documented business need and an approval record.
+- **Reuse what’s been decided.** A decision made once should carry into the next import instead of being made again.
+
+## My role
+
+I designed and built both versions of it: a local Python application, then a pilot on Microsoft 365. (TODO: confirm whether anyone else built or reviewed it, and whether the pilot is still running.)
+
+## Architecture
+
+The program is a data pipeline with a review step in the middle. Both implementations share it: the local application runs it end to end, and the Microsoft 365 pilot moves the review onto Power Apps, Power Automate and Microsoft Lists.
+
+<ArchitectureDiagram id={props.slug} {...props.data.architecture} />
+
+**Import.** Each export is transformed into device, software, service and hardware records and kept as a snapshot, so the next run never overwrites what the last one saw.
+
+**Matching.** Each record is compared with the approved baselines and classified as approved, waiting for approval or unapproved. (TODO: describe the matching rule: normalized names, publisher and name, version ranges?) Findings are then ranked by prevalence, the number of endpoints they appear on, so review starts where one decision covers the most devices.
+
+**Review.** A reviewer records the business need, approver, decision date and evidence for a finding, one at a time or for a set of related catalog items at once. Each decision goes to the log, and from there into the baselines, so the next import starts from it.
+
+**Evidence.** Import history and the decision log export as formatted, searchable evidence for each audit cycle.
+
+## Key decisions and tradeoffs
+
+**Make every decision reusable.** Recording a decision once and applying it to later imports is where the hours go away. A reused decision is only as good as the record behind it, though, so none is stored without the business need, the approver, the date and the evidence. (TODO: say whether decisions expire or get re-reviewed.)
+
+**Rank findings by prevalence.** Reviewing in order of how many endpoints a finding touches puts the decisions that clear the most work first. The tradeoff is that a rare item on one machine waits its turn. (TODO: confirm.)
+
+**Keep every import as a snapshot.** Overwriting the inventory on each run would be simpler and smaller. Keeping snapshots means any past review can be traced to exactly what was imported, which is the point of audit evidence.
+
+**Build it locally first, then pilot it on Microsoft 365.** The Python application was the fastest way to get the pipeline and the matching right. The pilot puts the review where approvers already work and adds bulk decisions with a review-changes step. Its interface is a pilot, not an enterprise-wide rollout. (TODO: confirm why you moved it to Microsoft 365.)
+
+## Results
+
+- **100+ endpoints** evaluated by the program.
+- **Under 30 minutes** to evaluate the full set of endpoints.
+- **20+ hours** of manual software and service review replaced.
+
+These describe the audit workflow. The Microsoft 365 pilot doesn’t imply an enterprise-wide rollout. The screenshots below are sanitized: sensitive fields are redacted. (TODO: confirm with RMC that they can stay.)
+
+<Screenshots items={props.data.screenshots} />
+
+## What’s next
+
+(TODO: what comes next for the program: a wider rollout of the pilot, scheduled imports, decisions that expire and come back for review? Only list what’s planned.)

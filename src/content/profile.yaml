@@ -2,12 +2,10 @@
   nav:
     - label: Introduction
       href: '#top'
-    - label: Case Study
-      href: '#cmmc-audit'
-    - label: Systems
-      href: '#professional-systems'
-    - label: Personal Work
-      href: '#selected-work'
+    - label: Work
+      href: '#work'
+    - label: Other work
+      href: '#other-work'
     - label: Experience
       href: '#experience'
     - label: Skills
@@ -36,7 +34,7 @@
     description: I build automation and internal systems that make enterprise IT operations faster, more reliable, and easier to audit. My work spans endpoint management, Microsoft 365, infrastructure troubleshooting, security remediation, compliance workflows, and software development.
     primaryCta:
       label: View selected work
-      href: '#cmmc-audit'
+      href: '#work'
   heroNotes:
     - label: Systems
       value: Windows, endpoints & Microsoft 365

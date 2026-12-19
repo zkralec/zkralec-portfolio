@@ -1,0 +1,27 @@
+---
+/**
+ * The fixed slot for a case study's particle poster, at the top of its page and on its home card.
+ * The engine fills it later with an <img> of --poster-width × --poster-height (tokens.css); until
+ * then it's an empty plate. Its size comes from the tokens, never from what's inside, so filling
+ * it shifts nothing.
+ *
+ * The card and the page give the slot the same view-transition-name, so following a card grows
+ * its poster into the page's (global.css). Names must be unique on a page: one slot per project.
+ */
+interface Props {
+  slug: string;
+  /** Set on the case study's own slot, for its <link rel="expect">. */
+  id?: string;
+  class?: string;
+}
+
+const { slug, id, class: className } = Astro.props;
+---
+
+<div
+  id={id}
+  class:list={['poster-slot', className]}
+  data-poster={slug}
+  style={`view-transition-name: poster-${slug}`}
+  aria-hidden="true"
+></div>

@@ -196,6 +196,23 @@
   }
 }
 
+/* Cross-document view transitions, native and router-free: a home card's poster grows into its
+   case study's poster, and the rest of the page crossfades. Pages opt in only without a
+   reduced-motion preference; with one, the next page simply replaces this one. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+::view-transition-group(*) {
+  animation-duration: var(--duration-slow);
+  animation-timing-function: var(--ease-in-out);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--duration-moderate);
+}
+
 /* Reveal: content rises once as it enters the viewport (see src/scripts/reveal.ts). Without
    JavaScript, or with reduced motion, it simply stays in place. */
 @keyframes reveal-rise {

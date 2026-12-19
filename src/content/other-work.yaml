@@ -1,0 +1,201 @@
+# Other work: the compact list under the case studies on the home page.
+# A row with `repos` takes its commit counts (and its dates, unless `period` is set) from
+# src/data/commits.json. Never type a count here.
+#
+# Left out on purpose: experimental-shopping-site and quote-scraper (learning exercises), ops-lab
+# (scaffolding only) and sprintstart-site (Sprint Start Pro's support pages).
+# TODO: confirm those four should stay off the list.
+
+- id: knowledge-base-review-automation
+  order: 1
+  title: Knowledge Base Review Automation
+  status: Production workflow
+  description: A Microsoft 365 review cycle that gives every knowledge-base article an owner and a due date, sends reminders 30, 14 and 7 days before review, and keeps a record of each one.
+  # TODO: add `period` (start and end months); the old site gave no dates.
+  tech:
+    - Microsoft Lists
+    - SharePoint Online
+    - Power Automate
+
+- id: infrastructure-endpoint-automation
+  order: 2
+  title: Infrastructure & Endpoint Automation
+  status: Operational IT work
+  description: PowerShell and Python for endpoint inventory and software audits, OpenVPN upgrades, BitLocker remediation, Dell BIOS and driver updates, and Windows 11 imaging, each checked after the change.
+  # TODO: add `period`; the old site gave no dates.
+  tech:
+    - PowerShell
+    - Python
+    - PDQ Connect
+    - Windows 11
+
+- id: sprint-start-pro
+  order: 3
+  title: Sprint Start Pro
+  status: Released on the App Store
+  description: An iPhone app for sprinters that plays a race start with realistic cues, times the reaction, catches false starts and sets a daily challenge.
+  tech:
+    - Swift
+    - SwiftUI
+    - AVFoundation
+    - GameKit
+  repos:
+    - zkralec/sprint-start-pro
+  links:
+    - label: App Store
+      href: https://apps.apple.com/us/app/sprint-start-pro/id6760863199
+    - label: Repository
+      href: https://github.com/zkralec/sprint-start-pro
+
+# TODO: personal-dot is current work, not older; keep it here, or make it a case study?
+- id: personal-dot
+  order: 4
+  title: personal-dot
+  status: Personal project
+  description: A small self-hosted AI agent. An API queues tasks for a background worker, with scheduled runs, Pushover notifications and tool calls that wait for approval.
+  tech:
+    - Python
+    - FastAPI
+    - PostgreSQL
+    - Redis and RQ
+  repos:
+    - zkralec/personal-dot
+  links:
+    - label: Repository
+      href: https://github.com/zkralec/personal-dot
+
+# TODO: Mission Control needs a repo link or should come off the list (research doc). None of
+# the public repos is it.
+- id: mission-control
+  order: 5
+  title: Mission Control
+  status: Archived personal project
+  description: An exploration of workflow orchestration with FastAPI, PostgreSQL and Redis-backed RQ jobs, with persistent workflow state and scheduled automation, self-hosted on Ubuntu in Docker.
+  tech:
+    - FastAPI
+    - PostgreSQL
+    - Redis and RQ
+    - Docker
+  links:
+    - label: Ask me about it
+      href: mailto:zkralec@icloud.com?subject=Mission%20Control%20project
+
+# Links to the repo only: don't add the live site yet.
+- id: stride-lab
+  order: 6
+  title: StrideLab
+  status: Personal project
+  description: A React web app that writes personalized track-and-field training plans with OpenAI, with Firebase sign-in and storage.
+  tech:
+    - React
+    - Firebase
+    - OpenAI API
+  # Set by hand: a one-line README commit in 2026-11 would otherwise end the range there.
+  period:
+    start: 2025-07
+    end: 2025-07
+  repos:
+    - zkralec/stride-lab-training-platform
+  links:
+    - label: Repository
+      href: https://github.com/zkralec/stride-lab-training-platform
+
+- id: ai-interview-simulator
+  order: 7
+  title: AI Interview Simulator
+  status: Personal project
+  description: A practice tool for behavioral interviews that asks questions, takes typed answers and gives feedback from OpenAI.
+  tech:
+    - React
+    - Express
+    - OpenAI API
+  # Set by hand: a one-line README commit in 2026-11 would otherwise end the range there.
+  period:
+    start: 2025-06
+    end: 2025-07
+  repos:
+    - zkralec/ai-interview-simulator
+  links:
+    - label: Repository
+      href: https://github.com/zkralec/ai-interview-simulator
+
+- id: fake-news-classifier
+  order: 8
+  title: Fake News Classifier
+  status: Personal project
+  description: A scikit-learn pipeline that labels political statements from the LIAR dataset as real or fake, with TF-IDF features and logistic regression.
+  tech:
+    - Python
+    - pandas
+    - scikit-learn
+  repos:
+    - zkralec/fake-news-classifier
+  links:
+    - label: Repository
+      href: https://github.com/zkralec/fake-news-classifier
+
+- id: world-news-collector
+  order: 9
+  title: World News Collector
+  status: Personal project
+  description: A Python script that collects the top headlines and summaries from NPR, TechCrunch, Hacker News and the BBC into one CSV per source.
+  tech:
+    - Python
+    - Requests
+    - Beautiful Soup
+  repos:
+    - zkralec/world-news-collector
+  links:
+    - label: Repository
+      href: https://github.com/zkralec/world-news-collector
+
+# TODO: the repo's name and README promise sentiment analysis, but the code only averages star
+# ratings. Rename the entry, or add the analysis.
+- id: review-sentiment-scraper
+  order: 10
+  title: Review Sentiment Scraper
+  status: Personal project
+  description: A command-line Python script that scrapes a company’s Trustpilot reviews into a CSV and prints their average star rating.
+  tech:
+    - Python
+    - Requests
+    - Beautiful Soup
+  repos:
+    - zkralec/review-sentiment-scraper
+  links:
+    - label: Repository
+      href: https://github.com/zkralec/review-sentiment-scraper
+
+- id: finance-tracking-planner
+  order: 11
+  title: Finance Tracking Planner
+  status: Personal project
+  description: A Tkinter desktop app for entering income, suggesting a budget and logging expenses to CSV, with Matplotlib charts.
+  tech:
+    - Python
+    - Tkinter
+    - Matplotlib
+  # Set by hand: one-line README commits in 2026-10 and 2026-11 would otherwise end the range there.
+  period:
+    start: 2024-08
+    end: 2025-06
+  repos:
+    - zkralec/finance-tracking-planner
+  links:
+    - label: Repository
+      href: https://github.com/zkralec/finance-tracking-planner
+
+- id: track-tracker
+  order: 12
+  title: Track Tracker
+  status: Personal project
+  description: A SwiftUI app for athletes and coaches that logs track workouts by type of day, tracks meets and personal records, and suggests meal plans.
+  tech:
+    - Swift
+    - SwiftUI
+    - Firebase
+  repos:
+    - zkralec/track-tracker
+  links:
+    - label: Repository
+      href: https://github.com/zkralec/track-tracker

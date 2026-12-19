@@ -65,72 +65,141 @@ const techStack = defineCollection({
   }),
 });
 
-// Every project's MDX body is its description paragraph.
-const featuredProject = z.object({
-  kind: z.literal('featured'),
-  order: z.number().int(),
-  eyebrow: text,
-  title: text,
-  subtitle: text,
-  metrics: z.array(z.object({ value: text, label: text })),
-  problem: text,
-  constraints: text,
-  design: text,
-  stack: z.array(text),
-  implementations: z.array(
-    z.object({ label: text, title: text, description: text }),
-  ),
-  scope: text,
-  demonstrates: text,
-  // A real sequence, so its steps keep their numbers.
-  architectureSteps: z.array(
-    z.object({ step: z.string(), title: text, detail: text }),
-  ),
-  screenshots: z.array(
-    z.object({
-      id: z.string(),
-      title: text,
-      implementation: text,
-      src: z.string(),
-      available: z.boolean(),
-      width: z.number().int(),
-      height: z.number().int(),
-      alt: text,
-      caption: text,
-    }),
-  ),
+/** A month range from content data; `end: null` while the work is ongoing. */
+const period = z.object({ start: yearMonth, end: yearMonth.nullable() });
+/**
+ * Repos in src/data/commits.json that a project's counts and dates come from: "owner/name" for
+ * a public repo, or a private repo's label (scripts/commits/config.ts, labeledPrivate).
+ */
+const repos = z.array(z.string()).default([]);
+
+/** A [column, row] cell in a diagram layout, counted from 0. */
+const cell = z.tuple([z.number().int().min(0), z.number().int().min(0)]);
+
+/**
+ * An architecture diagram, drawn as inline SVG by src/components/work/ArchitectureDiagram.astro.
+ * Each node sits in a grid cell twice: `at` in the wide layout (up to 4 columns) and `narrow` in
+ * the one for small screens (up to 2 columns).
+ */
+const architecture = z
+  .object({
+    /** What the diagram shows, in a sentence or two: the figure's caption and its name. */
+    caption: text,
+    nodes: z
+      .array(
+        z.object({
+          id: z.string(),
+          /** One to three words. */
+          label: text,
+          /** A short line under the label. */
+          note: text.optional(),
+          /** A person, platform or service outside the project: drawn dashed. */
+          external: z.boolean().default(false),
+          /** On a team project, the part I built: drawn in the highlight color. */
+          mine: z.boolean().default(false),
+          at: cell,
+          narrow: cell,
+        }),
+      )
+      .min(2),
+    edges: z.array(
+      z.object({
+        from: z.string(),
+        to: z.string(),
+        /**
+         * When the nodes don't line up: bend horizontally first (hv), vertically first (vh), or
+         * leave sideways, run up or down the gap beside the target, and enter its side (hvh).
+         */
+        route: z.enum(['hv', 'vh', 'hvh']).default('hv'),
+      }),
+    ),
+  })
+  .superRefine((value, ctx) => {
+    const ids = new Set(value.nodes.map((node) => node.id));
+    for (const edge of value.edges)
+      for (const end of [edge.from, edge.to])
+        if (!ids.has(end))
+          ctx.addIssue({
+            code: 'custom',
+            message: `Edge ${edge.from} → ${edge.to}: no node "${end}"`,
+          });
+    for (const layout of ['at', 'narrow'] as const) {
+      const cells = value.nodes.map((node) => node[layout].join(','));
+      if (new Set(cells).size !== cells.length)
+        ctx.addIssue({
+          code: 'custom',
+          message: `Two nodes share a cell in the ${layout} layout`,
+        });
+      const maxColumn = layout === 'at' ? 3 : 1;
+      for (const node of value.nodes)
+        if (node[layout][0] > maxColumn)
+          ctx.addIssue({
+            code: 'custom',
+            message: `${node.id}: the ${layout} layout has columns 0–${maxColumn}`,
+          });
+    }
+  });
+
+/**
+ * A case study at /work/<id>/. Its MDX body holds the sections between the lead and the links,
+ * in order: Problem and constraints, My role, Architecture, Key decisions and tradeoffs,
+ * Results, What's next. The page renders the outcome, facts and links from this data.
+ */
+const work = defineCollection({
+  loader: glob({ base: './src/content/work', pattern: '*.mdx' }),
+  schema: z.object({
+    order: z.number().int(),
+    title: text,
+    /** A designation for the card and the page header, such as where or for what it was built. */
+    context: text,
+    /** One sentence: what came out of it. The page's lead and the home card's text. */
+    outcome: text,
+    /** A few words for the facts list; the body's "My role" section says the rest. */
+    role: text,
+    /** For work without repos in the dataset. Repo-backed work takes its dates from commits. */
+    period: period.optional(),
+    repos,
+    stack: z.array(text),
+    links: z.array(link),
+    /** Shown under the links, or alone when there are none (a private repo, say). */
+    linksNote: text.optional(),
+    architecture,
+    /** Sanitized screenshots, shown in the body with <Screenshots>. */
+    screenshots: z
+      .array(
+        z.object({
+          src: z.string(),
+          width: z.number().int(),
+          height: z.number().int(),
+          alt: text,
+          caption: text,
+        }),
+      )
+      .default([]),
+  }),
 });
 
-const professionalSystem = z.object({
-  kind: z.literal('system'),
-  order: z.number().int(),
-  title: text,
-  status: text,
-  details: z.array(z.object({ title: text, text })),
-  outcome: text,
-  tech: z.array(text),
+/** The compact list under the case studies on the home page. */
+const otherWork = defineCollection({
+  loader: file('src/content/other-work.yaml'),
+  schema: z.object({
+    order: z.number().int(),
+    title: text,
+    /** A short status or setting, such as "Production workflow" or "Released on the App Store". */
+    status: text,
+    /** One plain sentence. */
+    description: text,
+    tech: z.array(text),
+    period: period.optional(),
+    repos,
+    links: z.array(link).default([]),
+  }),
 });
 
-const personalWork = z.object({
-  kind: z.literal('work'),
-  order: z.number().int(),
-  title: text,
-  eyebrow: text,
-  tech: z.array(text),
-  links: z.array(link),
-  // A project shows either an app-screen gallery or a list of highlights.
-  gallery: z.array(z.object({ src: z.string(), alt: text })).optional(),
-  logo: z.string().optional(),
-  highlights: z.array(text).optional(),
-});
-
-const projects = defineCollection({
-  loader: glob({ base: './src/content/projects', pattern: '**/*.mdx' }),
-  schema: z.discriminatedUnion('kind', [
-    featuredProject,
-    professionalSystem,
-    personalWork,
-  ]),
-});
-
-export const collections = { profile, experience, techStack, projects };
+export const collections = {
+  profile,
+  experience,
+  techStack,
+  work,
+  otherWork,
+};

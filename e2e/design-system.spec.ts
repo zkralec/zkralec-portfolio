@@ -1,10 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { checkPairs, composite, readTokens } from '../src/lib/color';
+import { caseStudies } from './work';
 
 // The design system's rules, checked in the built pages. See src/styles/tokens.css and
-// /styleguide. Add each new page to `pages` as it ships.
-const pages = ['/', '/styleguide/', '/lab/archive/'];
+// /styleguide. Add each new page to `pages` as it ships; case studies join on their own.
+const pages = [
+  '/',
+  ...caseStudies.map((slug) => `/work/${slug}/`),
+  '/styleguide/',
+  '/lab/archive/',
+];
+// Pages that show no date yet: Artata's dates come from the commit dataset once it carries the
+// repo's label, and the CMMC program's period is still to be confirmed.
+const undated = new Set(['/work/artata/', '/work/cmmc-audit/']);
 const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
 const tokens = readTokens(tokensCss);
 
@@ -244,7 +253,7 @@ for (const path of pages) {
         text: time.textContent?.trim() ?? '',
       })),
     );
-    expect(dates.length).toBeGreaterThan(0);
+    if (!undated.has(path)) expect(dates.length).toBeGreaterThan(0);
     const format = new Intl.DateTimeFormat('en-US', {
       month: 'long',
       year: 'numeric',
@@ -259,38 +268,40 @@ for (const path of pages) {
   });
 }
 
-test('the home page avoids the template patterns from the design review', async ({
-  page,
-}) => {
-  await page.goto('/');
-  // Numbered labels such as "04 / Experience"; the audit workflow is a real sequence.
-  const numbered = await page
-    .locator(':is(.eyebrow, .label, .small-label, p, span)')
-    .evaluateAll((elements) =>
-      elements
-        .filter((element) => !element.closest('ol'))
-        .map((element) => element.textContent?.trim() ?? '')
-        .filter((text) => /^\d{2}\s*\//.test(text)),
-    );
-  expect(numbered).toEqual([]);
+for (const path of pages.filter((path) => path !== '/styleguide/'))
+  test(`${path} avoids the template patterns from the design review`, async ({
+    page,
+  }) => {
+    await page.goto(path);
+    // Numbered labels such as "04 / Experience"; the audit workflow is a real sequence.
+    const numbered = await page
+      .locator(':is(.eyebrow, .label, .small-label, p, span)')
+      .evaluateAll((elements) =>
+        elements
+          .filter((element) => !element.closest('ol'))
+          .map((element) => element.textContent?.trim() ?? '')
+          .filter((text) => /^\d{2}\s*\//.test(text)),
+      );
+    expect(numbered).toEqual([]);
 
-  // A headline in one color: no child set in another.
-  const accented = await page
-    .locator('h1, h2, h3')
-    .evaluateAll((headings) =>
-      headings
-        .filter((heading) =>
-          [...heading.querySelectorAll('*')].some(
-            (child) =>
-              getComputedStyle(child).color !== getComputedStyle(heading).color,
-          ),
-        )
-        .map((heading) => heading.textContent?.trim()),
-    );
-  expect(accented).toEqual([]);
+    // A headline in one color: no child set in another.
+    const accented = await page
+      .locator('h1, h2, h3')
+      .evaluateAll((headings) =>
+        headings
+          .filter((heading) =>
+            [...heading.querySelectorAll('*')].some(
+              (child) =>
+                getComputedStyle(child).color !==
+                getComputedStyle(heading).color,
+            ),
+          )
+          .map((heading) => heading.textContent?.trim()),
+      );
+    expect(accented).toEqual([]);
 
-  expect((await prose(page)).match(/.{0,20} · .{0,20}/g) ?? []).toEqual([]);
-});
+    expect((await prose(page)).match(/.{0,20} · .{0,20}/g) ?? []).toEqual([]);
+  });
 
 // Tailwind ships its own `container`; components.css extends it with the token widths.
 // Measured inside the column's parent, not the viewport: scrollbar-gutter: stable narrows the

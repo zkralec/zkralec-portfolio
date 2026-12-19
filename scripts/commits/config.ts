@@ -29,6 +29,13 @@ export interface Config {
   /** Coding agents that commit for me. Counted only in repos owned by ownAccounts. */
   agentEmails: string[];
   ownAccounts: string[];
+  /**
+   * Private repos with a case study on the site, by repo name without the owner, lower case.
+   * The dataset labels each with that name so the site can count its commits; its commits keep
+   * salted ids and no messages, and every other private repo stays anonymous. Naming one here
+   * makes it public, so add a repo only once its case study ships.
+   */
+  labeledPrivate: string[];
   /** In order: a file is attributed to the first rule that matches it. */
   exclusions: ExclusionRule[];
   /** Keyed by the short id the dataset stores. Unmatched files are "other". */
@@ -42,6 +49,7 @@ export const config: Config = {
   names: ['zkralec', 'Zachary Kralec'],
   agentEmails: ['noreply@anthropic.com'],
   ownAccounts: ['zkralec'],
+  labeledPrivate: ['artata'],
 
   exclusions: [
     // This dataset, if it's ever committed under my name.

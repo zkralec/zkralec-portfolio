@@ -4,11 +4,8 @@ export type Profile = CollectionEntry<'profile'>['data'];
 export type Role = CollectionEntry<'experience'>['data'];
 export type SkillGroup = CollectionEntry<'techStack'>['data'];
 
-export type Project = CollectionEntry<'projects'>;
-export type ProjectKind = Project['data']['kind'];
-export type ProjectOf<K extends ProjectKind> = Project & {
-  data: Extract<Project['data'], { kind: K }>;
-};
+export type Work = CollectionEntry<'work'>;
+export type OtherWork = CollectionEntry<'otherWork'>['data'];
 
 const byOrder = (
   a: { data: { order: number } },
@@ -22,12 +19,15 @@ export async function getProfile(): Promise<Profile> {
   return entry.data;
 }
 
-export async function getProjects<K extends ProjectKind>(kind: K) {
-  const entries = await getCollection(
-    'projects',
-    (entry): entry is ProjectOf<K> => entry.data.kind === kind,
-  );
-  return entries.sort(byOrder);
+/** The case studies, in their home-page order. */
+export async function getWork(): Promise<Work[]> {
+  return (await getCollection('work')).sort(byOrder);
+}
+
+export async function getOtherWork(): Promise<OtherWork[]> {
+  return (await getCollection('otherWork'))
+    .sort(byOrder)
+    .map((entry) => entry.data);
 }
 
 export async function getExperience(): Promise<Role[]> {

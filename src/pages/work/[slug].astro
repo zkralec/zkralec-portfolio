@@ -1,0 +1,221 @@
+---
+/**
+ * /work/<slug>/: one case study per entry in src/content/work. The page renders the poster
+ * slot, title, outcome, facts and links from the entry's data; its MDX body holds the sections
+ * between them. Plain HTML: no framework JavaScript.
+ */
+import { render } from 'astro:content';
+import Footer from '../../components/sections/Footer.astro';
+import Arrow from '../../components/ui/Arrow.astro';
+import SiteNav from '../../components/ui/SiteNav.astro';
+import ArchitectureDiagram from '../../components/work/ArchitectureDiagram.astro';
+import PosterSlot from '../../components/work/PosterSlot.astro';
+import Screenshots from '../../components/work/Screenshots.astro';
+import WorkFacts from '../../components/work/WorkFacts.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getProfile, getWork, type Work } from '../../lib/content';
+import { statsFor } from '../../lib/work';
+
+export async function getStaticPaths() {
+  const work = await getWork();
+  return work.map((entry, i) => ({
+    params: { slug: entry.id },
+    props: { entry, previous: work[i - 1], next: work[i + 1] },
+  }));
+}
+
+interface Props {
+  entry: Work;
+  previous?: Work;
+  next?: Work;
+}
+
+const { entry, previous, next } = Astro.props;
+const { data } = entry;
+const { Content } = await render(entry);
+const stats = statsFor(data.repos);
+const period =
+  data.period ?? (stats ? { start: stats.first, end: stats.last } : undefined);
+
+// The home page's sections, from here.
+const profile = await getProfile();
+const nav = profile.nav
+  .filter((item) => item.href !== '#top')
+  .map((item) => ({ ...item, href: `/${item.href}` }));
+---
+
+<BaseLayout title={`${data.title} | Zachary Kralec`} description={data.outcome}>
+  {/* Holds first paint until the poster slot is parsed, so a view transition always finds it. */}
+  <link slot="head" rel="expect" href="#poster" blocking="render" />
+  <SiteNav items={nav} brandHref="/" />
+  <main id="main-content" tabindex="-1">
+    <article class="container work">
+      <header class="work-header">
+        <PosterSlot id="poster" slug={entry.id} class="work-poster" />
+        <div class="work-intro">
+          <h1>{data.title}</h1>
+          <p class="work-outcome">{data.outcome}</p>
+          <WorkFacts
+            class="work-facts"
+            context={data.context}
+            role={data.role}
+            period={period}
+            stats={stats}
+            stack={data.stack}
+          />
+        </div>
+      </header>
+
+      <div class="prose work-body">
+        <Content
+          data={data}
+          slug={entry.id}
+          components={{ ArchitectureDiagram, Screenshots }}
+        />
+        <h2 id="links">Links</h2>
+        {data.links.length > 0 && (
+          <ul>
+            {data.links.map((link) => {
+              const external = link.href.startsWith('https:');
+              return (
+                <li>
+                  <a
+                    href={link.href}
+                    target={external ? '_blank' : undefined}
+                    rel={external ? 'noreferrer' : undefined}
+                  >
+                    {link.label}
+                    {external && (
+                      <>
+                        {' '}
+                        <Arrow direction="up-right" />
+                        <span class="sr-only"> (opens in a new tab)</span>
+                      </>
+                    )}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {data.linksNote && <p>{data.linksNote}</p>}
+      </div>
+
+      <nav class="work-pager" aria-label="Case studies">
+        {previous ? (
+          <a class="pager-link" href={`/work/${previous.id}/`}>
+            <span class="label">
+              <Arrow direction="left" /> Previous
+            </span>
+            <span class="pager-title">{previous.data.title}</span>
+          </a>
+        ) : (
+          <span />
+        )}
+        <a class="pager-link pager-all" href="/#work">
+          <span class="label">All</span>
+          <span class="pager-title">Case studies</span>
+        </a>
+        {next ? (
+          <a class="pager-link pager-next" href={`/work/${next.id}/`}>
+            <span class="label">
+              Next <Arrow direction="right" />
+            </span>
+            <span class="pager-title">{next.data.title}</span>
+          </a>
+        ) : (
+          <span />
+        )}
+      </nav>
+    </article>
+  </main>
+  <Footer topHref="#main-content" />
+</BaseLayout>
+
+<style>
+  .work {
+    padding-block: var(--spacing-6) var(--spacing-section);
+  }
+  .work-header {
+    display: grid;
+    gap: var(--spacing-6);
+  }
+  .work-outcome {
+    margin-top: var(--spacing-5);
+    color: var(--color-text-2);
+    font-size: var(--text-lead);
+    line-height: var(--leading-lead);
+  }
+  .work-intro :global(.work-facts) {
+    margin-top: var(--spacing-6);
+  }
+  /* Title beside the poster once both fit; the poster stays first in the source, so it's on
+     top on a phone. */
+  @media (min-width: 64rem) {
+    .work {
+      padding-top: var(--spacing-7);
+    }
+    .work-header {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      grid-template-areas: 'intro poster';
+      align-items: start;
+      gap: var(--spacing-8);
+    }
+    .work-header :global(.work-poster) {
+      grid-area: poster;
+    }
+    .work-intro {
+      grid-area: intro;
+    }
+  }
+
+  .work-body {
+    margin-top: var(--spacing-section);
+    padding-top: var(--spacing-7);
+    border-top: var(--border-width) solid var(--color-rule);
+  }
+  /* The first section starts at the rule, not 2.25em below it. */
+  .work-body > :global(h2:first-child) {
+    margin-top: 0;
+  }
+
+  .work-pager {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--spacing-5);
+    margin-top: var(--spacing-section);
+    padding-top: var(--spacing-6);
+    border-top: var(--border-width) solid var(--color-rule);
+  }
+  .pager-link {
+    display: grid;
+    align-content: start;
+    gap: var(--spacing-2);
+    min-height: var(--target-min);
+  }
+  .pager-link .label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-2);
+  }
+  .pager-all {
+    justify-items: center;
+    text-align: center;
+  }
+  .pager-next {
+    justify-items: end;
+    text-align: right;
+  }
+  .pager-title {
+    color: var(--color-text);
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+    transition: text-decoration-color var(--duration-quick) var(--ease-standard);
+  }
+  .pager-link:hover .pager-title {
+    text-decoration-color: var(--color-link-underline);
+  }
+</style>

@@ -1,0 +1,120 @@
+---
+order: 2
+title: Ticket Triage
+context: Atlassian Codegeist 2026
+outcome: A Jira Cloud panel that reads a ticket and names the support team that should take it, quoting the sentence that decided it, or asks the one question that would settle it.
+role: Solo
+repos:
+  - zkralec/ticket-triage
+stack:
+  - JavaScript
+  - Atlassian Forge
+  - Forge UI Kit
+  - Jira REST API
+  - node:test
+links:
+  - label: Repository on GitHub
+    href: https://github.com/zkralec/ticket-triage
+  - label: Demo video on YouTube
+    href: https://youtu.be/IiqhwunFOqo
+linksNote: '(TODO: add the Codegeist submission page once it’s submitted; the deadline is December 22, 2026.)'
+architecture:
+  caption: Everything runs in the panel when the analyst opens it. It reads the issue through Forge’s bridge with the analyst’s own permissions, splits the description into sentences, and the routing rules return a team, a conflict or a question. Nothing is stored and nothing leaves Atlassian.
+  nodes:
+    - id: analyst
+      label: Analyst
+      note: Opens the panel on an issue
+      external: true
+      at: [0, 0]
+      narrow: [1, 0]
+    - id: panel
+      label: Issue panel
+      note: Forge UI Kit, in the issue
+      at: [1, 0]
+      narrow: [1, 1]
+    - id: loader
+      label: Issue loader
+      note: One read; stale replies dropped
+      at: [2, 0]
+      narrow: [1, 2]
+    - id: bridge
+      label: Forge bridge
+      note: requestJira, as the user
+      external: true
+      at: [3, 0]
+      narrow: [1, 3]
+    - id: jira
+      label: Jira REST API
+      note: Summary and description only
+      external: true
+      at: [3, 1]
+      narrow: [1, 4]
+    - id: parser
+      label: Evidence parser
+      note: Issue text to sentences
+      at: [2, 1]
+      narrow: [0, 2]
+    - id: rules
+      label: Routing rules
+      note: A team, a conflict or a question
+      at: [1, 1]
+      narrow: [0, 1]
+  edges:
+    - { from: analyst, to: panel }
+    - { from: panel, to: analyst }
+    - { from: panel, to: loader }
+    - { from: loader, to: bridge }
+    - { from: bridge, to: loader }
+    - { from: bridge, to: jira }
+    - { from: jira, to: bridge }
+    - { from: loader, to: parser }
+    - { from: parser, to: rules }
+    - { from: rules, to: panel }
+---
+
+## Problem and constraints
+
+On a service desk, the first analyst to see a ticket often recognizes the symptom without knowing who owns it. A recurring VPN disconnect could belong to Network Operations or to Endpoint Support, and a wrong handoff sends the ticket back through triage. Ticket Triage puts a second opinion inside the issue: which of three teams (Network Operations, Endpoint Support, or Identity & Access) should get it, and the evidence for that.
+
+I wrote the constraints into the spec before any code:
+
+- **A Forge app in Jira Cloud.** Codegeist entries have to be Forge apps that integrate with an Atlassian product. This one is an issue panel.
+- **Read-only, with the smallest scope.** The app asks for `read:jira-work` and nothing else. It never writes, comments, transitions or assigns.
+- **The user’s permissions, not the app’s.** Every read runs as the signed-in analyst, so Jira’s project and issue visibility rules apply without any code of mine.
+- **Only what it needs.** It reads the summary and the description: no comments, no history, no other fields.
+- **Nothing stored, nothing sent out.** No database, no logs, no external services, no model calls.
+
+## My role
+
+I built it alone: the product spec, the code, the tests and the demo. I started with a short spec of user stories, acceptance criteria and a demo script, then built it ticket by ticket with a coding agent. (TODO: confirm how you want to describe the agent’s part.) The public repo is one squashed release, so its commit count covers the release, not the build. (TODO: add how long the build took.)
+
+## Architecture
+
+The app is one Forge module, an issue panel rendered with UI Kit. It has no backend functions, no storage and no triggers: nothing happens until an analyst opens the panel, and then everything happens in it.
+
+<ArchitectureDiagram id={props.slug} {...props.data.architecture} />
+
+The loader reads the issue through Forge’s bridge. Bridge requests can’t be aborted, so when the analyst moves to another issue, the loader ignores the old reply instead of showing it. Jira stores descriptions in its own document format, so the parser flattens that into sentences and keeps blocks apart, so a rule can’t stitch two unrelated details into evidence. The rules then produce one of three results: a recommended team, a conflict between teams, or a single clarifying question. Two more states cover loading and an issue that can’t be read.
+
+## Key decisions and tradeoffs
+
+**Rules, not a model.** Routing is a set of named regular expressions and small helpers. Every recommendation quotes the sentence that triggered it, so the analyst can check it against the ticket in seconds, and no ticket text leaves Atlassian. The cost is coverage: the rules know only the wording they were written for. Identity & Access, for one, matches only an MFA enrollment failure after an account reset, which is narrower than the spec. (TODO: confirm that explainability and privacy were your reasons; the repo doesn’t say.)
+
+**Advise, don’t act.** The panel suggests and the analyst decides, using Jira’s own controls. That keeps the scope read-only and leaves room for context the panel can’t see. Automatic assignment went to the backlog.
+
+**Read from the panel, as the user.** With no backend, there’s nothing to secure, host or keep in sync, and Jira enforces access on every read. The price is that there’s nowhere to keep history or let an admin edit the routing policy.
+
+**Withhold when it’s unclear.** The panel recommends a team only when exactly one ownership rule matches. When two match, it shows both pieces of evidence side by side and asks the question that would separate them, such as whether devices without the VPN client update also disconnect. It gives fewer answers than a guess would, but each one can be trusted.
+
+## Results
+
+- **A walkthrough anyone can repeat.** The README gives judges five synthetic tickets with their expected results: one for each team, a sparse ticket that gets a question, and a conflicting one. Adding the missing fact and reopening the panel changes the answer. The demo video shows the same flow. (TODO: confirm the video covers all five.)
+- **30 automated tests** cover every rule and every result state, using Node’s built-in test runner.
+- **Not measured yet:** whether it makes triage faster or more accurate. The spec plans a synthetic evaluation, a reviewer triaging comparable tickets with and without the panel, and it hasn’t run. (TODO: run it, or say whether the entry was submitted, before quoting any outcome.)
+
+## What’s next
+
+- Run the synthetic evaluation and report first-handoff accuracy and time to decide.
+- Widen the rules, starting with the rest of Identity & Access: access and entitlement changes, not just MFA enrollment.
+- Read more evidence, such as comments and linked incidents, if the evaluation shows the summary and description often leave out the deciding fact.
+- From the spec’s backlog: a policy editor, opt-in automatic assignment, queue views and routing history.

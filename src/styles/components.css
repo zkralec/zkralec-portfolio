@@ -145,13 +145,19 @@
     line-height: var(--leading-lead);
   }
 
-  /* Long-form text: case studies and other MDX. */
+  /* Long-form text: case studies and other MDX. Text keeps to the measure; a figure takes the
+     column's full width. */
   .prose {
-    max-width: var(--container-measure);
     color: var(--color-text-2);
+  }
+  .prose > :not(figure) {
+    max-width: var(--container-measure);
   }
   .prose > * + * {
     margin-top: 1em;
+  }
+  .prose > figure {
+    margin-block: var(--spacing-7);
   }
   .prose :where(h2, h3) {
     color: var(--color-text);
@@ -201,5 +207,33 @@
     margin-top: var(--spacing-3);
     color: var(--color-text-3);
     font-size: var(--text-small);
+  }
+
+  /* The particle poster's slot (src/components/work/PosterSlot.astro): an empty plate of the
+     poster's exact ratio until the engine fills it. view-transition-class lets the transition
+     time every poster together. */
+  .poster-slot {
+    aspect-ratio: var(--poster-width) / var(--poster-height);
+    width: 100%;
+    overflow: hidden;
+    border: var(--border-width) solid var(--color-rule);
+    border-radius: var(--radius-hair);
+    background: var(--color-graphite-1);
+    view-transition-class: poster;
+  }
+
+  /* Facts: short labelled values, such as a project's role, dates and counts. */
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(var(--container-fact), 1fr)
+    );
+    gap: var(--spacing-4) var(--spacing-5);
+  }
+  .facts dd {
+    margin-top: var(--spacing-1);
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
   }
 }

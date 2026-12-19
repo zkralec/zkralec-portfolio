@@ -1,0 +1,122 @@
+---
+order: 1
+title: Artata
+context: Personal project
+# Every figure here is from artata/docs/history.md (one 2022 MacBook Air M2, Chrome).
+outcome: A local-first particle workspace in the browser that draws seeded forms, gives every CSV row its own particle with a stable ID, and holds 60 frames a second at 250,000 particles.
+role: Solo, with coding agents
+repos:
+  - artata
+stack:
+  - TypeScript
+  - React
+  - React Three Fiber
+  - three.js
+  - GLSL
+  - Web Workers
+  - Vite
+  - Blender
+  - Playwright
+links: []
+linksNote: 'The repo is private, so there’s nothing public to link yet. (TODO: add a capture or a recorded walkthrough to link here.)'
+architecture:
+  caption: A count change, a CSV import or a saved project goes from the workspace to a session, which hands it to a worker. The worker builds the geometry off the main thread, the scene swaps it in all at once, and the shaders move it on the GPU.
+  nodes:
+    - id: inputs
+      label: Inputs
+      note: Seed, count, CSV or saved project
+      external: true
+      at: [0, 0]
+      narrow: [0, 0]
+    - id: workspace
+      label: Workspace
+      note: React controls and state
+      at: [1, 0]
+      narrow: [1, 0]
+    - id: session
+      label: Session
+      note: Cache and stale-result guard
+      at: [2, 0]
+      narrow: [1, 1]
+    - id: worker
+      label: Prep worker
+      note: Geometry off the main thread
+      at: [3, 0]
+      narrow: [0, 1]
+    - id: generators
+      label: Generators
+      note: Seeded shapes, packed CSV rows
+      at: [3, 1]
+      narrow: [0, 2]
+    - id: scene
+      label: Scene
+      note: One point cloud, one draw call
+      at: [2, 1]
+      narrow: [1, 2]
+    - id: shaders
+      label: GLSL shaders
+      note: Morph, motion and repel on the GPU
+      at: [1, 1]
+      narrow: [1, 3]
+  edges:
+    - { from: inputs, to: workspace }
+    - { from: workspace, to: session }
+    - { from: session, to: worker }
+    - { from: worker, to: session }
+    - { from: worker, to: generators }
+    - { from: session, to: scene }
+    - { from: scene, to: shaders }
+---
+
+## Problem and constraints
+
+Artata is a study in how far a browser can go when every particle stands for something. It draws three seeded forms, a (2,3) torus knot, a six-tepal Japanese lily and a three-arm spiral galaxy, and morphs any one into another. Load a CSV and every row becomes exactly one particle that keeps its ID through every morph. (TODO: say in your own words why you started it.)
+
+The constraints are written into the repo, and every change is held to them:
+
+- **Local-first.** All assets and computation stay on the machine: no network calls at runtime, no external fonts.
+- **Deterministic.** The same seed always gives the same picture. There’s no `Math.random` in the source.
+- **Stable identity.** A record keeps its particle, so a row can be picked, inspected and followed across forms.
+- **Reduced motion.** With the preference on, particles hold a rest pose instead of moving.
+- **A frame budget.** The acceptance target is a 95th-percentile frame time of 20 ms or less for 50,000 particles at 1280 × 800, on a 2022 MacBook Air M2 in Chrome.
+- **Bounded input.** A CSV can be up to 64 MiB, 250,000 rows and 256 columns. Everyday counts are 10,000 to 250,000 particles.
+
+It needs WebGL 2 and says so when the browser doesn’t have it.
+
+## My role
+
+I built it alone, with coding agents writing much of the code. I set the direction, wrote the issues and specs, and reviewed and merged every change. The repo’s rules say it plainly: humans control merging. At most two agents work at once, each in its own Git worktree, and the decisions that shape the code are recorded as architecture decision records. (TODO: check this matches how you’d describe the split between you and the agents.)
+
+## Architecture
+
+The interface is React; the canvas is one React Three Fiber scene. Per-frame values live in refs, outside React state, so a moving scene never re-renders the interface. Every form is a single `THREE.Points` object with static buffers for its two endpoints, and the vertex shader blends between them, so a morph costs one draw call at any count.
+
+<ArchitectureDiagram id={props.slug} {...props.data.architecture} />
+
+Heavy work goes through a session. It keeps a two-entry geometry cache, cancels a request when a newer one arrives and ignores results that come back stale. A cache miss goes to a worker, which builds the geometry and sends it back as transferable `Float32Array`s, and the scene commits it in one step. The shape generators are seeded, and the lily plant’s geometry was modelled in Blender and exported to JSON.
+
+## Key decisions and tradeoffs
+
+**Build geometry in a worker, then swap it in at once.** Generating a 250,000-point form on the main thread froze the page for as long as generation took. The worker keeps the current canvas live while it works, at the cost of transfer and scheduling overhead. The measurement shows the trade: the longest frame gap during a 250,000-particle count change fell from 762.1 ms to 20.4 ms, while the time to the first usable render rose from 762.1 ms to 845.1 ms. A slightly later picture beats a frozen one.
+
+**Motion in the shader, not a simulation.** Morphs, the idle motion and pointer repulsion are stateless displacements in the vertex shader: no inertia, no trails, no per-particle memory. That keeps every frame deterministic and lets the CPU compute where any particle is, which is what makes picking exact. The cost is that particles can’t flow or react physically. That’s the next milestone’s job.
+
+**Measure GPU time, not frame intervals.** At 60 Hz, frame intervals are capped by vsync, so a fast frame and a barely-fast-enough frame look the same. Artata reads GPU time with WebGL’s timer query to see the headroom. Seven frozen benchmark presets keep their original geometry and shaders, so a number from today can be compared with one from the first week.
+
+**Stay on WebGL 2 for the next engine.** The planned simulation keeps each particle’s position and velocity in floating-point render targets that swap every step. WebGPU compute with three.js TSL suits particle state better, but React Three Fiber 10 is in beta, three’s WebGPU renderer doesn’t run `ShaderMaterial`, and every Artata material is GLSL. Moving now would mean rewriting every material for a small gain over render targets.
+
+## Results
+
+All measured on the reference machine, a 2022 MacBook Air M2 in Chrome, at 1280 × 800:
+
+- **Headroom.** GPU time per frame at device pixel ratio 1 had a median of about 3 to 4 ms at 50,000 particles and about 8 ms at 250,000. Every form held 60 Hz at that ratio, up to a 1,000,000-particle probe. At 500,000 particles and a ratio of 2, the galaxy and knot dropped to about 41 and 44 frames a second. The M2 picks its GPU clock from the load it sees, so these compare runs with each other better than they state absolute cost.
+- **The frame budget.** Orbiting 50,000 particles gave a 95th-percentile frame time of 18.20 ms against the 20 ms target. Formal sign-off on the reference setup is still pending.
+- **Scene changes.** Growing the lily plant from 50,000 to 250,000 particles took 759.7 ms from request to first render, with no frame gap over 22.8 ms.
+- **Data.** A 250,000-row CSV went from import to first render in 1,031 ms with 4 columns and 1,279 ms with 25.
+- **Checks.** 127 unit tests, 72 GPU shader cases, and the seven frozen presets still produce their exact buffers.
+
+(TODO: confirm these are the figures you want to quote. There are no phone or non-M2 measurements yet.)
+
+## What’s next
+
+The current milestone is living particles: each particle keeps its position and velocity on the GPU, so forms can flow into each other and the pointer acts as a force. When float render targets aren’t available, or the GPU can’t hold the budget, it falls back to today’s stateless path, and reduced motion never runs the simulation. The engine is being built as a folder that imports nothing outside itself, so this site’s particle field can copy it unchanged. Quality tiers and a runtime step-down will make it hold up on slower GPUs, which is also when it gets measured on a phone.

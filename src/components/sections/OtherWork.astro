@@ -1,0 +1,169 @@
+---
+/**
+ * Other work: the compact list under the case studies, from src/content/other-work.yaml. A row
+ * with repos takes its dates and counts from src/data/commits.json; one without gives its own.
+ */
+import type { OtherWork } from '../../lib/content';
+import { formatCount, statsFor } from '../../lib/work';
+import Arrow from '../ui/Arrow.astro';
+import DateRange from '../ui/DateRange.astro';
+import Reveal from '../ui/Reveal.astro';
+import SectionHeading from '../ui/SectionHeading.astro';
+
+interface Props {
+  items: OtherWork[];
+}
+
+const items = Astro.props.items.map((item) => {
+  const stats = statsFor(item.repos);
+  return {
+    ...item,
+    stats,
+    period:
+      item.period ??
+      (stats ? { start: stats.first, end: stats.last } : undefined),
+  };
+});
+---
+
+<section
+  id="other-work"
+  class="other-section"
+  aria-labelledby="other-work-title"
+  tabindex="-1"
+>
+  <div class="container">
+    <Reveal>
+      <SectionHeading
+        id="other-work-title"
+        title="Other work"
+        description="Earlier and smaller projects: workflows I run at work, and apps and scripts I built to learn."
+      />
+    </Reveal>
+    <ul class="other-list">
+      {items.map((item) => (
+        <li class="other-item">
+          <div class="other-meta">
+            <p class="label">{item.status}</p>
+            {item.period && (
+              <p class="label">
+                <DateRange {...item.period} />
+              </p>
+            )}
+          </div>
+          <div class="other-body">
+            <h3>{item.title}</h3>
+            <p>{item.description}</p>
+            <ul class="tag-list">
+              {item.tech.map((tech) => (
+                <li>{tech}</li>
+              ))}
+            </ul>
+          </div>
+          <div class="other-side">
+            {item.stats && (
+              <dl class="other-counts">
+                <div>
+                  <dt class="label">Commits</dt>
+                  <dd>{formatCount(item.stats.commits)}</dd>
+                </div>
+                <div>
+                  <dt class="label">Lines added</dt>
+                  <dd>{formatCount(item.stats.added)}</dd>
+                </div>
+              </dl>
+            )}
+            {item.links.length > 0 && (
+              <ul class="other-links">
+                {item.links.map((link) => {
+                  const external = link.href.startsWith('https:');
+                  return (
+                    <li>
+                      <a
+                        class="link"
+                        href={link.href}
+                        target={external ? '_blank' : undefined}
+                        rel={external ? 'noreferrer' : undefined}
+                      >
+                        {link.label}
+                        {external && <Arrow direction="up-right" />}
+                        <span class="sr-only">
+                          {' '}
+                          for {item.title}
+                          {external && ' (opens in a new tab)'}
+                        </span>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .other-section {
+    padding-block: var(--spacing-section);
+    border-top: var(--border-width) solid var(--color-rule);
+  }
+  .other-list {
+    border-top: var(--border-width) solid var(--color-rule);
+  }
+  .other-item {
+    display: grid;
+    gap: var(--spacing-4);
+    max-width: none;
+    padding-block: var(--spacing-6);
+    border-bottom: var(--border-width) solid var(--color-rule);
+  }
+  /* Meta, body and counts side by side once the body keeps a readable width. */
+  @media (min-width: 64rem) {
+    .other-item {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 6fr) minmax(0, 3fr);
+      gap: var(--spacing-6);
+    }
+  }
+  .other-meta {
+    display: grid;
+    align-content: start;
+    gap: var(--spacing-1);
+  }
+  .other-body {
+    display: grid;
+    gap: var(--spacing-3);
+  }
+  .other-body > p {
+    color: var(--color-text-2);
+  }
+  .other-body .tag-list {
+    margin-top: var(--spacing-1);
+  }
+  .other-side {
+    display: grid;
+    align-content: start;
+    gap: var(--spacing-4);
+  }
+  .other-counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2) var(--spacing-5);
+  }
+  .other-counts dd {
+    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
+  }
+  .other-links {
+    display: grid;
+    gap: var(--spacing-1);
+  }
+  .other-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    min-height: var(--target-min);
+  }
+</style>

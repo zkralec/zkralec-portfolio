@@ -1,0 +1,131 @@
+---
+/**
+ * The case studies on the home page: one card per entry in src/content/work. Each card's poster
+ * slot carries the same view-transition-name as its case study's, so following the card grows
+ * the poster into the page (global.css). The title's link covers the whole card.
+ */
+import type { Work } from '../../lib/content';
+import { statsFor } from '../../lib/work';
+import Reveal from '../ui/Reveal.astro';
+import SectionHeading from '../ui/SectionHeading.astro';
+import PosterSlot from '../work/PosterSlot.astro';
+import WorkFacts from '../work/WorkFacts.astro';
+
+interface Props {
+  work: Work[];
+}
+
+const cards = Astro.props.work.map((entry) => {
+  const stats = statsFor(entry.data.repos);
+  return {
+    id: entry.id,
+    ...entry.data,
+    stats,
+    period:
+      entry.data.period ??
+      (stats ? { start: stats.first, end: stats.last } : undefined),
+  };
+});
+---
+
+<section
+  id="work"
+  class="work-section"
+  aria-labelledby="work-title"
+  tabindex="-1"
+>
+  <div class="container">
+    <Reveal>
+      <SectionHeading
+        id="work-title"
+        title="Case studies"
+        description="How four projects were built: the problem, the architecture, the decisions and what came of them."
+      />
+    </Reveal>
+    <ul class="work-cards">
+      {cards.map((card) => (
+        <li>
+          <Reveal>
+            <article class="work-card">
+              <PosterSlot slug={card.id} />
+              <h3>
+                <a class="work-card-link" href={`/work/${card.id}/`}>
+                  {card.title}
+                </a>
+              </h3>
+              <p>{card.outcome}</p>
+              <WorkFacts
+                compact
+                context={card.context}
+                period={card.period}
+                stats={card.stats}
+              />
+            </article>
+          </Reveal>
+        </li>
+      ))}
+    </ul>
+  </div>
+</section>
+
+<style>
+  .work-section {
+    padding-block: var(--spacing-section);
+    border-top: var(--border-width) solid var(--color-rule);
+  }
+  .work-cards {
+    display: grid;
+    gap: var(--spacing-8) var(--spacing-6);
+  }
+  @media (min-width: 48rem) {
+    .work-cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  .work-cards > li {
+    max-width: none;
+  }
+  .work-card {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: var(--spacing-4);
+  }
+  .work-card :global(.poster-slot) {
+    margin-bottom: var(--spacing-2);
+    transition: border-color var(--duration-quick) var(--ease-standard);
+  }
+  /* Hover and keyboard focus both mark the whole card, which is the link's target. */
+  .work-card:hover :global(.poster-slot),
+  .work-card:has(:focus-visible) :global(.poster-slot) {
+    border-color: var(--color-rule-strong);
+  }
+  .work-card h3 {
+    font-family: var(--font-display);
+    font-size: var(--text-h3);
+    font-weight: var(--display-weight);
+    letter-spacing: var(--tracking-display);
+  }
+  .work-card-link {
+    text-decoration: underline;
+    text-decoration-color: transparent;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.2em;
+    transition: text-decoration-color var(--duration-quick) var(--ease-standard);
+  }
+  /* The whole card is the link's target; the link's text stays its name. */
+  .work-card-link::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+  .work-card:hover .work-card-link {
+    text-decoration-color: var(--color-link-underline);
+  }
+  .work-card > p {
+    color: var(--color-text-2);
+  }
+  .work-card :global(.facts) {
+    margin-top: var(--spacing-2);
+  }
+</style>

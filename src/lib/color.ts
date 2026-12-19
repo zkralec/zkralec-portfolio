@@ -135,6 +135,25 @@ export const pairs: Pair[] = [
   pair('--color-focus-ring', '--color-graphite', 'Focus ring', 3),
   pair('--color-focus-ring', '--color-graphite-2', 'Focus ring on a panel', 3),
   pair('--color-rule-strong', '--color-graphite', 'A control’s border', 3),
+  pair(
+    '--color-rule-strong',
+    '--color-graphite-2',
+    'A diagram box’s border',
+    3,
+  ),
+  pair(
+    '--color-highlight',
+    '--color-graphite',
+    'My part in a diagram, against the page',
+    3,
+  ),
+  pair(
+    '--color-highlight',
+    '--color-graphite-2',
+    'My part in a diagram, against its box',
+    3,
+  ),
+  pair('--color-text-3', '--color-graphite-2', 'A diagram’s connectors', 3),
 ];
 
 export interface CheckedPair extends Pair {

@@ -1,0 +1,47 @@
+---
+/**
+ * A case study's screenshots as plain figures: no script, so the page stays at 0 KB of JS. Each
+ * image links to its full-size file for zooming on a phone. Width and height reserve the space,
+ * and they load lazily, below the fold.
+ */
+import type { Work } from '../../lib/content';
+
+interface Props {
+  items: Work['data']['screenshots'];
+}
+
+const { items } = Astro.props;
+---
+
+{items.map((item) => (
+  <figure class="work-shot">
+    <a class="work-shot-link" href={item.src}>
+      <img
+        src={item.src}
+        alt={item.alt}
+        width={item.width}
+        height={item.height}
+        loading="lazy"
+        decoding="async"
+      />
+      <span class="sr-only"> (full size)</span>
+    </a>
+    <figcaption>{item.caption}</figcaption>
+  </figure>
+))}
+
+<style>
+  .work-shot-link {
+    display: block;
+    border: var(--border-width) solid var(--color-rule);
+    border-radius: var(--radius-hair);
+    overflow: hidden;
+    transition: border-color var(--duration-quick) var(--ease-standard);
+  }
+  .work-shot-link:hover {
+    border-color: var(--color-rule-strong);
+  }
+  img {
+    width: 100%;
+  }
+</style>
