@@ -4,7 +4,7 @@ import { checkPairs, composite, readTokens } from '../src/lib/color';
 
 // The design system's rules, checked in the built pages. See src/styles/tokens.css and
 // /styleguide. Add each new page to `pages` as it ships.
-const pages = ['/', '/styleguide/'];
+const pages = ['/', '/styleguide/', '/lab/archive/'];
 const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
 const tokens = readTokens(tokensCss);
 

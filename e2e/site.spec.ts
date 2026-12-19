@@ -106,6 +106,46 @@ test('resume PDF and images stay at their public URLs', async ({
   }
 });
 
+// /lab/archive is a working study: reachable by URL only.
+test('the archive study stays out of the nav, the sitemap and search', async ({
+  page,
+  request,
+}) => {
+  await page.goto('/');
+  const hrefs = await page
+    .locator('a[href]')
+    .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
+  expect(hrefs.filter((href) => href?.includes('/lab'))).toEqual([]);
+  expect(await (await request.get('/sitemap.xml')).text()).not.toContain(
+    '/lab',
+  );
+
+  await page.goto('/lab/archive/');
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+    'content',
+    'noindex',
+  );
+});
+
+test('the archive study draws every figure on canvas 2D without errors', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  await page.goto('/lab/archive/');
+  const canvases = page.locator('canvas[data-layout]');
+  await expect(canvases).toHaveCount(9);
+  for (const canvas of await canvases.all()) {
+    await canvas.scrollIntoViewIfNeeded();
+    await expect(canvas).toHaveAttribute('data-state', 'drawn');
+    await expect(canvas).toHaveAttribute('aria-hidden', 'true');
+  }
+  expect(errors).toEqual([]);
+});
+
 test('without a current resume PDF, the resume button asks for one by email', async ({
   page,
 }) => {
@@ -307,7 +347,7 @@ test('native scroll only: no scroll-snap and nothing can intercept the wheel', a
 });
 
 // Pages whose scrolling is tested end to end. Add each case-study page here as it ships.
-const scrollPages = ['/', '/styleguide/'];
+const scrollPages = ['/', '/styleguide/', '/lab/archive/'];
 
 /** Opens `path` once its client:load islands have hydrated and attached their listeners. */
 async function openHydrated(page: Page, path: string) {

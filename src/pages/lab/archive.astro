@@ -1,0 +1,608 @@
+---
+/**
+ * /lab/archive: a flat study of three layouts for the commit archive, drawn on canvas 2D from
+ * src/data/commits.json. Not linked from the nav, not in sitemap.xml, and noindex. Every number
+ * on the page is measured here at build time with src/lib/archive.ts, the same module that
+ * places the particles in the browser.
+ */
+import tokensCss from '../../styles/tokens.css?raw';
+import dataset from '../../data/commits.json';
+import DateText from '../../components/ui/DateText.astro';
+import SectionHeading from '../../components/ui/SectionHeading.astro';
+import SiteNav from '../../components/ui/SiteNav.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+  families,
+  fromRows,
+  layouts,
+  makeParticles,
+  measure,
+  toRows,
+  type LayoutName,
+  type Measurement,
+} from '../../lib/archive';
+
+const rows = toRows(dataset);
+const archive = fromRows(rows);
+const particles = makeParticles(archive);
+
+// A pixel hit this often shows most of its full color: a star on it no longer stands out.
+const lineAlpha = Number(
+  /--particle-line-alpha:\s*([\d.]+)/.exec(tokensCss)?.[1],
+);
+const saturatedAt = 4;
+const measuredAt = 720;
+const saturatedColor = 1 - (1 - lineAlpha) ** saturatedAt;
+
+const number = new Intl.NumberFormat('en-US');
+const percent = (share: number) => `${Math.round(share * 100)}%`;
+const times = (ratio: number) => `${ratio.toFixed(1)}×`;
+const yearMonth = (time: number) =>
+  new Date(time * 1000).toISOString().slice(0, 7);
+
+const { commits, largest, lastYear } = archive;
+const latestLines = commits
+  .filter((commit) => commit.year === lastYear)
+  .reduce((sum, commit) => sum + commit.lines, 0);
+const latestShare = latestLines / archive.lines;
+const largestShare = largest.lines / archive.lines;
+const privateRepos = archive.repos.filter((repo) => repo.private).length;
+const largestName = largest.private
+  ? 'one private repo'
+  : (dataset.repos[largest.index] as { name?: string }).name;
+
+const familyLines = families.map(() => 0);
+for (const family of particles.family) familyLines[family]++;
+const languageNames = dataset.languages as Record<string, string>;
+
+// The two months with the most lines: where the spirals pile up.
+const byMonth = new Map<string, number>();
+for (const commit of commits)
+  byMonth.set(
+    yearMonth(commit.time),
+    (byMonth.get(yearMonth(commit.time)) ?? 0) + commit.lines,
+  );
+const [busiest, nextBusiest] = [...byMonth].sort((a, b) => b[1] - a[1]);
+const busiestShare = (busiest[1] + nextBusiest[1]) / archive.lines;
+const months = (lastYear - archive.firstYear + 1) * 12;
+
+const measured = Object.fromEntries(
+  (Object.keys(layouts) as LayoutName[]).map((name) => [
+    name,
+    measure(
+      archive,
+      particles,
+      layouts[name](archive, particles),
+      measuredAt,
+      saturatedAt,
+    ),
+  ]),
+) as Record<LayoutName, Measurement>;
+
+const studies: {
+  id: LayoutName;
+  title: string;
+  description: string;
+}[] = [
+  {
+    id: 'linear',
+    title: 'Linear time',
+    description:
+      'An Archimedean spiral, one turn per year from the center out, January at 12 o’clock. Angle is the date, so months line up across years, and an outer day gets a longer stretch than an inner one.',
+  },
+  {
+    id: 'months',
+    title: 'Equal space per month',
+    description:
+      'The same spiral cut into equal lengths, one per calendar month, whatever the month holds. Quiet months open up; months no longer line up by angle.',
+  },
+  {
+    id: 'rings',
+    title: 'One ring per repo',
+    description: `${archive.repos.length} rings, the earliest first commit innermost. Each runs clockwise from 12 o’clock through its repo’s history, every line taking an equal share, so a ring fills evenly.`,
+  },
+];
+
+const nav = [
+  { label: 'Key', href: '#key' },
+  ...studies.map((study) => ({ label: study.title, href: `#${study.id}` })),
+  { label: 'Compare', href: '#compare' },
+];
+
+const rowsOfMetrics: {
+  label: string;
+  value: (m: Measurement) => string;
+}[] = [
+  {
+    label: `Room for ${lastYear}, which holds ${percent(latestShare)}`,
+    value: (m) => percent(m.latestRoom),
+  },
+  {
+    label: `${lastYear}’s density against the years before`,
+    value: (m) => times(m.latestDensity),
+  },
+  {
+    label: `Room for the largest repo, which holds ${percent(largestShare)}`,
+    value: (m) => percent(m.largestRoom),
+  },
+  { label: 'Lines on saturated pixels', value: (m) => percent(m.saturated) },
+  {
+    label: `Stars lost on saturated pixels, of ${number.format(commits.length)}`,
+    value: (m) => percent(m.starsLost),
+  },
+];
+---
+
+<BaseLayout
+  title="Archive layouts | Lab | Zachary Kralec"
+  description="A study of three layouts for the commit archive behind the particle hero."
+  noindex
+>
+  <SiteNav items={nav} brandHref="/" />
+
+  <main id="main-content" tabindex="-1" class="lab">
+    <header class="container lab-intro">
+      <h1>Archive layouts</h1>
+      <p class="lab-lead">
+        Three ways the hero could lay out the commit archive. Every line I’ve
+        committed is a particle and every commit is a star, drawn on a flat 2D
+        canvas from the same dataset the hero will use. All{' '}
+        {number.format(archive.lines)} lines are drawn; none are sampled.
+      </p>
+      <dl class="lab-facts">
+        <div>
+          <dt class="label">Commits</dt>
+          <dd>{number.format(commits.length)}</dd>
+        </div>
+        <div>
+          <dt class="label">Lines</dt>
+          <dd>{number.format(archive.lines)}</dd>
+        </div>
+        <div>
+          <dt class="label">Repos</dt>
+          <dd>
+            {archive.repos.length}, {privateRepos} private
+          </dd>
+        </div>
+        <div>
+          <dt class="label">From</dt>
+          <dd>
+            <DateText value={yearMonth(commits[0].time)} />
+          </dd>
+        </div>
+        <div>
+          <dt class="label">To</dt>
+          <dd>
+            <DateText value={yearMonth(commits.at(-1)!.time)} />
+          </dd>
+        </div>
+      </dl>
+      <p>
+        The weight is lopsided: {lastYear} holds {percent(latestShare)} of the
+        lines, and {largestName} holds {percent(largestShare)}. With each large
+        figure, two small ones light only {lastYear}, then only that repo, to
+        show where the weight lands.
+      </p>
+      <p>
+        Picked for the hero in <DateText value="2026-12" />: one ring per repo.
+      </p>
+    </header>
+
+    <section
+      id="key"
+      class="container lab-section"
+      aria-labelledby="key-title"
+      tabindex="-1"
+    >
+      <SectionHeading id="key-title" title="Key" />
+      <div class="lab-key">
+        <div>
+          <h3>Color is language</h3>
+          <p class="lab-note">
+            One family per stop of the copper-to-ice ramp: warm for scripts and
+            back ends, cool for the web. Deleted lines take their commit’s main
+            family.
+          </p>
+          <ul class="lab-families">
+            {families.map((family, i) => (
+              <li>
+                <span
+                  class="lab-swatch"
+                  style={`background:var(--color-ramp-${family.stop})`}
+                />
+                <span class="lab-family-name">{family.name}</span>
+                <span class="lab-family-languages">
+                  {family.languages
+                    .map((id) => languageNames[id])
+                    .filter(Boolean)
+                    .join(', ')}
+                </span>
+                <span class="label">
+                  {percent(familyLines[i] / archive.lines)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <h3>Stars and lines</h3>
+          <ul class="lab-marks">
+            <li>
+              <span
+                class="lab-swatch"
+                style="background:var(--color-ramp-0)"
+              ></span>
+              <span>
+                A star is a commit, at its family’s full color, larger the more
+                lines it shipped.
+              </span>
+            </li>
+            <li>
+              <span
+                class="lab-swatch"
+                style="background:var(--color-particle-line-0)"
+              ></span>
+              <span>
+                A line is one particle at {percent(lineAlpha)}, trailing behind
+                its star (spirals) or filling its slot (rings).
+              </span>
+            </li>
+            <li>
+              <span
+                class="lab-swatch"
+                style="background:var(--color-particle-private)"
+              ></span>
+              <span>
+                A private repo’s star is grey: no name, no message, no language.
+                Its lines keep their color.
+              </span>
+            </li>
+          </ul>
+          <p class="lab-note">
+            Measured on a {measuredAt} px square at one pixel per line. A pixel
+            hit {saturatedAt} times shows {percent(saturatedColor)} of its full
+            color, so it counts as saturated: a star on it no longer stands out.
+            The figures draw with JavaScript; the numbers are measured when the
+            site builds.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    {studies.map((study) => {
+      const m = measured[study.id];
+      return (
+        <section
+          id={study.id}
+          class="container lab-section"
+          aria-labelledby={`${study.id}-title`}
+          tabindex="-1"
+        >
+          <SectionHeading
+            id={`${study.id}-title`}
+            title={study.title}
+            description={study.description}
+          />
+          <div class="lab-study">
+            <figure class="lab-figure">
+              <canvas
+                data-layout={study.id}
+                data-view="all"
+                width={measuredAt}
+                height={measuredAt}
+                aria-hidden="true"
+              />
+              <figcaption class="sr-only">
+                {study.title}: every line of the archive.
+              </figcaption>
+            </figure>
+            <div class="lab-aside">
+              <div class="lab-multiples">
+                <figure class="lab-figure">
+                  <canvas
+                    data-layout={study.id}
+                    data-view="latest"
+                    width={measuredAt / 2}
+                    height={measuredAt / 2}
+                    aria-hidden="true"
+                  />
+                  <figcaption>
+                    {lastYear} only
+                    <span class="label">{percent(latestShare)} of lines</span>
+                  </figcaption>
+                </figure>
+                <figure class="lab-figure">
+                  <canvas
+                    data-layout={study.id}
+                    data-view="largest"
+                    width={measuredAt / 2}
+                    height={measuredAt / 2}
+                    aria-hidden="true"
+                  />
+                  <figcaption>
+                    The largest repo{largest.private ? ', private' : ''}
+                    <span class="label">{percent(largestShare)} of lines</span>
+                  </figcaption>
+                </figure>
+              </div>
+              <dl class="lab-metrics">
+                {rowsOfMetrics.map((row) => (
+                  <div>
+                    <dt>{row.label}</dt>
+                    <dd>{row.value(m)}</dd>
+                  </div>
+                ))}
+              </dl>
+              {study.id === 'linear' && (
+                <p>
+                  It keeps the calendar, and because later turns are longer,{' '}
+                  {lastYear} gets the most room of the two spirals. It still
+                  can’t hold the bursts: <DateText value={busiest[0]} /> and{' '}
+                  <DateText value={nextBusiest[0]} /> carry{' '}
+                  {percent(busiestShare)} of all lines and fill their stretch of
+                  the outer turn solid, while the quiet early years shrink
+                  toward the center.
+                </p>
+              )}
+              {study.id === 'months' && (
+                <p>
+                  Every month gets the same stretch, so the early years open up
+                  and the history reads evenly. The cost lands on {lastYear}: 12
+                  of {months} months carry {percent(latestShare)} of the lines,
+                  which makes it the densest of the three, and a month’s angle
+                  no longer tells you which month it is.
+                </p>
+              )}
+              {study.id === 'rings' && (
+                <p>
+                  It spreads the weight by repo instead of by time, so it
+                  saturates least and every repo stands apart, even the ones too
+                  small to find in a spiral. But a star sits in the middle of
+                  its ring, so the largest repos, solid rings, hide the most
+                  stars. The calendar is gone: a star’s place on its ring says
+                  how far through the repo’s lines it falls, not when.
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+      );
+    })}
+
+    <section
+      id="compare"
+      class="container lab-section"
+      aria-labelledby="compare-title"
+      tabindex="-1"
+    >
+      <SectionHeading
+        id="compare-title"
+        title="Compare"
+        description={`Measured on a ${measuredAt} px square, one pixel per line.`}
+      />
+      <div
+        class="lab-table-wrap"
+        role="region"
+        aria-label="The three layouts compared"
+        tabindex="0"
+      >
+        <table class="lab-table">
+          <caption class="sr-only">The three layouts compared</caption>
+          <thead>
+            <tr>
+              <th scope="col">Measure</th>
+              {studies.map((study) => (
+                <th scope="col">{study.title}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rowsOfMetrics.map((row) => (
+              <tr>
+                <th scope="row">{row.label}</th>
+                {studies.map((study) => (
+                  <td>{row.value(measured[study.id])}</td>
+                ))}
+              </tr>
+            ))}
+            <tr>
+              <th scope="row">Angle is the date</th>
+              <td>Yes</td>
+              <td>No</td>
+              <td>No</td>
+            </tr>
+            <tr>
+              <th scope="row">Every repo stands apart</th>
+              <td>No</td>
+              <td>No</td>
+              <td>Yes</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script
+    type="application/json"
+    id="archive-data"
+    set:html={JSON.stringify(rows)}
+  />
+</BaseLayout>
+
+<script>
+  import '../../scripts/archive-lab';
+</script>
+
+<style>
+  .lab {
+    padding-bottom: var(--spacing-section);
+  }
+  .lab-intro {
+    display: grid;
+    gap: var(--spacing-6);
+    padding-top: var(--spacing-section);
+  }
+  .lab-intro > p {
+    color: var(--color-text-2);
+  }
+  .lab-lead {
+    max-width: var(--container-measure);
+    color: var(--color-text-2);
+    font-size: var(--text-lead);
+    line-height: var(--leading-lead);
+  }
+  .lab-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-5) var(--spacing-7);
+  }
+  .lab-facts dd {
+    margin-top: var(--spacing-1);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lab-section {
+    padding-top: var(--spacing-section);
+  }
+
+  .lab-key {
+    display: grid;
+    gap: var(--spacing-7);
+  }
+  .lab-key h3 {
+    margin-bottom: var(--spacing-3);
+  }
+  .lab-note {
+    color: var(--color-text-2);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+  .lab-families,
+  .lab-marks {
+    display: grid;
+    gap: var(--spacing-3);
+    max-width: var(--container-measure-narrow);
+    margin-block: var(--spacing-5);
+  }
+  .lab-families li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    column-gap: var(--spacing-3);
+    align-items: baseline;
+    max-width: none;
+  }
+  .lab-family-languages {
+    grid-column: 2;
+    color: var(--color-text-2);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+  .lab-families .label {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .lab-marks li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    column-gap: var(--spacing-3);
+    align-items: baseline;
+  }
+  .lab-swatch {
+    display: inline-block;
+    width: var(--spacing-3);
+    height: var(--spacing-3);
+    border-radius: var(--radius-round);
+  }
+
+  .lab-study {
+    display: grid;
+    gap: var(--spacing-6);
+    align-items: start;
+  }
+  .lab-figure canvas {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    border: var(--border-width) solid var(--color-rule);
+    border-radius: var(--radius-hair);
+    background: var(--color-canvas);
+  }
+  .lab-aside {
+    display: grid;
+    gap: var(--spacing-6);
+  }
+  .lab-aside > p {
+    max-width: var(--container-measure-narrow);
+    color: var(--color-text-2);
+  }
+  .lab-multiples {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--spacing-4);
+  }
+  .lab-multiples figcaption {
+    display: grid;
+    gap: var(--spacing-1);
+    margin-top: var(--spacing-2);
+    color: var(--color-text-2);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+  .lab-metrics {
+    display: grid;
+    border-top: var(--border-width) solid var(--color-rule);
+  }
+  .lab-metrics > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--spacing-4);
+    align-items: baseline;
+    padding-block: var(--spacing-2);
+    border-bottom: var(--border-width) solid var(--color-rule);
+  }
+  .lab-metrics dt {
+    color: var(--color-text-2);
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+  }
+  .lab-metrics dd {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lab-table-wrap {
+    overflow-x: auto;
+  }
+  .lab-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--text-small);
+    line-height: var(--text-small--line-height);
+    font-variant-numeric: tabular-nums;
+  }
+  .lab-table :is(th, td) {
+    padding: var(--spacing-2) var(--spacing-4) var(--spacing-2) 0;
+    border-bottom: var(--border-width) solid var(--color-rule);
+    text-align: left;
+    vertical-align: baseline;
+  }
+  .lab-table thead th {
+    color: var(--color-text-3);
+    font-weight: 500;
+  }
+  .lab-table tbody th {
+    color: var(--color-text-2);
+    font-weight: 400;
+  }
+
+  @media (min-width: 48rem) {
+    .lab-key {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 64rem) {
+    .lab-study {
+      grid-template-columns: minmax(0, 1fr) var(--container-measure-narrow);
+    }
+  }
+</style>
