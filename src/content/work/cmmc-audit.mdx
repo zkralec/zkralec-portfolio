@@ -2,6 +2,7 @@
 order: 3
 title: CMMC audit program
 # TODO: confirm with RMC what's OK to publish, including naming RMC here and the stack below.
+# No screenshots until then (README, "CMMC screenshots").
 context: Resource Management Concepts
 # The three figures come from the brief behind the old site's case study.
 outcome: An audit pipeline that turns endpoint inventory exports into reviewable evidence, evaluating 100+ endpoints in under 30 minutes and replacing 20+ hours of manual software and service review.
@@ -64,30 +65,9 @@ architecture:
     - { from: review, to: log }
     - { from: log, to: baselines }
     - { from: log, to: evidence }
-screenshots:
-  - src: /images/cmmc-control-overview.png
-    width: 1711
-    height: 919
-    alt: CMMC Control review overview with workload summary cards, device attention priorities, a classification chart, and evidence export controls. Sensitive fields are redacted.
-    caption: The local application’s overview, with the review workload, the devices that need attention first, current classifications and evidence exports.
-  - src: /images/cmmc-findings-detail.png
-    width: 1708
-    height: 920
-    alt: Microsoft 365 Device, Software, & Service Findings screen with inventory filters, review status, decision source, and approval details. Sensitive fields are redacted.
-    caption: The Microsoft 365 pilot’s findings view, which ties each device’s evidence to its approval status, business need and review history.
-  - src: /images/cmmc-bulk-review.png
-    width: 1706
-    height: 922
-    alt: Microsoft 365 Catalog Bulk Review screen with catalog filters, prevalence sorting, multi-item selection, approval fields, and a review-changes step. Sensitive fields are redacted.
-    caption: Bulk review in the pilot, sorted by prevalence. One documented decision applies to a set of related findings, after a review-changes step.
-  - src: /images/cmmc-audit-history.png
-    width: 1708
-    height: 921
-    alt: CMMC Audit history screen with retained import snapshots, report filenames, device and review counts, and a persistent decision log. Sensitive fields are redacted.
-    caption: Import snapshots and the decision log, kept across audit cycles so any past review can be traced.
 ---
 
-TODO: confirm with RMC what’s OK to publish. The text describes the architecture generically; the screenshots are the ones the old site showed.
+TODO: confirm with RMC what’s OK to publish. The text describes the architecture generically.
 
 ## Problem and constraints
 
@@ -134,9 +114,7 @@ The program is a data pipeline with a review step in the middle. Both implementa
 - **Under 30 minutes** to evaluate the full set of endpoints.
 - **20+ hours** of manual software and service review replaced.
 
-These describe the audit workflow. The Microsoft 365 pilot doesn’t imply an enterprise-wide rollout. The screenshots below are sanitized: sensitive fields are redacted. (TODO: confirm with RMC that they can stay.)
-
-<Screenshots items={props.data.screenshots} />
+These describe the audit workflow. The Microsoft 365 pilot doesn’t imply an enterprise-wide rollout.
 
 ## What’s next
 

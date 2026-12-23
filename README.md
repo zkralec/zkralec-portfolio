@@ -58,15 +58,8 @@ Most content changes only touch `src/content/`.
 
 ## CMMC screenshots
 
-The case-study gallery uses sanitized screenshots with sensitive fields redacted. When replacing one:
+The case study shows its architecture diagram only. The screenshots are out of the page and out of `public/images/`, which is served as is, until RMC confirms what's OK to publish. To add one after that:
 
-- Keep every redaction intact.
-- Match it to its entry in `screenshots` in `src/content/projects/cmmc-audit.mdx` by the screen's visible title.
-- Update that entry's `width` and `height` if the image size changes, so the layout doesn't shift while it loads.
-
-| Screen                               | File in `public/images/`    | Implementation           |
-| ------------------------------------ | --------------------------- | ------------------------ |
-| Control review                       | `cmmc-control-overview.png` | Local Python application |
-| Device, Software, & Service Findings | `cmmc-findings-detail.png`  | Microsoft 365 pilot      |
-| Catalog Bulk Review                  | `cmmc-bulk-review.png`      | Microsoft 365 pilot      |
-| Audit history                        | `cmmc-audit-history.png`    | Local Python application |
+- Put the approved image in `public/images/`, with sensitive fields redacted.
+- Add it to `screenshots` in `src/content/work/cmmc-audit.mdx`, with its real `width` and `height`, so the layout doesn't shift while it loads.
+- Place `<Screenshots items={props.data.screenshots} />` in the body where the figures should go.
