@@ -1,14 +1,15 @@
 ---
 order: 3
 title: CMMC audit program
-# TODO: confirm with RMC what's OK to publish, including naming RMC here and the stack below.
-# No screenshots until then (README, "CMMC screenshots").
+# RMC cleared this page's text for publishing in December 2026. Screenshots: README, "CMMC screenshots".
 context: Resource Management Concepts
-# The three figures come from the brief behind the old site's case study.
-outcome: An audit pipeline that turns endpoint inventory exports into reviewable evidence, evaluating 100+ endpoints in under 30 minutes and replacing 20+ hours of manual software and service review.
+# 20+ hours comes from the brief behind the old site's case study, the other figures from my operations guide.
+outcome: An audit pipeline that turns endpoint inventory exports into reviewable evidence, covering 100+ endpoints with about 10 minutes of hands-on work a day and replacing 20+ hours of manual software and service review.
 role: Designer and developer
-# TODO: add `period` (start and end months). The code isn't in the commit dataset, so the page
-# can't take its dates or counts from there.
+# Set by hand: the code isn't in the commit dataset, so the page can't take its dates from there.
+period:
+  start: 2026-08
+  end: 2026-12
 stack:
   - Python
   - PowerShell
@@ -16,10 +17,12 @@ stack:
   - Power Automate
   - Microsoft Lists
   - SharePoint Online
-links: []
-linksNote: 'The code and the data belong to the company, so there’s no public repo or demo. (TODO: offer a walkthrough here if you want to.)'
+links:
+  - label: Ask me how it works
+    href: mailto:zkralec@icloud.com?subject=CMMC%20audit%20program
+linksNote: The code and the data belong to the company, so there’s no public repo or demo. I’m happy to talk through how it works.
 architecture:
-  caption: The audit as a pipeline. Each inventory export is normalized, kept as a snapshot and matched against the approved baselines. Findings go to review, every decision is logged with its evidence, and logged decisions join the baselines for the next import.
+  caption: The audit as a pipeline. Each inventory export is checked, kept as a batch and matched against the catalog of past decisions. New items go to review, every decision is logged with its reason, and the catalog carries it into the next import.
   nodes:
     - id: export
       label: Inventory
@@ -29,12 +32,12 @@ architecture:
       narrow: [0, 0]
     - id: import
       label: Import
-      note: Normalize and snapshot each run
+      note: Check and keep each batch
       at: [1, 0]
       narrow: [1, 0]
     - id: match
       label: Matching
-      note: Against baselines, by prevalence
+      note: New items wait for a decision
       at: [2, 0]
       narrow: [1, 1]
     - id: review
@@ -43,18 +46,18 @@ architecture:
       at: [3, 0]
       narrow: [1, 2]
     - id: baselines
-      label: Baselines
-      note: Approved items, past decisions
+      label: Catalog
+      note: Every item and its decision
       at: [2, 1]
       narrow: [0, 1]
     - id: log
       label: Decision log
-      note: Need, approver, date, evidence
+      note: Reason, approver and date
       at: [3, 1]
       narrow: [0, 2]
     - id: evidence
       label: Evidence export
-      note: Searchable, per review cycle
+      note: Spreadsheets for auditors
       at: [3, 2]
       narrow: [0, 3]
   edges:
@@ -67,55 +70,53 @@ architecture:
     - { from: log, to: evidence }
 ---
 
-TODO: confirm with RMC what’s OK to publish. The text describes the architecture generically.
-
 ## Problem and constraints
 
-Preparing for CMMC means keeping a current record of the software, services and hardware on every endpoint, and of why each one is allowed. (TODO: check this framing.) Before this program, that review meant working through exported inventory by hand, checking every item against the approved lists and writing each decision down. The next review started from scratch, even though most of the decisions had already been made.
+For CMMC, the company has to show that all the software and every Windows service on its devices has been reviewed, and that anything the business doesn’t need is removed or disabled. Before this program, that review meant working through exported inventory by hand, checking every item against the approved lists and writing each decision down. The next review started from scratch, even though most of the decisions had already been made.
 
 The program had to:
 
 - **Start from the inventory the company already had.** The input is the endpoint management tool’s exports of devices, software, services and hardware.
-- **Stay traceable.** Every finding has to lead back to the import it came from, and every decision to the evidence behind it.
-- **Keep open items visible.** Unapproved items and items waiting for approval stay in view until they have a documented business need and an approval record.
+- **Stay traceable.** Every finding has to lead back to the import it came from, and every decision to the reason behind it.
+- **Keep open items visible.** Unapproved items and items waiting for approval stay in view until they’re approved with a reason or gone from the devices.
 - **Reuse what’s been decided.** A decision made once should carry into the next import instead of being made again.
 
 ## My role
 
-I designed and built both versions of it: a local Python application, then a pilot on Microsoft 365. (TODO: confirm whether anyone else built or reviewed it, and whether the pilot is still running.)
+I designed and built both versions of it on my own: a local Python pilot, then the Microsoft 365 version, which now runs every weekday. Building it took a month or two, and I’ve been fixing bugs since.
 
 ## Architecture
 
-The program is a data pipeline with a review step in the middle. Both implementations share it: the local application runs it end to end, and the Microsoft 365 pilot moves the review onto Power Apps, Power Automate and Microsoft Lists.
+The program is a data pipeline with a review step in the middle. The first version, a local Python application, ran it end to end. In the current one, a small Python launcher checks the exports and hands them to a Power Automate flow, which updates the inventory and the catalog in Microsoft Lists. The review happens in a Power App.
 
 <ArchitectureDiagram id={props.slug} {...props.data.architecture} />
 
-**Import.** Each export is transformed into device, software, service and hardware records and kept as a snapshot, so the next run never overwrites what the last one saw.
+**Import.** Each run turns the exports into device, software and service records. The raw files are kept under a batch ID, so a run can always be traced to what went into it.
 
-**Matching.** Each record is compared with the approved baselines and classified as approved, waiting for approval or unapproved. (TODO: describe the matching rule: normalized names, publisher and name, version ranges?) Findings are then ranked by prevalence, the number of endpoints they appear on, so review starts where one decision covers the most devices.
+**Matching.** Every unique software title and service is one item in the catalog. An item the catalog already knows keeps its decision, a new one starts as waiting for approval, and one that’s no longer on any device is marked as gone.
 
-**Review.** A reviewer records the business need, approver, decision date and evidence for a finding, one at a time or for a set of related catalog items at once. Each decision goes to the log, and from there into the baselines, so the next import starts from it.
+**Review.** A reviewer approves or rejects each new item with a reason and a date, one at a time or for a set of related items at once. An item that’s fine on one device only can be approved for just that device. Rejected items get a ticket and are removed or disabled.
 
-**Evidence.** Import history and the decision log export as formatted, searchable evidence for each audit cycle.
+**Evidence.** The catalog and the log of every decision export to spreadsheets for auditors.
 
 ## Key decisions and tradeoffs
 
-**Make every decision reusable.** Recording a decision once and applying it to later imports is where the hours go away. A reused decision is only as good as the record behind it, though, so none is stored without the business need, the approver, the date and the evidence. (TODO: say whether decisions expire or get re-reviewed.)
+**Make every decision reusable.** Recording a decision once and applying it to later imports is where the hours go away. A reused decision is only as good as the record behind it, though, so none is stored without a reason, an approver and a date. Decisions don’t expire: one stands until a reviewer changes it, and every change is logged.
 
-**Rank findings by prevalence.** Reviewing in order of how many endpoints a finding touches puts the decisions that clear the most work first. The tradeoff is that a rare item on one machine waits its turn. (TODO: confirm.)
+**Validate first, then import.** Each run starts with a check that the files arrived intact, and nothing changes until the operator confirms the import. A failed import is never retried on its own. That adds a step to every run, but an incomplete file gets caught before it touches good records.
 
-**Keep every import as a snapshot.** Overwriting the inventory on each run would be simpler and smaller. Keeping snapshots means any past review can be traced to exactly what was imported, which is the point of audit evidence.
+**Keep every batch.** The inventory is updated in place, which keeps it small and current. Keeping each run’s raw files as well means any past review can be traced to exactly what was imported, which is the point of audit evidence.
 
-**Build it locally first, then pilot it on Microsoft 365.** The Python application was the fastest way to get the pipeline and the matching right. The pilot puts the review where approvers already work and adds bulk decisions with a review-changes step. Its interface is a pilot, not an enterprise-wide rollout. (TODO: confirm why you moved it to Microsoft 365.)
+**Prove it in Python, then move it to Microsoft 365.** The Python application was a pilot, to test what the idea could do and whether it was useful. When the company moved from on-premises systems to Microsoft 365, the program moved with it, which made it easier for everyone to use.
 
 ## Results
 
-- **100+ endpoints** evaluated by the program.
-- **Under 30 minutes** to evaluate the full set of endpoints.
+- **100+ endpoints** covered by every run.
+- **About 10 minutes** of hands-on work a day, plus time to review anything new. The import itself runs for 20 to 40 minutes in the background.
 - **20+ hours** of manual software and service review replaced.
 
-These describe the audit workflow. The Microsoft 365 pilot doesn’t imply an enterprise-wide rollout.
+The program runs every weekday across the company’s devices.
 
 ## What’s next
 
-(TODO: what comes next for the program: a wider rollout of the pilot, scheduled imports, decisions that expire and come back for review? Only list what’s planned.)
+Removal currently applies to every device. The main improvement left is to have it skip a device that has its own approval.

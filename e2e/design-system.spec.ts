@@ -11,8 +11,6 @@ const pages = [
   '/styleguide/',
   '/lab/archive/',
 ];
-// Pages that show no date yet: the CMMC program's period is still to be confirmed.
-const undated = new Set(['/work/cmmc-audit/']);
 const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
 const tokens = readTokens(tokensCss);
 
@@ -252,7 +250,7 @@ for (const path of pages) {
         text: time.textContent?.trim() ?? '',
       })),
     );
-    if (!undated.has(path)) expect(dates.length).toBeGreaterThan(0);
+    expect(dates.length).toBeGreaterThan(0);
     const format = new Intl.DateTimeFormat('en-US', {
       month: 'long',
       year: 'numeric',
