@@ -4,14 +4,15 @@
 #
 # Left out on purpose: experimental-shopping-site and quote-scraper (learning exercises), ops-lab
 # (scaffolding only) and sprintstart-site (Sprint Start Pro's support pages).
-# TODO: confirm those four should stay off the list.
 
 - id: knowledge-base-review-automation
   order: 1
   title: Knowledge Base Review Automation
   status: Production workflow
-  description: A Microsoft 365 review cycle that gives every knowledge-base article an owner and a due date, sends reminders 30, 14 and 7 days before review, and keeps a record of each one.
-  # TODO: add `period` (start and end months); the old site gave no dates.
+  description: A Microsoft 365 review cycle that gives every knowledge-base article an owner and a due date, sends reminders 30 and 7 days before review and every weekday once it’s overdue, and keeps a record of each review.
+  period:
+    start: 2026-07
+    end: null
   tech:
     - Microsoft Lists
     - SharePoint Online
@@ -22,7 +23,9 @@
   title: Infrastructure & Endpoint Automation
   status: Operational IT work
   description: PowerShell and Python for endpoint inventory and software audits, OpenVPN upgrades, BitLocker remediation, Dell BIOS and driver updates, and Windows 11 imaging, each checked after the change.
-  # TODO: add `period`; the old site gave no dates.
+  period:
+    start: 2025-06
+    end: null
   tech:
     - PowerShell
     - Python
@@ -47,7 +50,6 @@
     - label: Repository
       href: https://github.com/zkralec/sprint-start-pro
 
-# TODO: personal-dot is current work, not older; keep it here, or make it a case study?
 - id: personal-dot
   order: 4
   title: personal-dot
@@ -64,8 +66,7 @@
     - label: Repository
       href: https://github.com/zkralec/personal-dot
 
-# TODO: Mission Control needs a repo link or should come off the list (research doc). None of
-# the public repos is it.
+# The repo is private, so this links to an email instead.
 - id: mission-control
   order: 5
   title: Mission Control
@@ -76,6 +77,10 @@
     - PostgreSQL
     - Redis and RQ
     - Docker
+  # Set by hand, from the repo's first and last commits.
+  period:
+    start: 2026-03
+    end: 2026-04
   links:
     - label: Ask me about it
       href: mailto:zkralec@icloud.com?subject=Mission%20Control%20project
@@ -149,11 +154,10 @@
     - label: Repository
       href: https://github.com/zkralec/world-news-collector
 
-# TODO: the repo's name and README promise sentiment analysis, but the code only averages star
-# ratings. Rename the entry, or add the analysis.
+# Not the repo's name: the code averages star ratings and does no sentiment analysis.
 - id: review-sentiment-scraper
   order: 10
-  title: Review Sentiment Scraper
+  title: Trustpilot Review Scraper
   status: Personal project
   description: A command-line Python script that scrapes a company’s Trustpilot reviews into a CSV and prints their average star rating.
   tech:
