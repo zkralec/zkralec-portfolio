@@ -18,7 +18,8 @@ stack:
   - Blender
   - Playwright
 links: []
-linksNote: 'The repo is private, so there’s nothing public to link yet. (TODO: add a capture or a recorded walkthrough to link here.)'
+# On hold: screenshots or a walkthrough go here once I'm happy with how Artata looks.
+linksNote: 'The repo is private. I’ll add screenshots or a recorded walkthrough here once I’m happy with how Artata looks.'
 architecture:
   caption: A count change, a CSV import or a saved project goes from the workspace to a session, which hands it to a worker. The worker builds the geometry off the main thread, the scene swaps it in all at once, and the shaders move it on the GPU.
   nodes:
@@ -70,7 +71,9 @@ architecture:
 
 ## Problem and constraints
 
-Artata is a study in how far a browser can go when every particle stands for something. It draws three seeded forms, a (2,3) torus knot, a six-tepal Japanese lily and a three-arm spiral galaxy, and morphs any one into another. Load a CSV and every row becomes exactly one particle that keeps its ID through every morph. (TODO: say in your own words why you started it.)
+Artata is a study in how far a browser can go when every particle stands for something. It draws three seeded forms, a (2,3) torus knot, a six-tepal Japanese lily and a three-arm spiral galaxy, and morphs any one into another. Load a CSV and every row becomes exactly one particle that keeps its ID through every morph.
+
+I started it to push my visual design skills to the max, test my limits and learn along the way. I’ve always loved visualizing data, and this let me combine that with building and designing something I found exciting.
 
 The constraints are written into the repo, and every change is held to them:
 
@@ -85,7 +88,7 @@ It needs WebGL 2 and says so when the browser doesn’t have it.
 
 ## My role
 
-I built it alone, with coding agents writing much of the code. I set the direction, wrote the issues and specs, and reviewed and merged every change. The repo’s rules say it plainly: humans control merging. At most two agents work at once, each in its own Git worktree, and the decisions that shape the code are recorded as architecture decision records. (TODO: check this matches how you’d describe the split between you and the agents.)
+I built it alone, with coding agents writing much of the code. The ideas and direction are mine. Agents drafted the issues and specs, I edited and approved them, and I review changes before merging them. The repo’s rules say it plainly: humans control merging. At most two agents work at once, each in its own Git worktree, and the decisions that shape the code are recorded as architecture decision records.
 
 ## Architecture
 
@@ -113,9 +116,9 @@ All measured on the reference machine, a 2022 MacBook Air M2 in Chrome, at 1280 
 - **The frame budget.** Orbiting 50,000 particles gave a 95th-percentile frame time of 18.20 ms against the 20 ms target. Formal sign-off on the reference setup is still pending.
 - **Scene changes.** Growing the lily plant from 50,000 to 250,000 particles took 759.7 ms from request to first render, with no frame gap over 22.8 ms.
 - **Data.** A 250,000-row CSV went from import to first render in 1,031 ms with 4 columns and 1,279 ms with 25.
-- **Checks.** 127 unit tests, 72 GPU shader cases, and the seven frozen presets still produce their exact buffers.
+- **Checks.** 141 unit tests, 72 GPU shader cases, and the seven frozen presets still produce their exact buffers.
 
-(TODO: confirm these are the figures you want to quote. There are no phone or non-M2 measurements yet.)
+These come from one machine: Artata hasn’t been measured on a phone or another computer yet. The knot’s motion code has also changed since its frame times were taken on December 18.
 
 ## What’s next
 
