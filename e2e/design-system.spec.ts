@@ -11,9 +11,8 @@ const pages = [
   '/styleguide/',
   '/lab/archive/',
 ];
-// Pages that show no date yet: Artata's dates come from the commit dataset once it carries the
-// repo's label, and the CMMC program's period is still to be confirmed.
-const undated = new Set(['/work/artata/', '/work/cmmc-audit/']);
+// Pages that show no date yet: the CMMC program's period is still to be confirmed.
+const undated = new Set(['/work/cmmc-audit/']);
 const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
 const tokens = readTokens(tokensCss);
 
