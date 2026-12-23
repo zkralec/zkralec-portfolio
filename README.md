@@ -58,8 +58,16 @@ Most content changes only touch `src/content/`.
 
 ## CMMC screenshots
 
-The case study shows its architecture diagram only. The screenshots are out of the page and out of `public/images/`, which is served as is, until RMC confirms what's OK to publish. To add one after that:
+RMC cleared the case study's screenshots for publishing in December 2026. This repo is public and keeps its history, so cover an image before it goes anywhere near a commit:
 
-- Put the approved image in `public/images/`, with sensitive fields redacted.
-- Add it to `screenshots` in `src/content/work/cmmc-audit.mdx`, with its real `width` and `height`, so the layout doesn't shift while it loads.
-- Place `<Screenshots items={props.data.screenshots} />` in the body where the figures should go.
+- Cover device names, people, emails, ticket IDs, dates, internal URLs, counts and open findings with solid boxes. A blur can sometimes be reversed.
+- Crop out what the screen doesn't need, such as site names, menus and the Power Apps editor.
+- Save a flat PNG with no metadata, and keep the uncovered original out of the repo.
+- Add it to `screenshots` in `src/content/work/cmmc-audit.mdx` with its real `width` and `height`, so the layout doesn't shift while it loads. The alt text says what's covered.
+
+| Screen                               | File in `public/images/`   |
+| ------------------------------------ | -------------------------- |
+| Health                               | `cmmc-health.png`          |
+| Device, Software, & Service Findings | `cmmc-findings-detail.png` |
+| Catalog Bulk Review                  | `cmmc-bulk-review.png`     |
+| Catalog Items list                   | `cmmc-catalog-items.png`   |

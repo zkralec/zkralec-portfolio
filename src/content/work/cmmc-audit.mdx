@@ -1,7 +1,8 @@
 ---
 order: 3
 title: CMMC audit program
-# RMC cleared this page's text for publishing in December 2026. Screenshots: README, "CMMC screenshots".
+# RMC cleared this page and its screenshots for publishing in December 2026. README, "CMMC
+# screenshots", says what every image has to cover.
 context: Resource Management Concepts
 # 20+ hours comes from the brief behind the old site's case study, the other figures from my operations guide.
 outcome: An audit pipeline that turns endpoint inventory exports into reviewable evidence, covering 100+ endpoints with about 10 minutes of hands-on work a day and replacing 20+ hours of manual software and service review.
@@ -68,6 +69,27 @@ architecture:
     - { from: review, to: log }
     - { from: log, to: baselines }
     - { from: log, to: evidence }
+screenshots:
+  - src: /images/cmmc-health.png
+    width: 1325
+    height: 744
+    alt: Health screen in the Power App. A pie chart is mostly approved, with a small unapproved slice, above a table of catalog and import figures. The import status reads Completed. The counts, the date and an alert banner are covered.
+    caption: The health screen, checked after each import. It shows whether the import completed, what still needs a decision and how the catalog splits between approved and unapproved.
+  - src: /images/cmmc-findings-detail.png
+    width: 1708
+    height: 920
+    alt: Device, Software, & Service Findings screen in the Power App. The right side lists a device’s services, and the left side shows the selected one’s review status, decision source and business need. Device names, the approver, the ticket and the date are covered.
+    caption: The findings view. Picking a device lists what’s on it, and each item shows its review status, where the decision came from and the business need behind it.
+  - src: /images/cmmc-bulk-review.png
+    width: 1706
+    height: 922
+    alt: Catalog Bulk Review screen in the Power App, with search, filters and a decision form on the left and a list of Windows services with checkboxes on the right. The approver, business need and date are covered.
+    caption: Bulk review. Filters narrow the catalog, and one documented decision applies to a set of related items after a review-changes step.
+  - src: /images/cmmc-catalog-items.png
+    width: 1528
+    height: 726
+    alt: Catalog Items list in SharePoint, with columns for name, type, publisher, status, reason and business need. One visible row is marked Unapproved and the rest Approved. Approver names and dates are covered.
+    caption: The catalog, a Microsoft List. Each row is one software title or service with its decision, and this is the record that exports for auditors.
 ---
 
 ## Problem and constraints
@@ -98,6 +120,10 @@ The program is a data pipeline with a review step in the middle. The first versi
 **Review.** A reviewer approves or rejects each new item with a reason and a date, one at a time or for a set of related items at once. An item that’s fine on one device only can be approved for just that device. Rejected items get a ticket and are removed or disabled.
 
 **Evidence.** The catalog and the log of every decision export to spreadsheets for auditors.
+
+These are four screens from the Microsoft 365 version, with sensitive details covered.
+
+<Screenshots items={props.data.screenshots} />
 
 ## Key decisions and tradeoffs
 
