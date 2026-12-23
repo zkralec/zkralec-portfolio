@@ -17,7 +17,8 @@ links:
     href: https://github.com/zkralec/ticket-triage
   - label: Demo video on YouTube
     href: https://youtu.be/IiqhwunFOqo
-linksNote: '(TODO: add the Codegeist submission page once it’s submitted; the deadline is December 22, 2026.)'
+  - label: Codegeist submission on Devpost
+    href: https://devpost.com/software/ticket-triage-evw0tp
 architecture:
   caption: Everything runs in the panel when the analyst opens it. It reads the issue through Forge’s bridge with the analyst’s own permissions, splits the description into sentences, and the routing rules return a team, a conflict or a question. Nothing is stored and nothing leaves Atlassian.
   nodes:
@@ -86,7 +87,7 @@ I wrote the constraints into the spec before any code:
 
 ## My role
 
-I built it alone: the product spec, the code, the tests and the demo. I started with a short spec of user stories, acceptance criteria and a demo script, then built it ticket by ticket with a coding agent. (TODO: confirm how you want to describe the agent’s part.) The public repo is one squashed release, so its commit count covers the release, not the build. (TODO: add how long the build took.)
+I built it alone, from the product spec to the demo, with a coding agent writing much of the code. I started with a short spec of user stories, acceptance criteria and a demo script, split it into tickets, then worked through them with the agent, reviewing and testing each change. It took about a week, from the spec on December 3 to the public release on December 9. The public repo is one squashed release, so its commit count covers the release, not the build.
 
 ## Architecture
 
@@ -98,7 +99,7 @@ The loader reads the issue through Forge’s bridge. Bridge requests can’t be 
 
 ## Key decisions and tradeoffs
 
-**Rules, not a model.** Routing is a set of named regular expressions and small helpers. Every recommendation quotes the sentence that triggered it, so the analyst can check it against the ticket in seconds, and no ticket text leaves Atlassian. The cost is coverage: the rules know only the wording they were written for. Identity & Access, for one, matches only an MFA enrollment failure after an account reset, which is narrower than the spec. (TODO: confirm that explainability and privacy were your reasons; the repo doesn’t say.)
+**Rules, not a model.** Routing is a set of named regular expressions and small helpers. Every recommendation quotes the sentence that triggered it, so the analyst can check it against the ticket in seconds. No ticket text leaves Atlassian, the same ticket always gets the same answer, there are no model fees, and rules fit a one-week build. The cost is coverage: the rules know only the wording they were written for. Identity & Access, for one, matches only an MFA enrollment failure after an account reset, which is narrower than the spec.
 
 **Advise, don’t act.** The panel suggests and the analyst decides, using Jira’s own controls. That keeps the scope read-only and leaves room for context the panel can’t see. Automatic assignment went to the backlog.
 
@@ -108,13 +109,13 @@ The loader reads the issue through Forge’s bridge. Bridge requests can’t be 
 
 ## Results
 
-- **A walkthrough anyone can repeat.** The README gives judges five synthetic tickets with their expected results: one for each team, a sparse ticket that gets a question, and a conflicting one. Adding the missing fact and reopening the panel changes the answer. The demo video shows the same flow. (TODO: confirm the video covers all five.)
+- **Submitted to Atlassian Codegeist 2026,** with a public repo and a demo video.
+- **A walkthrough anyone can repeat.** The README gives judges five synthetic tickets with their expected results: one for each team, a sparse ticket that gets a question, and a conflicting one. Adding the missing fact and reopening the panel changes the answer. The demo video shows the same flow.
 - **30 automated tests** cover every rule and every result state, using Node’s built-in test runner.
-- **Not measured yet:** whether it makes triage faster or more accurate. The spec plans a synthetic evaluation, a reviewer triaging comparable tickets with and without the panel, and it hasn’t run. (TODO: run it, or say whether the entry was submitted, before quoting any outcome.)
+- **Not measured:** whether it makes triage faster or more accurate. The spec outlines a synthetic evaluation, a reviewer triaging comparable tickets with and without the panel, but it hasn’t run.
 
 ## What’s next
 
-- Run the synthetic evaluation and report first-handoff accuracy and time to decide.
 - Widen the rules, starting with the rest of Identity & Access: access and entitlement changes, not just MFA enrollment.
-- Read more evidence, such as comments and linked incidents, if the evaluation shows the summary and description often leave out the deciding fact.
+- Read more evidence, such as comments and linked incidents, for tickets whose summary and description leave out the deciding fact.
 - From the spec’s backlog: a policy editor, opt-in automatic assignment, queue views and routing history.
