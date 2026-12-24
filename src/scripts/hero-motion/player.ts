@@ -108,8 +108,9 @@ function start({ composition, archive, loadIn, onChange }: HeroOptions) {
 
   const step = (now: number) => {
     raf = requestAnimationFrame(step);
-    // A long gap is a hidden tab or a stall, not time the visitor watched.
-    const seconds = Math.min(0.25, (now - last) / 1000);
+    // A long gap is a hidden tab or a stall, not time the visitor watched. The first frame can
+    // carry a time from just before it was asked for.
+    const seconds = Math.min(0.25, Math.max(0, now - last) / 1000);
     last = now;
     if (!load) return;
     time += seconds;
