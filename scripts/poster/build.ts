@@ -71,10 +71,10 @@ async function draw(name: string, crop: string, view: Crop) {
   const { width, height, data } = poster;
   const image = sharp(data, { raw: { width, height, channels: 3 } });
   // The picture is fine grain, so quality sets the size almost alone. Higher settings add bytes
-  // that don't show at the size the page draws it. Every build waits for the AVIF: effort 7 takes
-  // five times as long as 4 to save 1 KB on a phone.
+  // that don't show at the size the page draws it. Every build waits for the AVIF: effort 4 takes
+  // three times as long as 3, looks the same and saves 2 KB on a phone.
   const [avif, webp] = await Promise.all([
-    image.clone().avif({ quality: 48, effort: 4 }).toBuffer(),
+    image.clone().avif({ quality: 48, effort: 3 }).toBuffer(),
     image.clone().webp({ quality: 52, effort: 6 }).toBuffer(),
   ]);
   save(`${name}-${crop}.avif`, avif);
