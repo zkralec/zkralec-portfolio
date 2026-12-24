@@ -8,7 +8,7 @@ The home page's hero is drawn from Zachary's commits: every star is a commit, ev
 
 ## Run it locally
 
-Requires Node.js 22.23.4 or later (`.nvmrc` pins 24) and npm.
+Requires Node.js 24 and npm. `.nvmrc` sets the version for CI and `engines` in `package.json` sets it for Vercel.
 
 ```sh
 npm ci
