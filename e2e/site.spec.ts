@@ -298,6 +298,7 @@ const scrollPages = [
   ...caseStudies.map((slug) => `/work/${slug}/`),
   '/styleguide/',
   '/lab/archive/',
+  '/lab/hero/',
 ];
 
 /** Opens `path` once its client:load islands have hydrated and attached their listeners. */
@@ -358,7 +359,8 @@ test.describe('native scroll on a touch screen', () => {
     hasTouch: true,
   });
 
-  for (const path of scrollPages) {
+  // /lab/hero-motion is too short for three screens of scrolling; its own spec has the rest.
+  for (const path of [...scrollPages, '/lab/hero-motion/']) {
     test(`native scroll only: touch swipes scroll ${path} down`, async ({
       page,
     }) => {

@@ -1,0 +1,56 @@
+{
+  "eye-phone": {
+    "width": 828,
+    "height": 1440,
+    "avif": 99862,
+    "webp": 133692,
+    "stars": 402,
+    "lost": 0,
+    "smallest": 2.5
+  },
+  "eye-wide": {
+    "width": 2448,
+    "height": 1584,
+    "avif": 292605,
+    "webp": 342586,
+    "stars": 531,
+    "lost": 0,
+    "smallest": 3
+  },
+  "orbit-phone": {
+    "width": 1061,
+    "height": 1019,
+    "avif": 55708,
+    "webp": 80962,
+    "stars": 368,
+    "lost": 1,
+    "smallest": 2.5
+  },
+  "orbit-wide": {
+    "width": 2246,
+    "height": 1354,
+    "avif": 152073,
+    "webp": 201924,
+    "stars": 493,
+    "lost": 2,
+    "smallest": 2.8
+  },
+  "close-up-phone": {
+    "width": 820,
+    "height": 754,
+    "avif": 50950,
+    "webp": 60870,
+    "stars": 35,
+    "lost": 0,
+    "smallest": 3.1
+  },
+  "close-up-wide": {
+    "width": 2228,
+    "height": 817,
+    "avif": 82954,
+    "webp": 104896,
+    "stars": 31,
+    "lost": 0,
+    "smallest": 6.3
+  }
+}

@@ -1,0 +1,260 @@
+---
+/**
+ * /lab/hero-motion: the hero compositions from /lab/hero, moving. One page each, laid out as the
+ * home page would be, with a bar to switch between load-ins. Not linked from the nav, not in
+ * sitemap.xml, and noindex.
+ *
+ * The poster paints first and is all there is without JavaScript, without WebGL2 or under reduced
+ * motion. Otherwise src/scripts/hero-motion draws the same picture on a canvas over it.
+ */
+import type { GetStaticPaths } from 'astro';
+import dataset from '../../../data/commits.json';
+import HeroComposition from '../../../components/lab/HeroComposition.astro';
+import SiteNav from '../../../components/ui/SiteNav.astro';
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import { getProfile } from '../../../lib/content';
+import { INNER_TURN, loadIns } from '../../../lib/hero-motion';
+import type { ViewName } from '../../../lib/hero-views';
+
+const pages: { view: ViewName; title: string; href: string }[] = [
+  { view: 'eye', title: 'Eye', href: '/lab/hero-motion/' },
+  { view: 'orbit', title: 'Orbit', href: '/lab/hero-motion/orbit/' },
+  { view: 'close-up', title: 'Close-up', href: '/lab/hero-motion/close-up/' },
+];
+
+export const getStaticPaths = (() => [
+  { params: { view: undefined } },
+  { params: { view: 'orbit' } },
+  { params: { view: 'close-up' } },
+]) satisfies GetStaticPaths;
+
+const page = pages.find(({ view }) => view === (Astro.params.view ?? 'eye'))!;
+const profile = await getProfile();
+const { commits, particles } = dataset.totals;
+---
+
+<BaseLayout
+  title={`${page.title} in motion | Lab | Zachary Kralec`}
+  description="A hero composition in motion, drawn from the commit archive."
+  noindex
+>
+  {/* Before the poster paints, so it never shows at full strength and then dims. If the motion
+      hasn't started after 8 seconds, the poster comes up by itself. */}
+  <script is:inline slot="head">
+    if (
+      window.WebGL2RenderingContext &&
+      !matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      const { dataset } = document.documentElement;
+      dataset.motion = 'wait';
+      setTimeout(() => {
+        if (dataset.motion === 'wait') delete dataset.motion;
+      }, 8000);
+    }
+  </script>
+
+  <SiteNav
+    items={pages.map(({ title, href }) => ({ label: title, href }))}
+    brandHref="/"
+    current={page.href}
+  />
+
+  <form
+    class="bar"
+    data-controls
+    data-archive="/lab/hero-motion/archive.json"
+    aria-label="Motion"
+    inert
+  >
+    <div class="container bar-inner">
+      <fieldset>
+        <legend>Load-in</legend>
+        {Object.entries(loadIns).map(([name, { title }], i) => (
+          <label>
+            <input
+              class="sr-only"
+              type="radio"
+              name="load"
+              value={name}
+              checked={i === 0}
+            />
+            <span>{title}</span>
+          </label>
+        ))}
+      </fieldset>
+      <div class="bar-buttons">
+        <button class="button button-secondary" type="submit">
+          Replay
+        </button>
+        <button class="button button-secondary" type="button" data-pause>
+          Pause
+        </button>
+      </div>
+    </div>
+  </form>
+
+  <main id="main-content" tabindex="-1">
+    <HeroComposition
+      view={page.view}
+      hero={profile.hero}
+      links={profile.contactLinks}
+      resume={profile.resume}
+      commits={commits}
+      lines={particles}
+      heading="h1"
+      priority
+    />
+
+    <section class="container about" aria-labelledby="about-title">
+      <h2 id="about-title">What moves</h2>
+      <p class="about-still">
+        This picture is standing still because your device asks for reduced
+        motion.
+      </p>
+      <noscript>
+        <p>This picture is standing still because JavaScript is off.</p>
+      </noscript>
+      <dl>
+        {Object.values(loadIns).map(({ title, description }) => (
+          <div>
+            <dt>{title}</dt>
+            <dd>{description}</dd>
+          </div>
+        ))}
+        <div>
+          <dt>Afterward</dt>
+          <dd>
+            Each ring turns at its own speed, the innermost once every{' '}
+            {INNER_TURN / 60} minutes and the outer ones more slowly. Particles
+            give way to the pointer and drift back when it rests.
+          </dd>
+        </div>
+      </dl>
+    </section>
+  </main>
+</BaseLayout>
+
+<script>
+  import '../../../scripts/hero-motion/index';
+</script>
+
+<style>
+  /* Lab controls, not part of the hero: the compositions make room for them. */
+  .bar {
+    border-bottom: var(--border-width) solid var(--color-rule);
+  }
+  .bar-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: var(--spacing-4);
+    min-height: calc(var(--target-min) + 2 * var(--spacing-1));
+    padding-block: var(--spacing-1);
+  }
+  main {
+    --bar-height: calc(var(--target-min) + 2 * var(--spacing-1));
+  }
+  fieldset {
+    display: flex;
+    align-items: center;
+    column-gap: var(--spacing-4);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  legend {
+    /* Floated, a legend lines up with the choices like any other item. */
+    float: left;
+    color: var(--color-text-3);
+    font-size: var(--text-small);
+  }
+  label {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    color: var(--color-text-2);
+    font-size: var(--text-small);
+    font-weight: 500;
+    cursor: pointer;
+    transition: color var(--duration-quick) var(--ease-standard);
+  }
+  label:hover,
+  label:has(:checked) {
+    color: var(--color-text);
+  }
+  label:has(:checked) {
+    text-decoration: underline;
+    text-decoration-color: var(--color-link-underline);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.45em;
+  }
+  label:has(:focus-visible) {
+    outline: var(--focus-width) solid var(--color-focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+  .bar-buttons {
+    display: flex;
+    column-gap: var(--spacing-2);
+  }
+  .bar-buttons .button {
+    padding-inline: var(--spacing-3);
+    font-size: var(--text-small);
+  }
+  .bar[inert] .bar-inner {
+    opacity: 0.5;
+  }
+  @media (max-width: 40rem) {
+    legend {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  /* While particles arrive, the poster waits underneath, dimmed. */
+  :global(html[data-motion]) main :global(.comp-poster img) {
+    opacity: calc(var(--particle-ghost-alpha) * var(--poster-left, 1));
+  }
+  main :global(.comp-poster canvas) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .about {
+    display: grid;
+    gap: var(--spacing-5);
+    padding-block: var(--spacing-section);
+  }
+  dl {
+    display: grid;
+    gap: var(--spacing-5) var(--spacing-6);
+  }
+  dt {
+    margin-bottom: var(--spacing-1);
+    font-weight: 600;
+  }
+  dd {
+    max-width: var(--container-measure-narrow);
+    margin: 0;
+    color: var(--color-text-2);
+  }
+  .about-still {
+    display: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .about-still {
+      display: block;
+    }
+  }
+  @media (min-width: 64rem) {
+    dl {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+</style>

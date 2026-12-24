@@ -174,7 +174,7 @@ function hash(x: number) {
   return (x ^ (x >>> 16)) >>> 0;
 }
 /** A uniform number in [0, 1) for line `line` of the commit with `seed`; `k` picks the stream. */
-const random = (seed: number, line: number, k: number) =>
+export const random = (seed: number, line: number, k: number) =>
   hash(seed ^ hash(line * 3 + k + 1)) / 4294967296;
 
 export interface Particles {

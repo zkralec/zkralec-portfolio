@@ -15,8 +15,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:e2e": "playwright test",
-    "test:scripts": "node --test \"scripts/**/*.test.ts\"",
+    "test:scripts": "node --test \"scripts/**/*.test.ts\" \"src/**/*.test.ts\"",
     "commits": "node --env-file-if-exists=.env scripts/commits/build.ts",
+    "poster": "node scripts/poster/build.ts",
     "astro": "astro"
   },
   "dependencies": {
@@ -42,6 +43,7 @@
     "globals": "^17.15.0",
     "prettier": "^3.10.3",
     "prettier-plugin-astro": "^1.1.2",
+    "sharp": "^0.35.6",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.76.0"
   }

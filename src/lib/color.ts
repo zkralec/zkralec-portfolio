@@ -55,13 +55,13 @@ export function composite(fg: string, bg: string, alpha: number): string {
 }
 
 /**
- * The custom properties in `css` whose value is a #rrggbb color, a plain number or a var() alias
- * of one, by name. The first declaration wins, so @media overrides further down are ignored.
+ * The custom properties in `css` whose value is a #rrggbb color, a number, a px length or a var()
+ * alias of one, by name. The first declaration wins, so @media overrides further down are ignored.
  */
 export function readTokens(css: string): Record<string, string> {
   const raw: Record<string, string> = {};
   for (const [, name, value] of css.matchAll(
-    /(--[\w-]+)\s*:\s*(#[0-9a-f]{6}|-?[\d.]+|var\(\s*--[\w-]+\s*\))\s*;/gi,
+    /(--[\w-]+)\s*:\s*(#[0-9a-f]{6}|-?[\d.]+(?:px)?|var\(\s*--[\w-]+\s*\))\s*;/gi,
   ))
     raw[name] ??= value.toLowerCase().replace(/\s+/g, '');
   const resolve = (value: string, depth = 0): string | undefined => {
