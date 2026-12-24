@@ -179,7 +179,7 @@ for (const name of names)
   }) => {
     await openFinished(page, name);
     const shot = () => page.screenshot();
-    // The currents need a moment to get going.
+    // The rings need a moment to get going.
     await page.waitForTimeout(3000);
     const moving = await shot();
     await page.waitForTimeout(500);

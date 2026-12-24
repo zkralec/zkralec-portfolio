@@ -21,7 +21,7 @@ const RATIOS = [1.5, 1, 0.75];
 const LATE = 1000 / 40;
 /** Slower than this three times running and it stops, leaving the poster. */
 const TOO_LATE = 1000 / 20;
-/** The rings and currents ease into motion over this many seconds after the load-in. */
+/** The rings ease into their turn and shimmer over this many seconds after the load-in. */
 const EASE_IN = 4;
 /** How long after its last move the pointer keeps pushing, in milliseconds. */
 const POINTER_REST = 900;

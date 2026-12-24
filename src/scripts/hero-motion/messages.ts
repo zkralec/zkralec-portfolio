@@ -16,7 +16,7 @@ export interface FieldSet {
   rest: Float32Array;
   speed: Float32Array;
   sizes: Float32Array;
-  /** r g b and a spare byte, which keeps each color on a 4-byte boundary. */
+  /** r g b, and a random byte that a particle shares with the rest of its commit. */
   colors: Uint8Array;
 }
 

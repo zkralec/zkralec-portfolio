@@ -1,14 +1,12 @@
 /**
- * The three versions at /lab/hero-depth: what scrolling and the pointer do to the hero's rings, and
- * the currents that keep them alive. Plain numbers, no DOM and no clock;
- * src/scripts/hero-depth/field.ts turns them into a picture.
+ * The three versions at /lab/hero-depth: what scrolling and the pointer do to the hero's rings. Plain
+ * numbers, no DOM and no clock; src/scripts/hero-depth/field.ts turns them into a picture. Unroll is
+ * the one chosen; the others stay for comparison.
  *
  * Every version starts as the Eye exactly as the poster shows it. The rings do sit at different
  * depths, but each is sized so that from the first viewpoint they line up into the flat disc. Depth
  * appears only once something moves, so the poster stays right for all three.
  */
-import { random } from './archive.ts';
-
 export const versions = {
   fly: {
     title: 'Fly through',
@@ -86,35 +84,3 @@ export function poseOf(
     yaw: POINTER_TURN * lean[0] + SWAY * alive * Math.sin(clock * 0.23 + 1),
   };
 }
-
-// -------------------------------------------------------------------------------------- Currents
-
-export interface Wave {
-  /** Radians per disc radius, along x and y. */
-  k: [number, number];
-  /** The way it pushes: across its own direction, so particles never bunch up. */
-  push: [number, number];
-  phase: number;
-  /** Radians a second. */
-  rate: number;
-}
-
-export const WAVES = 5;
-
-/**
- * Slow currents that carry the particles around their places: the curl of a few plane waves with
- * fixed random directions. Together their push averages 1.
- */
-export const waves: Wave[] = Array.from({ length: WAVES }, (_, i) => {
-  // Evenly spread directions, so the field has no grain.
-  const angle = Math.PI * (i / WAVES + 0.1 * random(7, i, 0)) * 2;
-  const length = 0.34 + 0.4 * random(7, i, 1);
-  const [x, y] = [Math.cos(angle), Math.sin(angle)];
-  const strength = Math.sqrt(2 / WAVES);
-  return {
-    k: [(x * Math.PI * 2) / length, (y * Math.PI * 2) / length],
-    push: [y * strength, -x * strength],
-    phase: Math.PI * 2 * random(7, i, 2),
-    rate: (0.3 + 0.4 * random(7, i, 3)) * (i % 2 ? -1 : 1),
-  };
-});

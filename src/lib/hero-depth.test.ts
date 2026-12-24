@@ -5,7 +5,6 @@ import {
   poseOf,
   REST,
   versions,
-  waves,
   type VersionName,
 } from './hero-depth.ts';
 
@@ -54,13 +53,4 @@ test('only Tilt answers to the pointer, and only by a little', () => {
       assert.ok(pose.pitch < 0 && pose.pitch > -0.2);
     } else assert.deepEqual(pose, REST, name);
   }
-});
-
-test('the currents never bunch particles up, and average a push of 1', () => {
-  let power = 0;
-  for (const { k, push } of waves) {
-    assert.ok(Math.abs(k[0] * push[0] + k[1] * push[1]) < 1e-9);
-    power += (push[0] ** 2 + push[1] ** 2) / 2;
-  }
-  assert.ok(Math.abs(power - 1) < 1e-9);
 });

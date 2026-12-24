@@ -1,8 +1,8 @@
 // Draws the field for /lab/hero-depth. It starts from src/scripts/hero-motion/field.ts, the home
-// page's: same particles, same painting, same load-in. New here are the currents, and the three ways
-// a pose (src/lib/hero-depth.ts) can move a ring. At the rest pose with the currents off, every
-// particle lands on the same pixel as in the poster.
-import { WAVES, waves, type Pose } from '../../lib/hero-depth';
+// page's: same particles, same painting, same load-in. New here are a shimmer, which changes only how
+// bright a particle is, and the three ways a pose (src/lib/hero-depth.ts) can move a ring. At the
+// rest pose every particle lands on the same pixel as in the poster, turned as far as its ring has.
+import type { Pose } from '../../lib/hero-depth';
 import type { Arrivals, LoadIn, Stage } from '../../lib/hero-motion';
 import type { FieldData, FieldSet } from '../hero-motion/messages';
 
@@ -11,8 +11,8 @@ const REACH = 110;
 /** The viewer's distance when the disc tilts, and the depth from its inner to its outer ring. */
 const DISTANCE = 2.6;
 const BOWL = 0.75;
-/** How far the currents carry a particle across and along its ring, in disc radii. */
-const DRIFT = [0.0055, 0.02];
+/** How near the text a particle starts to slow down, in CSS pixels. */
+const GUARD = 18;
 
 const vertex = `#version 300 es
 precision highp float;
@@ -24,19 +24,18 @@ layout(location = 2) in float size;  // disc radii
 layout(location = 3) in vec4 color;
 layout(location = 4) in vec2 from;   // radius, angle relative to rest
 layout(location = 5) in float start; // seconds
+layout(location = 6) in float travel; // seconds
 
 uniform int part; // 0 lines, 1 halos, 2 glows, 3 stars
-uniform float time, travel, turned, alive;
-uniform vec4 wave[${WAVES}];  // k, push
-uniform float phase[${WAVES}];
-uniform vec2 drift, band;
+uniform float time, turned, alive, clock, slowing;
+uniform vec2 band;
 uniform vec2 innermost;      // middle radius and speed of the innermost ring
 uniform float fly, unroll;
 uniform mat3 turn;
 uniform float bowl, away, regain;
 uniform vec2 shelf;          // where the flattened band starts and how tall it is, disc radii
 uniform float radius, ratio;
-uniform vec2 center, viewport;
+uniform vec2 disc, center, viewport; // where the disc rests, and where the pose has it
 uniform vec4 text;           // the headline's box: center and half size, canvas pixels
 uniform float guard;
 uniform vec3 pointer;        // canvas pixels, and how strongly it pushes
@@ -44,14 +43,18 @@ uniform float reach;
 uniform float leastSize, halo, leastHalo;
 
 out vec3 tint;
-out float strength, core, edge, extent, fresh;
+out float strength, core, edge, extent, fresh, shimmer;
 
 const float PI = 3.14159265359;
 
-/** Moves r to q, slowing down so it never gets past the limit. */
-float hold(float r, float q, float limit) {
-  float room = max(abs(limit - r), 1e-4);
-  return r + sign(q - r) * room * (1.0 - exp(-abs(q - r) / room));
+/** How far outside the text's box a point is, and the shortest way out of it. */
+float outside(vec2 pixel, out vec2 way) {
+  vec2 corner = vec2(min(text.z, text.w) * 0.12);
+  vec2 side = pixel - text.xy;
+  vec2 q = abs(side) - text.zw + corner;
+  way = q.x > 0.0 && q.y > 0.0 ? normalize(q) : q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
+  way *= vec2(side.x < 0.0 ? -1.0 : 1.0, side.y < 0.0 ? -1.0 : 1.0);
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner.x;
 }
 
 float sinc(float x) {
@@ -66,19 +69,16 @@ void main() {
   if (age < 0.0) return;
 
   float t = clamp(age / travel, 0.0, 1.0);
-  float eased = 1.0 - pow(1.0 - t, 4.0);
+  float eased = 1.0 - pow(1.0 - t, slowing);
   float r = mix(from.x, rest.x, eased);
   float angle = rest.y + from.y * (1.0 - eased) + speed * turned;
 
-  if (alive > 0.0) {
-    vec2 facing = vec2(sin(angle), cos(angle));
-    vec2 push = vec2(0.0);
-    for (int i = 0; i < ${WAVES}; i++)
-      push += cos(dot(wave[i].xy, r * facing) + phase[i]) * wave[i].zw;
-    vec2 moved = alive * drift * vec2(dot(push, facing), dot(push, vec2(facing.y, -facing.x)));
-    r = hold(r, r + moved.x, moved.x < 0.0 ? band.x : band.y);
-    angle += moved.y / r;
-  }
+  // Brighter and dimmer in place: half with the whole commit, half by itself. Neighbors keep their
+  // own time, so no wave of light runs along a ring, which could look like it turning the other way.
+  float own = fract(sin(dot(rest, vec2(127.1, 311.7))) * 43758.5);
+  shimmer = alive * 0.5 * (
+    sin(2.0 * PI * color.a + clock * (0.6 + 0.4 * fract(color.a * 7.3))) +
+    sin(2.0 * PI * own + clock * (0.8 + 0.8 * fract(own * 13.7))));
 
   // Each ring has one speed, so the speed says which ring this is.
   float middle = innermost.x * pow(innermost.y / speed, 2.0 / 3.0);
@@ -119,21 +119,22 @@ void main() {
   }
 
   // Whatever moved it, no particle comes over the headline: near its box it slows down, then slides
-  // along the edge.
-  vec2 corner = vec2(min(text.z, text.w) * 0.12);
-  vec2 side = pixel - text.xy;
-  vec2 q = abs(side) - text.zw + corner;
-  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner.x;
-  if (d < guard) {
-    vec2 way = q.x > 0.0 && q.y > 0.0 ? normalize(q) : q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0);
-    float kept = d > -guard ? (d + guard) * (d + guard) / (4.0 * guard) : 0.0;
-    pixel += (kept - d) * way * vec2(side.x < 0.0 ? -1.0 : 1.0, side.y < 0.0 ? -1.0 : 1.0);
-  }
+  // along the edge. That only holds back what the pose and the pointer did. Where a ring itself
+  // passes close to the text, as on a phone, a particle in its place is let be.
+  vec2 way;
+  float placed = outside(disc + radius * r * vec2(sin(angle), -cos(angle)), way);
+  float least = min(0.0, placed);
+  float soft = max(1e-3, min(guard, placed) - least);
+  float d = outside(pixel, way) - least;
+  if (d < soft)
+    pixel += way * ((d > -soft ? (d + soft) * (d + soft) / (4.0 * soft) : 0.0) - d);
 
   gl_Position = vec4(pixel / viewport * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
 
   tint = color.rgb;
   fresh = exp(-4.5 * age);
+  // A star on a long run stays bright until it slows down.
+  if (part > 0) fresh = max(fresh, min(0.6, -0.6 * from.y) * (1.0 - t));
   strength = smoothstep(0.0, 0.12, age);
   float scale = radius * near;
   core = 0.5 * max(leastSize * ratio, size * scale);
@@ -153,16 +154,16 @@ uniform vec3 canvas;
 uniform float lineAlpha, glow;
 
 in vec3 tint;
-in float strength, core, edge, extent, fresh;
+in float strength, core, edge, extent, fresh, shimmer;
 out vec4 result;
 
 void main() {
   float d = length(gl_PointCoord - 0.5) * extent;
   float disc = clamp(core + 0.5 - d, 0.0, 1.0);
-  float a = part == 0 ? disc * min(1.0, lineAlpha * (1.0 + 2.0 * fresh))
+  float a = part == 0 ? disc * min(1.0, lineAlpha * (1.0 + 2.0 * fresh + 0.3 * shimmer))
     : part == 1 ? clamp((core + edge - d) / (0.5 * edge), 0.0, 1.0)
-    : part == 2 ? glow * pow(clamp(1.0 - (d - core) / edge, 0.0, 1.0), 2.0)
-    : disc;
+    : part == 2 ? glow * (1.0 + 0.8 * shimmer) * pow(clamp(1.0 - (d - core) / edge, 0.0, 1.0), 2.0)
+    : disc * (1.0 + 0.3 * min(0.0, shimmer));
   a *= strength;
   if (a <= 0.0) discard;
   result = vec4((part == 1 ? canvas : tint) * a, a);
@@ -181,7 +182,7 @@ export interface Moment {
   time: number;
   /** Seconds the rings have been turning. */
   turned: number;
-  /** Seconds the currents have been flowing, and how strongly, 0 to 1. */
+  /** Seconds the particles have been shimmering, and how strongly, 0 to 1. */
   clock: number;
   alive: number;
   pose: Pose;
@@ -290,6 +291,8 @@ export function createField(canvas: HTMLCanvasElement, data: FieldData): Field {
       count: set.count,
       from: attribute(4, 2),
       start: attribute(5, 1),
+      travel: attribute(6, 1),
+      slowing: 1,
     };
   };
   const lines = upload(data.lines);
@@ -298,13 +301,8 @@ export function createField(canvas: HTMLCanvasElement, data: FieldData): Field {
   const { paint, band } = data;
   gl.uniform2f(uniform('band'), ...band);
   gl.uniform2f(uniform('innermost'), ...innermostRing(data.stars));
-  gl.uniform2f(uniform('drift'), DRIFT[0], DRIFT[1]);
   gl.uniform1f(uniform('bowl'), BOWL);
   gl.uniform1f(uniform('away'), DISTANCE);
-  gl.uniform4fv(
-    uniform('wave'),
-    waves.flatMap(({ k, push }) => [...k, ...push]),
-  );
   const canvasColor = parseInt(paint.canvas.trim().slice(1), 16);
   gl.uniform3f(
     uniform('canvas'),
@@ -326,15 +324,26 @@ export function createField(canvas: HTMLCanvasElement, data: FieldData): Field {
 
   return {
     setLoadIn(load) {
-      const fill = (set: typeof lines, { from, start }: Arrivals) => {
+      const fill = (
+        set: typeof lines,
+        { from, start, travel, slowing }: Arrivals,
+      ) => {
+        set.slowing = slowing;
         gl.bindBuffer(gl.ARRAY_BUFFER, set.from);
         gl.bufferData(gl.ARRAY_BUFFER, from, gl.DYNAMIC_DRAW);
         gl.bindBuffer(gl.ARRAY_BUFFER, set.start);
         gl.bufferData(gl.ARRAY_BUFFER, start, gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, set.travel);
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          typeof travel === 'number'
+            ? new Float32Array(set.count).fill(travel)
+            : travel,
+          gl.DYNAMIC_DRAW,
+        );
       };
       fill(lines, load.lines);
       fill(stars, load.stars);
-      gl.uniform1f(uniform('travel'), load.travel);
       ready = true;
     },
 
@@ -347,6 +356,8 @@ export function createField(canvas: HTMLCanvasElement, data: FieldData): Field {
       gl.uniform1f(uniform('radius'), stage.radius * ratio);
       gl.uniform1f(uniform('ratio'), ratio);
       gl.uniform1f(uniform('reach'), REACH * ratio);
+      gl.uniform1f(uniform('guard'), GUARD * ratio);
+      gl.uniform2f(uniform('disc'), stage.x * ratio, stage.y * ratio);
       const [halfWidth, halfHeight] = [text.width / 2, text.height / 2];
       gl.uniform4f(
         uniform('text'),
@@ -372,10 +383,7 @@ export function createField(canvas: HTMLCanvasElement, data: FieldData): Field {
       gl.uniform1f(uniform('time'), time);
       gl.uniform1f(uniform('turned'), turned);
       gl.uniform1f(uniform('alive'), alive);
-      gl.uniform1fv(
-        uniform('phase'),
-        waves.map(({ phase, rate }) => (phase + rate * clock) % (Math.PI * 2)),
-      );
+      gl.uniform1f(uniform('clock'), clock);
       gl.uniform3f(
         uniform('pointer'),
         pointer[0] * scale,
@@ -398,17 +406,16 @@ export function createField(canvas: HTMLCanvasElement, data: FieldData): Field {
         place.x * scale,
         (place.y + sink) * scale,
       );
-      const moved =
-        fly * 4 + unroll * 4 + (Math.abs(pitch) + Math.abs(yaw)) * 6;
-      gl.uniform1f(uniform('guard'), (4 + 14 * Math.min(1, moved)) * scale);
 
       gl.bindVertexArray(lines.array);
       gl.uniform1i(uniform('part'), 0);
+      gl.uniform1f(uniform('slowing'), lines.slowing);
       gl.uniform1f(uniform('leastSize'), paint.lineFloor);
       gl.drawArrays(gl.POINTS, 0, lines.count);
 
       // All halos before any glow or star, so none covers a neighbor.
       gl.bindVertexArray(stars.array);
+      gl.uniform1f(uniform('slowing'), stars.slowing);
       gl.uniform1f(uniform('leastSize'), paint.starFloor);
       for (const part of [1, 2, 3]) {
         gl.uniform1i(uniform('part'), part);

@@ -4,7 +4,9 @@
  * time. The canvas on /lab/hero-motion interpolates these arrays; so could any other renderer.
  *
  * Everything moves in polar coordinates around the disc's center and stays between its hole and
- * its rim. The hero's text sits outside that band, so no motion here can run into it.
+ * its rim. The hero's text sits outside that band, so no motion here can run into it. And everything
+ * moves clockwise, the way the rings turn, or not at all: no load-in may start a particle ahead of
+ * its place.
  */
 import type { ArchiveForm, ParticleArrays } from './archive-form.ts';
 import { random, type Row } from './archive.ts';
@@ -15,7 +17,7 @@ export const loadIns = {
   timeline: {
     title: 'Timeline',
     description:
-      'Commits land in the order I made them, in whichever ring they belong to. Each star arrives first, and its lines pour out of it along the ring.',
+      'Commits set off in the order I made them, in whichever ring they belong to. Each star runs forward along its ring and lays its lines behind it.',
   },
   spiral: {
     title: 'Spiral',
@@ -138,8 +140,6 @@ export interface Stage {
 export interface LoadIn {
   lines: Arrivals;
   stars: Arrivals;
-  /** Seconds a particle takes from its start to its rest position. */
-  travel: number;
   /** Whether particles wait at their starting points in plain sight, or appear as they set off. */
   waitsInView: boolean;
   /** Seconds until everything is at rest. */
@@ -149,11 +149,21 @@ export interface LoadIn {
 }
 
 export interface Arrivals {
-  /** Where each particle starts: its radius, and its angle relative to its rest angle. */
+  /** Where each particle starts: its radius, and its angle relative to its rest angle, never ahead. */
   from: Float32Array;
   /** Seconds into the load-in at which it sets off. */
   start: Float32Array;
+  /** Seconds it takes from there to its rest position: one number if they all take as long. */
+  travel: Float32Array | number;
+  /**
+   * How it slows down into its place: the share of its way that is left is the share of its time
+   * that is left, to this power.
+   */
+  slowing: number;
 }
+
+/** Stars glide, so the longest runs keep an even speed. Lines are quick to leave and slow to settle. */
+const SLOWING = { lines: 4, stars: 2 };
 
 /** How long the spiral may take to close its last ring, and the timeline to land its last star. */
 const SPIRAL_LENGTH = 8.5;
@@ -190,9 +200,15 @@ type Make = (
   visible: (radius: number, angle: number) => boolean,
 ) => LoadIn;
 
-const arrivals = (count: number): Arrivals => ({
+const arrivals = <Travel extends Arrivals['travel']>(
+  count: number,
+  travel: Travel,
+  slowing: number,
+) => ({
   from: new Float32Array(count * 2),
   start: new Float32Array(count),
+  travel,
+  slowing,
 });
 
 /** A particle's own random numbers, apart from the ones its rest position uses. */
@@ -202,13 +218,16 @@ const noise = (id: number, stream: number) =>
 const finish = (
   lines: Arrivals,
   stars: Arrivals,
-  travel: number,
   waitsInView = false,
 ): LoadIn => {
-  let last = 0;
-  for (const set of [lines, stars])
-    for (const start of set.start) if (start > last) last = start;
-  return { lines, stars, travel, waitsInView, length: last + travel };
+  let length = 0;
+  for (const { start, travel } of [lines, stars])
+    for (let i = 0; i < start.length; i++)
+      length = Math.max(
+        length,
+        start[i] + (typeof travel === 'number' ? travel : travel[i]),
+      );
+  return { lines, stars, waitsInView, length };
 };
 
 /**
@@ -281,7 +300,10 @@ const spiral: Make = (form, polar, visible) => {
   const work = (path: number) => passed(path) + LAP_WORK * coveredAt(path);
   const time = pace(work(laps.length), SPIRAL_LENGTH, 60);
 
-  const out = { lines: arrivals(lines.count), stars: arrivals(stars.count) };
+  const out = {
+    lines: arrivals(lines.count, 0.9, SLOWING.lines),
+    stars: arrivals(stars.count, 0.9, SLOWING.stars),
+  };
   for (let i = 0; i < stars.count; i++) {
     out.stars.from[i * 2] = stars.rest[i * 2];
     out.stars.start[i] = time(work(pathOf(i, stars.rest[i * 2 + 1])));
@@ -301,7 +323,7 @@ const spiral: Make = (form, polar, visible) => {
   }
   // The pulse starts as the last star lands: any later reads as lag.
   const finale = time(work(stops.at(-1) ?? laps.length));
-  const load = finish(out.lines, out.stars, 0.9);
+  const load = finish(out.lines, out.stars);
   return {
     ...load,
     finale,
@@ -309,8 +331,22 @@ const spiral: Make = (form, polar, visible) => {
   };
 };
 
-/** Commits in the order they were made, one visible one at a time; each star's lines follow it. */
-const timeline: Make = (form, polar, visible) => {
+/** Seconds a star takes along its commit's stretch of ring: the shortest stretch, and a full lap. */
+const RUN = [0.6, 1.6];
+/** The least a star moves, and the most a line is carried along after its star let go, in radians. */
+const LEAST_RUN = 0.03;
+const CARRY = 0.02;
+/** Seconds a line takes to come to rest in the star's wake. */
+const LINE_SETTLE = 0.5;
+/** A star's clearing presses some of its lines past it, by less than this many radians. */
+const PRESSED = 0.05;
+
+/**
+ * Commits in the order they were made, one visible one at a time. A star closes its commit's
+ * stretch of ring, so it starts where that stretch does and runs clockwise to its place, letting go
+ * of each line as it passes the line's own place. The lines then fan out across the ring.
+ */
+const timeline: Make = (_form, polar, visible) => {
   const { stars, lines } = polar;
   let seen = 0;
   const turn = Array.from({ length: stars.count }, (_, i) =>
@@ -318,22 +354,44 @@ const timeline: Make = (form, polar, visible) => {
   );
   const time = pace(seen, TIMELINE_LENGTH, 12);
 
-  const out = { lines: arrivals(lines.count), stars: arrivals(stars.count) };
+  /** How far behind its star a line rests. The few pressed past their star are below zero. */
+  const behind = (line: number) => {
+    const back =
+      (stars.rest[lines.commit[line] * 2 + 1] -
+        lines.rest[line * 2 + 1] +
+        TAU) %
+      TAU;
+    return back > TAU - PRESSED ? back - TAU : back;
+  };
+  const run = new Float32Array(stars.count).fill(LEAST_RUN);
+  for (let i = 0; i < lines.count; i++) {
+    const star = lines.commit[i];
+    run[star] = Math.max(run[star], behind(i));
+  }
+
+  const out = {
+    lines: arrivals(lines.count, LINE_SETTLE, SLOWING.lines),
+    stars: arrivals(stars.count, new Float32Array(stars.count), SLOWING.stars),
+  };
   for (let i = 0; i < stars.count; i++) {
     out.stars.from[i * 2] = stars.rest[i * 2];
+    out.stars.from[i * 2 + 1] = -run[i];
     out.stars.start[i] = time(turn[i]);
+    // By the root of its length: a long run takes longer, and is still the faster one.
+    out.stars.travel[i] = RUN[0] + (RUN[1] - RUN[0]) * Math.sqrt(run[i] / TAU);
   }
   for (let i = 0; i < lines.count; i++) {
     const star = lines.commit[i];
-    // A star closes its commit's stretch of ring, so its lines run back from it, against the clock.
-    const back = (stars.rest[star * 2 + 1] - lines.rest[i * 2 + 1] + TAU) % TAU;
+    const back = behind(i);
     out.lines.from[i * 2] = stars.rest[star * 2];
-    // The few lines pressed just past their star come from it the short way.
-    out.lines.from[i * 2 + 1] = back > TAU - 0.1 ? back - TAU : back;
+    out.lines.from[i * 2 + 1] = Math.min(-Math.min(CARRY, run[star] / 2), back);
+    // When the star passes the line's place, by the way stars slow down.
+    const left =
+      Math.min(1, Math.max(0, back / run[star])) ** (1 / SLOWING.stars);
     out.lines.start[i] =
-      out.stars.start[star] + 0.35 * noise(form.lines.ids[i], 2);
+      out.stars.start[star] + out.stars.travel[star] * (1 - left);
   }
-  return finish(out.lines, out.stars, 1.4);
+  return finish(out.lines, out.stars);
 };
 
 /** Everything at once, from an even mix of all rings to its own. */
@@ -341,7 +399,7 @@ const sort: Make = (form) => {
   const inner = form.rings[0].inner;
   const outer = form.rings.at(-1)!.outer;
   const mix = (set: ParticleArrays) => {
-    const out = arrivals(set.count);
+    const out = arrivals(set.count, 2.8, SLOWING.lines);
     for (let i = 0; i < set.count; i++) {
       const id = set.ids[i];
       // Even by area, so the mix has no denser middle.
@@ -353,5 +411,5 @@ const sort: Make = (form) => {
     }
     return out;
   };
-  return finish(mix(form.lines), mix(form.stars), 2.8, true);
+  return finish(mix(form.lines), mix(form.stars), true);
 };

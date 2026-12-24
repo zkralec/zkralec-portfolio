@@ -20,9 +20,10 @@ layout(location = 2) in float size;  // disc radii
 layout(location = 3) in vec4 color;
 layout(location = 4) in vec2 from;   // radius, angle relative to rest
 layout(location = 5) in float start; // seconds
+layout(location = 6) in float travel; // seconds
 
 uniform int part; // 0 lines, 1 halos, 2 glows, 3 stars
-uniform float time, travel, turned, finale;
+uniform float time, turned, finale, slowing;
 uniform bool waitsInView;
 uniform vec2 band;
 uniform vec3 pointer; // where on the disc, and how strongly it pushes
@@ -58,7 +59,7 @@ void main() {
   float t = clamp(age / travel, 0.0, 1.0);
   float eased = waitsInView
     ? t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
-    : 1.0 - pow(1.0 - t, 4.0);
+    : 1.0 - pow(1.0 - t, slowing);
   float r = mix(from.x, rest.x, eased);
   // It starts at the last ring to close and runs outward. The swell fades to nothing at the rim,
   // so the disc never outgrows its place on the page.
@@ -81,6 +82,8 @@ void main() {
 
   tint = color.rgb;
   fresh = max(waitsInView ? 0.0 : exp(-4.5 * age), 0.55 * beat);
+  // A star on a long run stays bright until it slows down.
+  if (part > 0 && !waitsInView) fresh = max(fresh, min(0.6, -0.6 * from.y) * (1.0 - t));
   strength = waitsInView ? smoothstep(0.0, 0.5, time) : smoothstep(0.0, 0.12, age);
   float scale = radius * near;
   core = 0.5 * max(leastSize * ratio, size * scale);
@@ -196,6 +199,8 @@ export function createField(canvas: HTMLCanvasElement, data: FieldData): Field {
       count: set.count,
       from: attribute(4, 2),
       start: attribute(5, 1),
+      travel: attribute(6, 1),
+      slowing: 1,
     };
   };
   const lines = upload(data.lines);
@@ -217,20 +222,32 @@ export function createField(canvas: HTMLCanvasElement, data: FieldData): Field {
   const leastSize = uniform('leastSize');
   const time = uniform('time');
   const turned = uniform('turned');
+  const slowing = uniform('slowing');
   const pointer = uniform('pointer');
   let ready = false;
 
   return {
     setLoadIn(load) {
-      const fill = (set: typeof lines, { from, start }: Arrivals) => {
+      const fill = (
+        set: typeof lines,
+        { from, start, travel, slowing }: Arrivals,
+      ) => {
+        set.slowing = slowing;
         gl.bindBuffer(gl.ARRAY_BUFFER, set.from);
         gl.bufferData(gl.ARRAY_BUFFER, from, gl.DYNAMIC_DRAW);
         gl.bindBuffer(gl.ARRAY_BUFFER, set.start);
         gl.bufferData(gl.ARRAY_BUFFER, start, gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, set.travel);
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          typeof travel === 'number'
+            ? new Float32Array(set.count).fill(travel)
+            : travel,
+          gl.DYNAMIC_DRAW,
+        );
       };
       fill(lines, load.lines);
       fill(stars, load.stars);
-      gl.uniform1f(uniform('travel'), load.travel);
       gl.uniform1i(uniform('waitsInView'), Number(load.waitsInView));
       gl.uniform1f(uniform('finale'), load.finale ?? 0);
       ready = true;
@@ -262,11 +279,13 @@ export function createField(canvas: HTMLCanvasElement, data: FieldData): Field {
 
       gl.bindVertexArray(lines.array);
       gl.uniform1i(part, 0);
+      gl.uniform1f(slowing, lines.slowing);
       gl.uniform1f(leastSize, paint.lineFloor);
       gl.drawArrays(gl.POINTS, 0, lines.count);
 
       // All halos before any glow or star, so none covers a neighbor.
       gl.bindVertexArray(stars.array);
+      gl.uniform1f(slowing, stars.slowing);
       gl.uniform1f(leastSize, paint.starFloor);
       for (const each of [1, 2, 3]) {
         gl.uniform1i(part, each);

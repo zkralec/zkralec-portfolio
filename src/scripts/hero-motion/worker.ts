@@ -1,5 +1,6 @@
 // Lays out the archive and works out each load-in off the main thread: 279,000 lines take long
 // enough on a phone to make the page miss a tap.
+import { random } from '../../lib/archive';
 import { archiveForm, type ParticleArrays } from '../../lib/archive-form';
 import {
   loadIn,
@@ -23,8 +24,10 @@ let archive: Archive | undefined;
 
 const fieldSet = (set: ParticleArrays, polar: PolarArrays): FieldSet => {
   const colors = new Uint8Array(set.count * 4);
-  for (let i = 0; i < set.count; i++)
+  for (let i = 0; i < set.count; i++) {
     colors.set(set.colors.subarray(i * 3, i * 3 + 3), i * 4);
+    colors[i * 4 + 3] = 256 * random(polar.commit[i], 0, 3);
+  }
   // Copies: the worker keeps its own for the next load-in, or the next canvas.
   return {
     count: set.count,

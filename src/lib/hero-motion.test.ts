@@ -1,5 +1,6 @@
-// The motion's promises: nothing leaves the disc's band (so nothing crosses the text), everything
-// ends at rest, and the spiral lights commits one at a time, faster and faster up to a limit.
+// The motion's promises: nothing leaves the disc's band (so nothing crosses the text), nothing goes
+// against the rings' turn, everything ends at rest, and the spiral lights commits one at a time,
+// faster and faster up to a limit.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
@@ -13,6 +14,7 @@ import {
   pace,
   polarForm,
   spiralLaps,
+  type Arrivals,
   type LoadInName,
   type Stage,
 } from './hero-motion.ts';
@@ -43,6 +45,9 @@ const whole: Stage = { ...eye, x: 800, y: 800, width: 1600, height: 1600 };
 
 const max = (values: Float32Array) =>
   values.reduce((most, value) => Math.max(most, value), 0);
+/** When a particle comes to rest. */
+const landing = ({ start, travel }: Arrivals, i: number) =>
+  start[i] + (typeof travel === 'number' ? travel : travel[i]);
 
 describe('the camera', () => {
   test('finds the point of the disc under any point on screen', () => {
@@ -124,10 +129,19 @@ describe('every load-in', () => {
       );
       for (const set of [load.lines, load.stars]) {
         assert.ok(set.start.every((start) => start >= 0));
-        assert.ok(max(set.start) + load.travel <= load.length + 1e-6);
-        for (let i = 0; i < set.from.length; i += 2)
-          assert.ok(set.from[i] >= low - 1e-6 && set.from[i] <= high + 1e-6);
+        for (let i = 0; i < set.start.length; i++) {
+          assert.ok(landing(set, i) <= load.length + 1e-6);
+          const radius = set.from[i * 2];
+          assert.ok(radius >= low - 1e-6 && radius <= high + 1e-6);
+        }
       }
+    });
+  for (const name of names)
+    test(`${name}: nothing starts ahead of its place, so nothing turns back to it`, () => {
+      const { lines, stars } = loadIn(name, form, polar, eye);
+      for (const { from } of [lines, stars])
+        for (let i = 0; i < from.length; i += 2)
+          assert.ok(from[i + 1] <= 0 && from[i + 1] > -TAU);
     });
 
   /** The extreme radii a rest pose reaches. */
@@ -206,18 +220,46 @@ describe('the timeline', () => {
     assert.equal(loadIn('timeline', form, polar, eye).finale, undefined);
   });
 
-  test('lands commits oldest first, and pours each one’s lines out of its star', () => {
-    const load = loadIn('timeline', form, polar, eye);
+  const load = loadIn('timeline', form, polar, eye);
+  const travel = load.stars.travel as Float32Array;
+
+  test('sends commits off oldest first', () => {
     load.stars.start
       .slice(1)
       .forEach((start, i) => assert.ok(start >= load.stars.start[i]));
-    for (let i = 0; i < polar.lines.count; i += 97) {
+  });
+
+  test('a star runs its whole commit’s stretch, and longer runs take longer', () => {
+    const order = Array.from(travel.keys()).sort(
+      (a, b) => load.stars.from[b * 2 + 1] - load.stars.from[a * 2 + 1],
+    );
+    order.slice(1).forEach((star, i) => {
+      assert.ok(travel[star] >= travel[order[i]]);
+    });
+    assert.ok(max(travel) < 1.7);
+    // The commit that fills most of its ring takes its star most of the way around.
+    assert.ok(load.stars.from[order.at(-1)! * 2 + 1] < -6);
+  });
+
+  test('a star lets go of its lines behind it, as it passes their places', () => {
+    for (let i = 0; i < polar.lines.count; i++) {
       const star = polar.lines.commit[i];
-      const from = polar.lines.rest[i * 2 + 1] + load.lines.from[i * 2 + 1];
-      const off = Math.cos(from - polar.stars.rest[star * 2 + 1]);
-      assert.ok(off > 1 - 1e-5);
-      assert.ok(load.lines.start[i] >= load.stars.start[star]);
-      assert.ok(Math.abs(load.lines.from[i * 2 + 1]) <= TAU);
+      const begins = load.lines.start[i];
+      const gone = (begins - load.stars.start[star]) / travel[star];
+      assert.ok(gone >= 0 && gone <= 1 + 1e-5);
+      const [radius, behind] = load.lines.from.subarray(i * 2, i * 2 + 2);
+      assert.equal(radius, polar.stars.rest[star * 2]);
+
+      // Both angles from the star's own place, so they are negative on the way there.
+      const starAt =
+        load.stars.from[star * 2 + 1] *
+        Math.max(0, 1 - gone) ** load.stars.slowing;
+      let place = polar.lines.rest[i * 2 + 1] - polar.stars.rest[star * 2 + 1];
+      while (place > 0.05) place -= TAU;
+      while (place < 0.05 - TAU) place += TAU;
+      const lead = starAt - (place + behind);
+      assert.ok(lead >= -1e-3, `line ${i} starts ${-lead} ahead of its star`);
+      assert.ok(lead < 0.06, `line ${i} starts ${lead} behind its star`);
     }
   });
 });
