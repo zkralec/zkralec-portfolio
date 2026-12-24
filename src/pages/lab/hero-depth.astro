@@ -1,0 +1,278 @@
+---
+/**
+ * /lab/hero-depth: three ways the home page's hero could answer to scrolling, each with currents
+ * that keep the rings alive after the load-in. Not linked from the nav, not in sitemap.xml, and
+ * noindex.
+ *
+ * The page is the top of the home page: the same hero, the same introduction and the case studies
+ * below, so a version can be judged by how it hands over to the work. The poster is all there is
+ * without JavaScript, without WebGL2 or under reduced motion.
+ */
+import dataset from '../../data/commits.json';
+import HeroComposition from '../../components/hero/HeroComposition.astro';
+import MotionGate from '../../components/hero/MotionGate.astro';
+import WorkCards from '../../components/sections/WorkCards.astro';
+import SectionHeading from '../../components/ui/SectionHeading.astro';
+import SiteNav from '../../components/ui/SiteNav.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getProfile, getWork } from '../../lib/content';
+import { versions } from '../../lib/hero-depth';
+import { views } from '../../lib/hero-views';
+
+const profile = await getProfile();
+const work = await getWork();
+const { commits, particles } = dataset.totals;
+const { hero, heroNotes, contactLinks, resume } = profile;
+// The rest of the sections are on the home page.
+const here = ['#top', '#work'];
+const nav = profile.nav.map((item) => ({
+  ...item,
+  href: here.includes(item.href) ? item.href : `/${item.href}`,
+}));
+---
+
+<BaseLayout
+  title="Hero depth | Lab | Zachary Kralec"
+  description="Three ways the home page’s hero could answer to scrolling, drawn from the commit archive."
+  noindex
+>
+  <MotionGate slot="head" />
+
+  <SiteNav items={nav} brandHref="/" />
+
+  <form
+    class="bar"
+    data-controls
+    data-crops={JSON.stringify(views.eye)}
+    aria-label="Hero version"
+    inert
+  >
+    <div class="container bar-inner">
+      <fieldset>
+        <legend>Version</legend>
+        {Object.entries(versions).map(([name, { title }], i) => (
+          <label>
+            <input
+              class="sr-only"
+              type="radio"
+              name="version"
+              value={name}
+              checked={i === 0}
+            />
+            <span>{title}</span>
+          </label>
+        ))}
+      </fieldset>
+      <button class="button button-secondary" type="submit">
+        Replay
+      </button>
+    </div>
+  </form>
+
+  <main id="main-content" tabindex="-1">
+    <section id="top" aria-labelledby="intro-title" tabindex="-1">
+      <HeroComposition
+        hero={hero}
+        links={contactLinks}
+        resume={resume}
+        commits={commits}
+        lines={particles}
+        headingId="intro-title"
+        home="/"
+      >
+        <button class="pause" type="button" data-pause>
+          Pause motion
+        </button>
+      </HeroComposition>
+
+      <div class="container intro">
+        <p class="intro-text">{hero.description}</p>
+        <dl>
+          {heroNotes.map((note) => (
+            <div>
+              <dt>{note.label}</dt>
+              <dd>{note.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </section>
+
+    <WorkCards work={work} />
+
+    <section
+      id="about"
+      class="container about"
+      aria-labelledby="about-title"
+      tabindex="-1"
+    >
+      <SectionHeading
+        id="about-title"
+        title="What moves"
+        description="After the load-in, slow currents carry the particles around their places and each ring keeps turning. The scroll and the pointer do the rest."
+      />
+      <dl class="about-versions">
+        {Object.values(versions).map(({ title, description }) => (
+          <div>
+            <dt>{title}</dt>
+            <dd>{description}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  </main>
+</BaseLayout>
+
+<script>
+  import '../../scripts/hero-depth/lab';
+</script>
+
+<style>
+  /* Lab controls, not part of the hero, which makes room for them. */
+  .bar {
+    border-bottom: var(--border-width) solid var(--color-rule);
+  }
+  .bar-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    column-gap: var(--spacing-4);
+    min-height: calc(var(--target-min) + 2 * var(--spacing-1));
+    padding-block: var(--spacing-1);
+  }
+  main {
+    --bar-height: calc(
+      var(--target-min) + 2 * var(--spacing-1) + var(--border-width)
+    );
+  }
+  fieldset {
+    display: flex;
+    align-items: center;
+    column-gap: var(--spacing-4);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  legend {
+    /* Floated, a legend lines up with the choices like any other item. */
+    float: left;
+    color: var(--color-text-3);
+    font-size: var(--text-small);
+  }
+  label {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    color: var(--color-text-2);
+    font-size: var(--text-small);
+    font-weight: 500;
+    cursor: pointer;
+    transition: color var(--duration-quick) var(--ease-standard);
+  }
+  label:hover,
+  label:has(:checked) {
+    color: var(--color-text);
+  }
+  label:has(:checked) {
+    text-decoration: underline;
+    text-decoration-color: var(--color-link-underline);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.45em;
+  }
+  label:has(:focus-visible) {
+    outline: var(--focus-width) solid var(--color-focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+  .bar .button {
+    padding-inline: var(--spacing-3);
+    font-size: var(--text-small);
+  }
+  .bar[inert] .bar-inner {
+    opacity: 0.5;
+  }
+  @media (max-width: 40rem) {
+    legend {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  /* As in components/sections/Hero.astro, whose script would start the home page's player. */
+  .pause {
+    flex: none;
+    min-height: var(--target-min);
+    padding-inline: var(--spacing-2);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--color-text-2);
+    font-size: var(--text-small);
+    font-weight: 500;
+    cursor: pointer;
+    transition: color var(--duration-quick) var(--ease-standard);
+  }
+  .pause:hover {
+    color: var(--color-text);
+  }
+  :global(html:not([data-motion='on'])) .pause {
+    visibility: hidden;
+  }
+  .intro {
+    display: grid;
+    gap: var(--spacing-6);
+    padding-block: var(--spacing-8) var(--spacing-section);
+  }
+  .intro-text {
+    max-width: var(--container-measure);
+    color: var(--color-text);
+    font-size: var(--text-lead);
+    line-height: var(--leading-lead);
+    text-wrap: pretty;
+  }
+  dl {
+    display: grid;
+    gap: var(--spacing-4);
+    margin: 0;
+  }
+  dt {
+    color: var(--color-text);
+    font-size: var(--text-small);
+    font-weight: 600;
+  }
+  dd {
+    margin: 0;
+    color: var(--color-text-2);
+    font-size: var(--text-small);
+  }
+
+  .about {
+    display: grid;
+    gap: var(--spacing-6);
+    padding-block: var(--spacing-section);
+  }
+  .about-versions {
+    gap: var(--spacing-5) var(--spacing-6);
+  }
+  .about-versions dd {
+    max-width: var(--container-measure-narrow);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pause {
+      display: none;
+    }
+  }
+  @media (min-width: 64rem) {
+    .intro {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      column-gap: var(--spacing-8);
+    }
+    .about-versions {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+</style>

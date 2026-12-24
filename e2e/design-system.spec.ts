@@ -12,6 +12,7 @@ const pages = [
   '/lab/archive/',
   '/lab/hero/',
   '/lab/hero-motion/',
+  '/lab/hero-depth/',
 ];
 const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
 const tokens = readTokens(tokensCss);
