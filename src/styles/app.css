@@ -38,106 +38,6 @@
   font-size: 1.0625rem;
 }
 
-/* Introduction */
-.hero-section {
-  position: relative;
-}
-.hero-grid {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(
-      color-mix(in srgb, var(--color-rule) 25%, transparent) 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--color-rule) 25%, transparent) 1px,
-      transparent 1px
-    );
-  background-size: 104px 104px;
-  mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.4), transparent 82%);
-}
-.hero-content {
-  position: relative;
-  padding-top: 82px;
-}
-.hero-title {
-  max-width: 12ch;
-  font-size: var(--text-display);
-  line-height: var(--leading-display);
-}
-.hero-specialization {
-  color: var(--color-ramp-75);
-  font-size: clamp(0.92rem, 1.5vw, 1.1rem);
-  font-weight: 500;
-  margin-top: 25px;
-}
-.hero-detail-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.65fr);
-  gap: 96px;
-  margin-top: 30px;
-}
-.hero-description {
-  color: var(--color-text-2);
-  max-width: var(--container-measure);
-}
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 28px;
-}
-.hero-social {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 26px;
-  margin-top: 16px;
-}
-.hero-social a {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-2);
-  min-height: 44px;
-  color: var(--color-text-2);
-  font-size: 0.8rem;
-}
-.hero-social a:hover {
-  color: var(--color-ramp-75);
-}
-.hero-notes {
-  align-self: start;
-  border-left: 1px solid var(--color-rule);
-  padding-left: 30px;
-  display: grid;
-  gap: 22px;
-}
-.hero-notes > div > p:last-child {
-  font-size: 0.83rem;
-  margin-top: 5px;
-}
-.hero-footnote {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 52px;
-  border-top: 1px solid var(--color-rule);
-  padding: 19px 0;
-  font-size: var(--text-label);
-  color: var(--color-text-2);
-}
-.hero-footnote a {
-  display: flex;
-  align-items: center;
-  gap: var(--spacing-2);
-  min-height: 44px;
-}
-.hero-footnote a:hover {
-  color: var(--color-text);
-}
-
 /* Experience and tools */
 .experience-role {
   padding-block: 30px;
@@ -301,16 +201,6 @@
   .section-split {
     gap: 44px;
   }
-  .hero-content {
-    padding-top: 64px;
-  }
-  .hero-detail-grid {
-    gap: 45px;
-    grid-template-columns: 1.2fr 1fr;
-  }
-  .hero-notes {
-    padding-left: 24px;
-  }
 
   .contact-links a {
     grid-template-columns: 1fr 20px;
@@ -331,20 +221,6 @@
   .section-split .section-heading {
     margin-bottom: 0;
   }
-  .hero-detail-grid {
-    grid-template-columns: 1fr;
-    gap: 32px;
-  }
-  .hero-notes {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 20px;
-    padding: 24px 0 0;
-    border-left: 0;
-    border-top: 1px solid var(--color-rule);
-  }
-  .hero-footnote {
-    margin-top: 32px;
-  }
 
   .certification {
     margin-block: 24px 12px;
@@ -364,61 +240,8 @@
   .section {
     padding-block: 56px;
   }
-  .hero-content {
-    padding-top: 44px;
-  }
   .eyebrow {
     margin-bottom: 18px;
-  }
-  .hero-specialization {
-    max-width: 350px;
-    font-size: 0.85rem;
-    line-height: 1.8;
-    margin-top: 22px;
-  }
-  .hero-detail-grid {
-    margin-top: 23px;
-  }
-  .hero-description {
-    font-size: 0.89rem;
-    line-height: 1.9;
-  }
-  .hero-actions {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-    margin-top: 25px;
-  }
-  .hero-social {
-    justify-content: space-between;
-    gap: 15px;
-    margin-top: 12px;
-  }
-  .hero-notes {
-    grid-template-columns: 1fr;
-    gap: 15px;
-    padding-top: 22px;
-  }
-  .hero-notes > div {
-    display: grid;
-    grid-template-columns: 86px 1fr;
-    gap: 12px;
-    align-items: baseline;
-  }
-  .hero-notes > div > p:last-child {
-    margin: 0;
-    font-size: var(--text-label);
-  }
-  .hero-footnote {
-    margin-top: 28px;
-    padding-block: 14px;
-  }
-  .hero-footnote > span {
-    max-width: 160px;
-    font-size: var(--text-label);
-  }
-  .hero-footnote a {
-    font-size: var(--text-label);
   }
   .section-description {
     font-size: 0.9425rem;

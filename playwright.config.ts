@@ -2,6 +2,12 @@ import { defineConfig, devices } from '@playwright/test';
 
 // Its own port, so it never reuses a developer's `astro preview` on the default 4321.
 const port = Number(process.env.E2E_PORT ?? 4329);
+// Headless Chromium draws WebGL on the CPU unless told otherwise: too slow for the hero, which then
+// stops and leaves its poster. Every Mac has Metal, and CI runs on macOS.
+const gpu =
+  process.platform === 'darwin'
+    ? ['--enable-gpu', '--use-angle=metal', '--ignore-gpu-blocklist']
+    : [];
 const baseURL = `http://127.0.0.1:${port}`;
 
 export default defineConfig({
@@ -13,6 +19,7 @@ export default defineConfig({
   use: {
     baseURL,
     trace: 'retain-on-failure',
+    launchOptions: { args: gpu },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   // Tests run against the static production build, not the dev server.

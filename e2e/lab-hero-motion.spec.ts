@@ -34,9 +34,7 @@ test('the motion study stays out of search and the sitemap', async ({
 });
 
 test('the archive file holds numbers only', async ({ request }) => {
-  const { rows } = await (
-    await request.get('/lab/hero-motion/archive.json')
-  ).json();
+  const { rows } = await (await request.get('/hero-archive.json')).json();
   expect(rows.length).toBeGreaterThan(600);
   expect(rows.flat().every((value: unknown) => typeof value === 'number')).toBe(
     true,

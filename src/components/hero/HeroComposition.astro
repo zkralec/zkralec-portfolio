@@ -1,11 +1,14 @@
 ---
 /**
- * One of the hero compositions on /lab/hero and /lab/hero-motion: the headline and links of the home page over a poster of the
- * commit archive. All three share this markup; the styles below place it by `data-view`.
+ * The home page's hero: the headline and links in the empty middle of the commit archive's disc
+ * ("Eye"). The poster is the first paint, and all there is without JavaScript, without WebGL2 or
+ * under reduced motion; src/scripts/hero-motion draws the same picture on a canvas over it.
  *
  * The poster is placed by its disc, not by its edges. --r is the disc's radius on the page and
  * --x, --y its center, so the crop from hero-views.ts lands where the text expects it at every
- * width: text only ever sits on clear canvas (e2e/lab-hero.spec.ts measures it).
+ * width: text only ever sits on clear canvas (e2e/home-hero.spec.ts measures it).
+ *
+ * The lab pages reuse it for the compositions that weren't chosen (LabComposition.astro).
  */
 import type { ImageMetadata } from 'astro';
 import Arrow from '../ui/Arrow.astro';
@@ -14,27 +17,32 @@ import type { Profile } from '../../lib/content';
 import { views, type CropName, type ViewName } from '../../lib/hero-views';
 
 interface Props {
-  view: ViewName;
+  view?: ViewName;
   hero: Profile['hero'];
   links: Profile['contactLinks'];
   resume: Profile['resume'];
   commits: number;
   lines: number;
-  /** The first composition on the page loads its poster as the real hero would. */
+  /** False only for the lab's second and third compositions, further down their page. */
   priority?: boolean;
   /** The headline's level: h1 where the composition is the page's own hero. */
   heading?: 'h1' | 'h3';
+  headingId?: string;
+  /** The path of the home page, for links to its sections from elsewhere. */
+  home?: '' | '/';
 }
 
 const {
-  view,
+  view = 'eye',
   hero,
   links,
   resume,
   commits,
   lines,
-  priority = false,
-  heading: Heading = 'h3',
+  priority = true,
+  heading: Heading = 'h1',
+  headingId,
+  home = '',
 } = Astro.props;
 
 const files = import.meta.glob<{ default: ImageMetadata }>(
@@ -87,9 +95,11 @@ const number = new Intl.NumberFormat('en-US');
   </div>
   <div class="container comp-text">
     <div class="comp-core">
-      <Heading class="comp-title">{hero.title}</Heading>
+      <Heading id={headingId} class="comp-title">
+        {hero.title}
+      </Heading>
       <p class="comp-lead">{hero.specialization}</p>
-      <a class="button button-primary" href={`/${hero.primaryCta.href}`}>
+      <a class="button button-primary" href={`${home}${hero.primaryCta.href}`}>
         {hero.primaryCta.label}
       </a>
     </div>
@@ -108,16 +118,19 @@ const number = new Intl.NumberFormat('en-US');
           </li>
         ))}
       <li>
-        <a class="link" href="/#contact">
+        <a class="link" href={`${home}#contact`}>
           Contact
         </a>
       </li>
     </ul>
-    <p class="comp-caption">
-      Every star is a commit and every speck is a line I’ve shipped:{' '}
-      {number.format(lines)} lines in {number.format(commits)} commits, one ring
-      per repo.
-    </p>
+    <div class="comp-foot">
+      <p class="comp-caption">
+        Every star is a commit and every speck is a line I’ve shipped:{' '}
+        {number.format(lines)} lines in {number.format(commits)} commits, one
+        ring per repo.
+      </p>
+      <slot />
+    </div>
   </div>
 </div>
 
@@ -144,6 +157,16 @@ const number = new Intl.NumberFormat('en-US');
     top: calc(var(--y) + var(--top) * var(--r));
     width: calc(var(--width) * var(--r));
     max-width: none;
+  }
+  /* While particles arrive, the poster waits underneath, dimmed. */
+  :global(html[data-motion]) .comp-poster img {
+    opacity: calc(var(--particle-ghost-alpha) * var(--poster-left, 1));
+  }
+  .comp-poster :global(canvas) {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
   }
   .comp-text {
     position: relative;
@@ -191,7 +214,6 @@ const number = new Intl.NumberFormat('en-US');
     line-height: var(--text-small--line-height);
   }
 
-  /* ---------------------------------------------------------------------------------- Eye */
   /* Text inside the disc's empty middle, which is 0.8 of the radius across: --r is never so
      small that the text outgrows it. On a phone the links move below the picture. */
   [data-view='eye'] {
@@ -229,72 +251,27 @@ const number = new Intl.NumberFormat('en-US');
   [data-view='eye'] .comp-links {
     margin-top: var(--spacing-4);
   }
-  [data-view='eye'] .comp-caption {
+  [data-view='eye'] .comp-foot {
+    display: grid;
+    justify-items: center;
     margin-top: var(--spacing-3);
+  }
+  [data-view='eye'] .comp-caption {
     text-wrap: balance;
   }
 
-  /* -------------------------------------------------------------------------------- Orbit */
-  /* The far rim climbs to the right, so the text runs down the left beside it. --y clears the
-     text; the last row holds the caption, below the picture. */
-  [data-view='orbit'] {
-    --r: clamp(32.5rem, 133vw, 44rem);
-    --x: calc(100% - 0.29 * var(--r));
-    --y: calc(21.5rem + 0.64 * var(--r));
-    --picture: calc(var(--y) + 0.3 * var(--r));
-  }
-  [data-view='orbit'] .comp-poster {
-    bottom: auto;
-    height: var(--picture);
-  }
-  [data-view='orbit'] .comp-text {
-    display: grid;
-    grid-template-rows: auto minmax(0, 1fr) var(--spacing-10);
-    min-height: calc(var(--picture) + var(--spacing-10));
-    padding-top: var(--spacing-6);
-  }
-  [data-view='orbit'] .comp-title {
-    max-width: 10ch;
-  }
-  [data-view='orbit'] .comp-lead {
-    max-width: 21rem;
-  }
-  [data-view='orbit'] .comp-links {
-    align-content: start;
-    margin-top: var(--spacing-3);
-  }
-  [data-view='orbit'] .comp-caption {
-    padding-top: var(--spacing-4);
-  }
-
-  /* ----------------------------------------------------------------------------- Close-up */
-  /* The disc hangs from above the top edge; the text starts under its lowest point. */
-  [data-view='close-up'] {
-    --r: max(210vw, 51rem);
-    --x: calc(100% - 0.08 * var(--r));
-    --y: calc(-0.56 * var(--r));
-  }
-  [data-view='close-up'] .comp-text {
-    padding-top: calc(0.46 * var(--r));
-    padding-bottom: var(--spacing-6);
-  }
-  [data-view='close-up'] .comp-links {
-    margin-top: var(--spacing-3);
-  }
-  [data-view='close-up'] .comp-caption {
-    margin-top: var(--spacing-4);
-  }
-
-  /* From here up each composition fills the first screen. The text keeps its size, so --r is
+  /* From here up the composition fills the first screen. The text keeps its size, so --r is
      whatever the height left beside it allows. */
   @media (min-width: 40rem) {
     .comp {
       --left: var(--wide-left);
       --top: var(--wide-top);
       --width: var(--wide-width);
+      /* The site header here: the name and one row of links, each a tap target tall. */
+      --above: calc(2 * var(--target-min) + 2 * var(--spacing-2));
       --height: max(
         46rem,
-        100svh - var(--header-height) - var(--bar-height, 0px)
+        100svh - var(--above) - var(--border-width) - var(--bar-height, 0px)
       );
       min-height: var(--height);
     }
@@ -303,7 +280,8 @@ const number = new Intl.NumberFormat('en-US');
     }
 
     [data-view='eye'] {
-      --stage: calc(var(--height) - var(--spacing-8));
+      --foot: var(--spacing-9);
+      --stage: calc(var(--height) - var(--foot));
       --r: max(52vw, 48rem, var(--stage) / 1.32);
     }
     [data-view='eye'] .comp-text {
@@ -325,61 +303,28 @@ const number = new Intl.NumberFormat('en-US');
       font-size: var(--text-body);
       line-height: var(--leading-body);
     }
-    [data-view='eye'] .comp-caption {
-      align-self: center;
-      max-width: none;
+    [data-view='eye'] .comp-foot {
+      align-content: center;
       margin-top: 0;
     }
-
-    [data-view='orbit'] {
-      --r: min(90vw, (var(--height) - 35.5rem) / 0.27);
-      --x: calc(100% - 0.34 * var(--r));
-      --y: calc(100% - 0.25 * var(--r));
-    }
-    [data-view='orbit'] .comp-poster {
-      height: 100%;
-    }
-    [data-view='orbit'] .comp-text {
-      min-height: 0;
-      padding-top: var(--spacing-8);
-    }
-    [data-view='orbit'] .comp-caption {
-      position: absolute;
-      top: var(--spacing-8);
-      right: 0;
-      max-width: 18rem;
-      padding: 0;
-    }
-
-    [data-view='close-up'] {
-      --r: min(190vw, (var(--height) - 28rem) / 0.3);
-      --x: calc(100% - 0.115 * var(--r));
-      --y: calc(-0.7 * var(--r));
-    }
-    [data-view='close-up'] .comp-text {
-      display: grid;
-      align-content: end;
-      padding-block: 0 var(--spacing-7);
+    [data-view='eye'] .comp-caption {
+      max-width: none;
     }
   }
 
+  /* One row for the header, and one for the caption with what follows it. */
   @media (min-width: 64rem) {
-    [data-view='orbit'] {
-      --r: min(66.7vw, 1.2 * var(--height), (var(--height) - 33rem) / 0.27);
+    .comp {
+      --above: var(--header-height);
     }
-    [data-view='close-up'] {
-      --r: min(114.6vw, (var(--height) - 20.6rem) / 0.3);
+    [data-view='eye'] {
+      --foot: var(--spacing-8);
     }
-    [data-view='close-up'] .comp-text {
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: end;
-      column-gap: var(--spacing-7);
-    }
-    [data-view='close-up'] .comp-core {
-      grid-column: 1 / -1;
-    }
-    [data-view='close-up'] .comp-caption {
-      margin-bottom: var(--spacing-3);
+    [data-view='eye'] .comp-foot {
+      grid-auto-flow: column;
+      align-items: center;
+      justify-content: center;
+      column-gap: var(--spacing-4);
     }
   }
 </style>

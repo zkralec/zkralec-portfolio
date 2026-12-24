@@ -1,0 +1,24 @@
+---
+/**
+ * For the head of a page with a moving hero. Runs before the poster paints, so the poster never
+ * shows at full strength and then dims: it starts dimmed where particles are about to arrive over
+ * it. If they haven't started after 8 seconds on screen, it comes up by itself.
+ */
+---
+
+<script is:inline>
+  if (
+    window.WebGL2RenderingContext &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    const { dataset } = document.documentElement;
+    const giveUp = () =>
+      setTimeout(() => {
+        if (dataset.motion === 'wait') delete dataset.motion;
+      }, 8000);
+    dataset.motion = 'wait';
+    if (document.hidden)
+      document.addEventListener('visibilitychange', giveUp, { once: true });
+    else giveUp();
+  }
+</script>

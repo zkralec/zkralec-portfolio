@@ -2,7 +2,9 @@
 
 Source for [zkralec.dev](https://www.zkralec.dev/), the personal portfolio of Zachary Kralec. It covers enterprise IT, Microsoft 365, infrastructure, security, and workflow automation work, led by a case study of a CMMC software, services, and hardware audit program.
 
-Built with Astro 7 (static output), Tailwind CSS 4, MDX content collections, and two small React islands: the navigation menu and the screenshot gallery. It's a single page with fragment-link navigation, so it needs no server-side routing.
+Built with Astro 7 (static output), Tailwind CSS 4 and MDX content collections: a home page and one page per case study, with no framework JavaScript.
+
+The home page's hero is drawn from Zachary's commits: every star is a commit, every speck is a line, and every ring is a repo. It paints as a still image first. Where the browser has WebGL2 and motion isn't reduced, a small plain-WebGL2 script then draws the same picture on a canvas over it and moves it.
 
 ## Run it locally
 
@@ -22,9 +24,18 @@ npm run check      # astro check (types and content schemas), ESLint, Prettier
 npm run test:e2e   # Playwright against the production build
 ```
 
-The first run of `test:e2e` needs a browser: `npx playwright install chromium`. The end-to-end tests cover section navigation, page metadata, the resume PDF and image URLs, the Request Resume fallback, contact links, the mobile menu, the screenshot gallery, the page without JavaScript, the reveal motion, and the native-scroll rule. States the real content never renders, such as the resume fallback, are test-only pages in `e2e/fixtures/`; only the Playwright build routes them (`E2E_FIXTURES=1`).
+The first run of `test:e2e` needs a browser: `npx playwright install chromium`. The end-to-end tests cover section navigation, page metadata, the resume PDF and image URLs, the Request Resume fallback, contact links, the hero and its fallbacks, the pages without JavaScript, the reveal motion, and the native-scroll rule. States the real content never renders, such as the resume fallback, are test-only pages in `e2e/fixtures/`; only the Playwright build routes them (`E2E_FIXTURES=1`).
 
 Scrolling stays native: no smooth-scroll libraries, scroll pinning, scroll-snap, wheel listeners, or non-passive touchmove listeners. ESLint rejects them in `src/`, and the end-to-end tests check the built page: no snapping or wheel interception, and the wheel, PageDown, Space, and a touch swipe all scroll it down.
+
+## The hero's data and still image
+
+```sh
+npm run commits          # rebuild src/data/commits.json from the repos
+npm run poster -- eye    # draw the home hero's still image from it
+```
+
+`.github/workflows/commit-dataset.yml` rebuilds the data every week and commits it if it changed. The image isn't in git: `npm run dev`, `npm run check` and `npm run build` draw it first, which takes a few seconds, so it matches the data everywhere, Vercel included.
 
 ## Build
 
@@ -37,22 +48,26 @@ npm run preview
 
 ## Where things live
 
-| Path                                     | What it holds                                                                                                              |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `src/content/profile.yaml`               | Navigation, hero, contact links, resume path, education, certification                                                     |
-| `src/content/experience.yaml`            | Roles, newest first by `order`                                                                                             |
-| `src/content/tech-stack.yaml`            | Skill groups                                                                                                               |
-| `src/content/projects/*.mdx`             | The case study (`kind: featured`), professional systems (`system`) and personal work (`work`); the body is the description |
-| `src/content.config.ts`                  | Schemas for every content file; the build fails on a missing or misspelled field                                           |
-| `src/components/sections/`, `src/pages/` | One Astro component per section, composed in `src/pages/index.astro`                                                       |
-| `src/components/islands/`                | The React navigation menu and accessible screenshot gallery                                                                |
-| `src/styles/`, `src/scripts/reveal.ts`   | Theme, typography, layout, focus states, and reduced-motion rules; the scroll-reveal motion                                |
-| `src/layouts/BaseLayout.astro`           | Page title, description, canonical URL, social preview tags, structured data, fonts                                        |
-| `astro.config.mjs`                       | Site URL, integrations, and the self-hosted fonts (Astro Fonts API)                                                        |
-| `public/Zachary-Kralec-Resume.pdf`       | The resume served by the Download Resume buttons                                                                           |
-| `public/images/`                         | Screenshots, logos, and the 1200 × 630 social preview image                                                                |
-| `scripts/social-preview.html`            | Editable source for the social preview image                                                                               |
-| `docs/LOCAL_REVIEW.md`                   | Notes from the September 2026 accessibility and browser review                                                             |
+| Path                                                | What it holds                                                                               |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `src/content/profile.yaml`                          | Navigation, hero, contact links, resume path, education, certification                      |
+| `src/content/experience.yaml`                       | Roles, newest first by `order`                                                              |
+| `src/content/tech-stack.yaml`                       | Skill groups                                                                                |
+| `src/content/work/*.mdx`                            | One case study per file; the body is the page                                               |
+| `src/content/other-work.yaml`                       | The compact list under the case studies on the home page                                    |
+| `src/content.config.ts`                             | Schemas for every content file; the build fails on a missing or misspelled field            |
+| `src/components/sections/`, `src/pages/`            | One Astro component per section, composed in `src/pages/index.astro`                        |
+| `src/components/hero/`, `src/scripts/hero-motion/`  | The hero: its poster, headline and links; the WebGL2 player and its worker                  |
+| `src/lib/archive-form.ts`, `src/lib/hero-motion.ts` | Where every particle rests, and how it gets there                                           |
+| `src/data/commits.json`                             | The commit dataset, generated by `npm run commits`; never edited by hand                    |
+| `src/assets/hero/`, `scripts/poster/`               | The hero's still images, and the script that draws them                                     |
+| `src/styles/`, `src/scripts/reveal.ts`              | Theme, typography, layout, focus states, and reduced-motion rules; the scroll-reveal motion |
+| `src/layouts/BaseLayout.astro`                      | Page title, description, canonical URL, social preview tags, structured data, fonts         |
+| `astro.config.mjs`                                  | Site URL, integrations, and the self-hosted fonts (Astro Fonts API)                         |
+| `public/Zachary-Kralec-Resume.pdf`                  | The resume served by the Download Resume buttons                                            |
+| `public/images/`                                    | Screenshots, logos, and the 1200 × 630 social preview image                                 |
+| `scripts/social-preview.html`                       | Editable source for the social preview image                                                |
+| `docs/LOCAL_REVIEW.md`                              | Notes from the September 2026 accessibility and browser review                              |
 
 Most content changes only touch `src/content/`.
 

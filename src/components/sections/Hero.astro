@@ -1,8 +1,12 @@
 ---
+/**
+ * The top of the home page: the hero, then what the job is in a sentence or two. Section links and
+ * the skip link land on it, so both parts share one section.
+ */
+import dataset from '../../data/commits.json';
 import type { Profile } from '../../lib/content';
-import Arrow from '../ui/Arrow.astro';
+import HeroComposition from '../hero/HeroComposition.astro';
 import Reveal from '../ui/Reveal.astro';
-import ResumeLink from '../ui/ResumeLink.astro';
 
 interface Props {
   hero: Profile['hero'];
@@ -12,60 +16,103 @@ interface Props {
 }
 
 const { hero, notes, links, resume } = Astro.props;
+const { commits, particles } = dataset.totals;
 ---
 
-<section
-  id="top"
-  class="hero-section"
-  aria-labelledby="intro-title"
-  tabindex="-1"
->
-  <div class="hero-grid" aria-hidden="true"></div>
-  <div class="container hero-content">
+<section id="top" aria-labelledby="intro-title" tabindex="-1">
+  <HeroComposition
+    hero={hero}
+    links={links}
+    resume={resume}
+    commits={commits}
+    lines={particles}
+    headingId="intro-title"
+  >
+    <button class="pause" type="button" data-pause>
+      Pause motion
+    </button>
+  </HeroComposition>
+
+  <div class="container intro">
     <Reveal>
-      <p class="eyebrow">{hero.eyebrow}</p>
-      <h1 id="intro-title" class="hero-title">
-        {hero.title}
-      </h1>
-      <p class="hero-specialization">{hero.specialization}</p>
+      <p class="intro-text">{hero.description}</p>
     </Reveal>
-    <div class="hero-detail-grid">
-      <Reveal delay={0.06}>
-        <p class="hero-description">{hero.description}</p>
-        <div class="hero-actions">
-          <a href={hero.primaryCta.href} class="button button-primary">
-            {hero.primaryCta.label}
-          </a>
-          <ResumeLink resume={resume} />
-        </div>
-        <div class="hero-social">
-          {links
-            .filter((link) => link.label !== 'Email')
-            .map((link) => (
-              <a class="link" href={link.href} target="_blank" rel="noreferrer">
-                {link.label} <Arrow direction="up-right" />
-                <span class="sr-only"> (opens in a new tab)</span>
-              </a>
-            ))}
-          <a class="link" href="#contact">
-            Contact
-          </a>
-        </div>
-      </Reveal>
-      <Reveal delay={0.12} class="hero-notes">
+    <Reveal delay={0.06}>
+      <dl>
         {notes.map((note) => (
           <div>
-            <p class="small-label">{note.label}</p>
-            <p>{note.value}</p>
+            <dt>{note.label}</dt>
+            <dd>{note.value}</dd>
           </div>
         ))}
-      </Reveal>
-    </div>
-    <div class="hero-footnote">
-      <span>Built around real operational workflows.</span>
-      <a class="link" href="#work">
-        Explore the work
-      </a>
-    </div>
+      </dl>
+    </Reveal>
   </div>
 </section>
+
+<script>
+  import '../../scripts/hero-motion/home';
+</script>
+
+<style>
+  /* The rings never stop turning by themselves, so there's a way to stop them. Its place is kept
+     while there is nothing to pause. */
+  .pause {
+    flex: none;
+    min-height: var(--target-min);
+    padding-inline: var(--spacing-2);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: transparent;
+    color: var(--color-text-2);
+    font-size: var(--text-small);
+    font-weight: 500;
+    cursor: pointer;
+    transition: color var(--duration-quick) var(--ease-standard);
+  }
+  .pause:hover {
+    color: var(--color-text);
+  }
+  :global(html:not([data-motion='on'])) .pause {
+    visibility: hidden;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pause {
+      display: none;
+    }
+  }
+
+  .intro {
+    display: grid;
+    gap: var(--spacing-6);
+    padding-block: var(--spacing-8) var(--spacing-section);
+  }
+  .intro-text {
+    max-width: var(--container-measure);
+    color: var(--color-text);
+    font-size: var(--text-lead);
+    line-height: var(--leading-lead);
+    text-wrap: pretty;
+  }
+  dl {
+    display: grid;
+    gap: var(--spacing-4);
+    margin: 0;
+  }
+  dt {
+    color: var(--color-text);
+    font-size: var(--text-small);
+    font-weight: 600;
+  }
+  dd {
+    margin: 0;
+    color: var(--color-text-2);
+    font-size: var(--text-small);
+  }
+  @media (min-width: 64rem) {
+    .intro {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      column-gap: var(--spacing-8);
+    }
+  }
+</style>

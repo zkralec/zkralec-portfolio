@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { gzipSync } from 'node:zlib';
+import { expect, test, type Page, type Response } from '@playwright/test';
 import { formatCount, statsFor, type StatsDataset } from '../src/lib/work';
 import { caseStudies, caseStudyData } from './work';
 
@@ -133,18 +134,35 @@ test('case studies show the content without JavaScript', async ({
   await context.close();
 });
 
-test('text pages ship no framework JavaScript', async ({ page }) => {
-  for (const path of ['/', ...caseStudies.map((slug) => `/work/${slug}/`)]) {
-    const scripts: string[] = [];
-    page.on('request', (request) => {
-      if (request.resourceType() === 'script') scripts.push(request.url());
-    });
-    await page.goto(path);
+test('case studies load no script files, and home only its hero’s', async ({
+  page,
+}) => {
+  const scripts: Response[] = [];
+  page.on('response', (response) => {
+    if (response.request().resourceType() === 'script') scripts.push(response);
+  });
+  for (const slug of caseStudies) {
+    await page.goto(`/work/${slug}/`);
     await page.waitForLoadState('networkidle');
-    expect(scripts, path).toEqual([]);
+    expect(
+      scripts.map((script) => script.url()),
+      slug,
+    ).toEqual([]);
     await expect(page.locator('astro-island')).toHaveCount(0);
-    page.removeAllListeners('request');
   }
+
+  await page.goto('/');
+  await expect(page.locator('#top canvas')).toBeVisible();
+  await expect(page.locator('astro-island')).toHaveCount(0);
+  const names = scripts.map((script) => script.url().split('/').at(-1)!);
+  expect(names.length).toBeGreaterThan(0);
+  expect(
+    names.filter((name) => !/^(Hero\.astro|player\.|worker-)/.test(name)),
+  ).toEqual([]);
+  // CLAUDE.md's budget: 250 KB gzipped, worker included.
+  let size = 0;
+  for (const script of scripts) size += gzipSync(await script.body()).length;
+  expect(size).toBeLessThan(250 * 1024);
 });
 
 test('view transitions run only without reduced motion', async ({ page }) => {

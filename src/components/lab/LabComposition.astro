@@ -1,0 +1,119 @@
+---
+/**
+ * A hero composition on the lab pages. Eye, the one the home page uses, comes from
+ * components/hero/HeroComposition.astro as it is; the two that weren't chosen get their layout
+ * here, so the home page doesn't carry it.
+ */
+import type { ComponentProps } from 'astro/types';
+import HeroComposition from '../hero/HeroComposition.astro';
+
+type Props = ComponentProps<typeof HeroComposition>;
+---
+
+<HeroComposition {...Astro.props} home="/" />
+
+<style is:global>
+  /* -------------------------------------------------------------------------------- Orbit */
+  /* The far rim climbs to the right, so the text runs down the left beside it. --y clears the
+     text; the last row holds the caption, below the picture. */
+  .comp[data-view='orbit'] {
+    --r: clamp(32.5rem, 133vw, 44rem);
+    --x: calc(100% - 0.29 * var(--r));
+    --y: calc(21.5rem + 0.64 * var(--r));
+    --picture: calc(var(--y) + 0.3 * var(--r));
+  }
+  .comp[data-view='orbit'] .comp-poster {
+    bottom: auto;
+    height: var(--picture);
+  }
+  .comp[data-view='orbit'] .comp-text {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) var(--spacing-10);
+    min-height: calc(var(--picture) + var(--spacing-10));
+    padding-top: var(--spacing-6);
+  }
+  .comp[data-view='orbit'] .comp-title {
+    max-width: 10ch;
+  }
+  .comp[data-view='orbit'] .comp-lead {
+    max-width: 21rem;
+  }
+  .comp[data-view='orbit'] .comp-links {
+    align-content: start;
+    margin-top: var(--spacing-3);
+  }
+  .comp[data-view='orbit'] .comp-caption {
+    padding-top: var(--spacing-4);
+  }
+
+  /* ----------------------------------------------------------------------------- Close-up */
+  /* The disc hangs from above the top edge; the text starts under its lowest point. */
+  .comp[data-view='close-up'] {
+    --r: max(210vw, 51rem);
+    --x: calc(100% - 0.08 * var(--r));
+    --y: calc(-0.56 * var(--r));
+  }
+  .comp[data-view='close-up'] .comp-text {
+    padding-top: calc(0.46 * var(--r));
+    padding-bottom: var(--spacing-6);
+  }
+  .comp[data-view='close-up'] .comp-links {
+    margin-top: var(--spacing-3);
+  }
+  .comp[data-view='close-up'] .comp-caption {
+    margin-top: var(--spacing-4);
+  }
+
+  @media (min-width: 40rem) {
+    .comp[data-view='orbit'] {
+      --r: min(90vw, (var(--height) - 35.5rem) / 0.27);
+      --x: calc(100% - 0.34 * var(--r));
+      --y: calc(100% - 0.25 * var(--r));
+    }
+    .comp[data-view='orbit'] .comp-poster {
+      height: 100%;
+    }
+    .comp[data-view='orbit'] .comp-text {
+      min-height: 0;
+      padding-top: var(--spacing-8);
+    }
+    .comp[data-view='orbit'] .comp-caption {
+      position: absolute;
+      top: var(--spacing-8);
+      right: 0;
+      max-width: 18rem;
+      padding: 0;
+    }
+
+    .comp[data-view='close-up'] {
+      --r: min(190vw, (var(--height) - 28rem) / 0.3);
+      --x: calc(100% - 0.115 * var(--r));
+      --y: calc(-0.7 * var(--r));
+    }
+    .comp[data-view='close-up'] .comp-text {
+      display: grid;
+      align-content: end;
+      padding-block: 0 var(--spacing-7);
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .comp[data-view='orbit'] {
+      --r: min(66.7vw, 1.2 * var(--height), (var(--height) - 33rem) / 0.27);
+    }
+    .comp[data-view='close-up'] {
+      --r: min(114.6vw, (var(--height) - 20.6rem) / 0.3);
+    }
+    .comp[data-view='close-up'] .comp-text {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      column-gap: var(--spacing-7);
+    }
+    .comp[data-view='close-up'] .comp-core {
+      grid-column: 1 / -1;
+    }
+    .comp[data-view='close-up'] .comp-caption {
+      margin-bottom: var(--spacing-3);
+    }
+  }
+</style>

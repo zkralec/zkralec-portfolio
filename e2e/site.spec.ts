@@ -237,8 +237,12 @@ test('reveal runs once per block and stays off with reduced motion', async ({
   page,
 }) => {
   await page.goto('/');
-  const heroBlocks = page.locator('#top [data-reveal]');
-  await expect(heroBlocks.first()).toHaveClass(/is-revealed/);
+  // The hero itself never waits to be revealed; the text under it does.
+  await expect(page.locator('#top .comp [data-reveal]')).toHaveCount(0);
+  const introBlock = page.locator('#top [data-reveal]').first();
+  await expect(introBlock).not.toHaveClass(/is-revealed/);
+  await introBlock.scrollIntoViewIfNeeded();
+  await expect(introBlock).toHaveClass(/is-revealed/);
   const contactBlock = page.locator('#contact [data-reveal]').first();
   await expect(contactBlock).not.toHaveClass(/is-revealed/);
   await contactBlock.scrollIntoViewIfNeeded();

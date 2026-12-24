@@ -28,7 +28,6 @@
     publicPath: /Zachary-Kralec-Resume.pdf
     requestHref: mailto:zkralec@icloud.com?subject=Resume%20request
   hero:
-    eyebrow: Zachary Kralec / Enterprise IT & internal systems
     title: Systems & Automation Analyst
     specialization: Infrastructure, Microsoft 365, Security & Workflow Automation
     description: I build automation and internal systems that make enterprise IT operations faster, more reliable, and easier to audit. My work spans endpoint management, Microsoft 365, infrastructure troubleshooting, security remediation, compliance workflows, and software development.

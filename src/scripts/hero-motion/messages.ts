@@ -3,7 +3,7 @@ import type { FormStyle, PaintStyle } from '../../lib/archive-form';
 import type { Row } from '../../lib/archive';
 import type { LoadIn, LoadInName, Stage } from '../../lib/hero-motion';
 
-/** /lab/hero-motion/archive.json: the commits without their messages, and the tokens in use. */
+/** /hero-archive.json: the commits without their messages, and the tokens in use. */
 export interface ArchiveFile {
   rows: Row[];
   form: FormStyle;

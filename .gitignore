@@ -10,6 +10,9 @@
 # Astro generated types and caches
 /.astro
 
+# The home hero's posters, drawn from src/data/commits.json before every check and build
+/src/assets/hero/eye*
+
 # Playwright
 /test-results
 /playwright-report

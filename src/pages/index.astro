@@ -1,4 +1,5 @@
 ---
+import MotionGate from '../components/hero/MotionGate.astro';
 import Contact from '../components/sections/Contact.astro';
 import Education from '../components/sections/Education.astro';
 import Experience from '../components/sections/Experience.astro';
@@ -25,6 +26,7 @@ const techStack = await getTechStack();
 ---
 
 <BaseLayout>
+  <MotionGate slot="head" />
   <div class="app-shell">
     <SiteNav items={profile.nav} />
     <main id="main-content" tabindex="-1">

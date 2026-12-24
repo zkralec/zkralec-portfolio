@@ -21,7 +21,6 @@ const profile = defineCollection({
       requestHref: z.string(),
     }),
     hero: z.object({
-      eyebrow: text,
       title: text,
       specialization: text,
       description: text,

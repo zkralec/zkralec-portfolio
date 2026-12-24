@@ -16,7 +16,7 @@ export async function textOverField(composition: Locator) {
     const origin = element.getBoundingClientRect();
     const boxes = [
       ...element.querySelectorAll(
-        '.comp-title, .comp-lead, .button, .comp-links a, .comp-caption',
+        '.comp-title, .comp-lead, .button, .comp-links a, .comp-caption, [data-pause]',
       ),
     ].flatMap((text) => {
       const range = document.createRange();

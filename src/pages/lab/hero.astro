@@ -3,11 +3,13 @@
  * /lab/hero: three static compositions for the home hero, each the commit archive's poster with
  * the home page's current headline and links. Not linked from the nav, not in sitemap.xml, and
  * noindex. Nothing moves and nothing is drawn in the browser; `npm run poster` makes the images,
- * and posters.json, which the numbers below come from.
+ * and the JSON files beside them, which the numbers below come from.
  */
 import dataset from '../../data/commits.json';
-import posters from '../../assets/hero/posters.json';
-import HeroComposition from '../../components/lab/HeroComposition.astro';
+import closeUp from '../../assets/hero/close-up.json';
+import eye from '../../assets/hero/eye.json';
+import orbit from '../../assets/hero/orbit.json';
+import LabComposition from '../../components/lab/LabComposition.astro';
 import DateText from '../../components/ui/DateText.astro';
 import SectionHeading from '../../components/ui/SectionHeading.astro';
 import SiteNav from '../../components/ui/SiteNav.astro';
@@ -17,6 +19,7 @@ import type { ViewName } from '../../lib/hero-views';
 
 const profile = await getProfile();
 const { commits, particles } = dataset.totals;
+const posters = { eye, orbit, 'close-up': closeUp };
 
 const yearMonth = (time: number) =>
   new Date(time * 1000).toISOString().slice(0, 7);
@@ -64,23 +67,23 @@ const compare: {
   { label: 'Runs off', value: (study) => study.crop },
   {
     label: 'Stars in the wide picture',
-    value: ({ view }) => number.format(posters[`${view}-wide`].stars),
+    value: ({ view }) => number.format(posters[view].wide.stars),
   },
   {
     label: 'Stars lost in it',
-    value: ({ view }) => number.format(posters[`${view}-wide`].lost),
+    value: ({ view }) => number.format(posters[view].wide.lost),
   },
   {
     label: 'Smallest star on a phone',
-    value: ({ view }) => `${posters[`${view}-phone`].smallest} px`,
+    value: ({ view }) => `${posters[view].phone.smallest} px`,
   },
   {
     label: 'Poster on a phone, AVIF',
-    value: ({ view }) => kilobytes(posters[`${view}-phone`].avif),
+    value: ({ view }) => kilobytes(posters[view].phone.avif),
   },
   {
     label: 'Poster on wider screens, AVIF',
-    value: ({ view }) => kilobytes(posters[`${view}-wide`].avif),
+    value: ({ view }) => kilobytes(posters[view].wide.avif),
   },
 ];
 
@@ -124,7 +127,7 @@ const nav = [
             description={description}
           />
         </div>
-        <HeroComposition
+        <LabComposition
           view={view}
           hero={profile.hero}
           links={profile.contactLinks}
@@ -132,6 +135,7 @@ const nav = [
           commits={commits}
           lines={particles}
           priority={i === 0}
+          heading="h3"
         />
       </section>
     ))}

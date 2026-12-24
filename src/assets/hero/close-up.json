@@ -1,0 +1,20 @@
+{
+  "phone": {
+    "width": 820,
+    "height": 754,
+    "avif": 50950,
+    "webp": 60870,
+    "stars": 35,
+    "lost": 0,
+    "smallest": 3.1
+  },
+  "wide": {
+    "width": 2228,
+    "height": 817,
+    "avif": 82954,
+    "webp": 104896,
+    "stars": 31,
+    "lost": 0,
+    "smallest": 6.3
+  }
+}

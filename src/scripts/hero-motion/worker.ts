@@ -7,20 +7,25 @@ import {
   type PolarArrays,
   type PolarForm,
 } from '../../lib/hero-motion';
-import type { ArchiveForm } from '../../lib/archive-form';
+import type { ArchiveForm, PaintStyle } from '../../lib/archive-form';
 import type { ArchiveFile, FieldSet, FromWorker, ToWorker } from './messages';
 
 const scope = globalThis as unknown as Worker;
 const send = (message: FromWorker, moved: ArrayBufferLike[]) =>
   scope.postMessage(message, moved as ArrayBuffer[]);
 
-let archive: { form: ArchiveForm; polar: PolarForm } | undefined;
+interface Archive {
+  form: ArchiveForm;
+  polar: PolarForm;
+  paint: PaintStyle;
+}
+let archive: Archive | undefined;
 
 const fieldSet = (set: ParticleArrays, polar: PolarArrays): FieldSet => {
   const colors = new Uint8Array(set.count * 4);
   for (let i = 0; i < set.count; i++)
     colors.set(set.colors.subarray(i * 3, i * 3 + 3), i * 4);
-  // Copies: the worker keeps its own for the next load-in.
+  // Copies: the worker keeps its own for the next load-in, or the next canvas.
   return {
     count: set.count,
     rest: polar.rest.slice(),
@@ -30,14 +35,18 @@ const fieldSet = (set: ParticleArrays, polar: PolarArrays): FieldSet => {
   };
 };
 
-async function prepare(url: string) {
+async function layOut(url: string): Promise<Archive> {
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url} answered ${response.status}`);
   const { rows, form: style, paint } = (await response.json()) as ArchiveFile;
   const form = archiveForm(rows, style);
-  const polar = polarForm(form, rows);
-  archive = { form, polar };
+  return { form, polar: polarForm(form, rows), paint };
+}
 
+/** Sends the field. Asked again after a lost context, it already has the layout. */
+async function prepare(url: string) {
+  archive ??= await layOut(url);
+  const { form, polar, paint } = archive;
   const lines = fieldSet(form.lines, polar.lines);
   const stars = fieldSet(form.stars, polar.stars);
   const band: [number, number] = [

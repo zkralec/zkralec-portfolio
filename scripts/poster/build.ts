@@ -1,7 +1,10 @@
 // Renders the hero posters from src/data/commits.json: every crop in src/lib/hero-views.ts, as AVIF
-// and WebP, into src/assets/hero, with posters.json saying what each one shows. Run it with
-// `npm run poster` after the dataset, the particle tokens or a view changes; the same input gives
-// the same picture.
+// and WebP, into src/assets/hero, with a JSON file per composition saying what its posters show. The
+// same input gives the same picture.
+//
+// The home hero's posters (eye) aren't in git: `npm run dev`, `check` and `build` draw them first, so
+// they always match the data, here, in CI and on Vercel. The lab's other two compositions are
+// committed; redraw those by hand.
 //
 //   npm run poster              every composition
 //   npm run poster -- eye       only the ones named
@@ -17,7 +20,7 @@ import {
   styleFromTokens,
 } from '../../src/lib/archive-form.ts';
 import { readTokens } from '../../src/lib/color.ts';
-import { views, type ViewName } from '../../src/lib/hero-views.ts';
+import { views, type Crop, type ViewName } from '../../src/lib/hero-views.ts';
 import { paintPoster } from './render.ts';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -25,7 +28,7 @@ const { values, positionals } = parseArgs({
   options: { out: { type: 'string', default: 'src/assets/hero' } },
   allowPositionals: true,
 });
-/** What posters.json says about each poster. */
+/** What a composition’s JSON file says about each of its posters. */
 interface PosterRecord {
   width: number;
   height: number;
@@ -39,6 +42,7 @@ interface PosterRecord {
   smallest: number;
 }
 
+const started = performance.now();
 const names = Object.keys(views) as ViewName[];
 const unknown = positionals.filter((name) => !names.includes(name as ViewName));
 if (unknown.length)
@@ -55,33 +59,46 @@ const paint = paintStyleFromTokens(tokens);
 
 const out = path.resolve(root, values.out);
 mkdirSync(out, { recursive: true });
-const recordFile = path.join(out, 'posters.json');
-const record: Record<string, PosterRecord> = existsSync(recordFile)
-  ? (JSON.parse(readFileSync(recordFile, 'utf8')) as typeof record)
-  : {};
+/** Leaves a file alone when it already says this, so a running dev server doesn't reload. */
+const save = (file: string, content: Buffer) => {
+  const target = path.join(out, file);
+  if (!existsSync(target) || !readFileSync(target).equals(content))
+    writeFileSync(target, content);
+};
 
-for (const name of chosen)
-  for (const [crop, view] of Object.entries(views[name])) {
-    const poster = paintPoster(form, view, paint);
-    const { width, height, data } = poster;
-    const image = sharp(data, { raw: { width, height, channels: 3 } });
-    // The picture is fine grain, so quality sets the size almost alone. Higher settings add bytes
-    // that don't show at the size the page draws it.
-    const [avif, webp] = await Promise.all([
-      image.clone().avif({ quality: 48, effort: 7 }).toBuffer(),
-      image.clone().webp({ quality: 52, effort: 6 }).toBuffer(),
-    ]);
-    writeFileSync(path.join(out, `${name}-${crop}.avif`), avif);
-    writeFileSync(path.join(out, `${name}-${crop}.webp`), webp);
-    record[`${name}-${crop}`] = {
-      width,
-      height,
-      avif: avif.length,
-      webp: webp.length,
-      stars: poster.stars,
-      lost: poster.lost,
-      smallest: Number(poster.smallest.toFixed(1)),
-    };
-  }
-writeFileSync(recordFile, `${JSON.stringify(record, null, 2)}\n`);
-console.table(record);
+async function draw(name: string, crop: string, view: Crop) {
+  const poster = paintPoster(form, view, paint);
+  const { width, height, data } = poster;
+  const image = sharp(data, { raw: { width, height, channels: 3 } });
+  // The picture is fine grain, so quality sets the size almost alone. Higher settings add bytes
+  // that don't show at the size the page draws it. Every build waits for the AVIF: effort 7 takes
+  // five times as long as 4 to save 1 KB on a phone.
+  const [avif, webp] = await Promise.all([
+    image.clone().avif({ quality: 48, effort: 4 }).toBuffer(),
+    image.clone().webp({ quality: 52, effort: 6 }).toBuffer(),
+  ]);
+  save(`${name}-${crop}.avif`, avif);
+  save(`${name}-${crop}.webp`, webp);
+  const record: PosterRecord = {
+    width,
+    height,
+    avif: avif.length,
+    webp: webp.length,
+    stars: poster.stars,
+    lost: poster.lost,
+    smallest: Number(poster.smallest.toFixed(1)),
+  };
+  return [crop, record] as const;
+}
+
+for (const name of chosen) {
+  const drawn = await Promise.all(
+    Object.entries(views[name]).map(([crop, view]) => draw(name, crop, view)),
+  );
+  const record = Object.fromEntries(drawn);
+  save(`${name}.json`, Buffer.from(`${JSON.stringify(record, null, 2)}\n`));
+  console.log(name);
+  console.table(record);
+}
+const seconds = ((performance.now() - started) / 1000).toFixed(1);
+console.log(`Drew ${chosen.join(', ')} in ${seconds} s.`);
