@@ -36,6 +36,8 @@ export interface SlotThread {
 export interface PageLayout {
   width: number;
   height: number;
+  /** The height of the screen. */
+  view: number;
   /** The Eye: its center and radius, and where its picture ends. */
   eye: { x: number; y: number; radius: number; bottom: number };
   /** The Eye's hole and rim, in disc radii. */
@@ -45,6 +47,8 @@ export interface PageLayout {
   /** Every line of text, every chip and every button. */
   text: Box[];
   slots: Slot[];
+  /** Threads that would like a small loop of their own somewhere along the way. */
+  small?: SlotThread[];
   /** Tops of the sections after the hero, in order. */
   sections: { id: string; y: number; bottom: number }[];
 }
@@ -91,13 +95,25 @@ export interface Route {
   points: Float32Array;
   /** Per sample, the way from the middle of the ribbon to its left edge, as x and y. */
   sides: Float32Array;
-  /** Half the ribbon's width per sample. */
+  /** Half the ribbon's width per sample, and what it usually is. */
   half: Float32Array;
+  usual: number;
   /** Per sample: 0 where threads lie as they do in an Eye, 1 where they are a ribbon. */
   ease: Float32Array;
+  /**
+   * How far the ribbon could open to its left and to its right without touching text or a ring, two
+   * numbers per sample. Where there's no room it is narrower than usual instead.
+   */
+  fan: Float32Array;
+  /** Per sample: 1 in the middle of the widest places, where the ribbon can come close to the viewer. */
+  near: Float32Array;
+  /** Per sample: 0 near either Eye, where threads keep the order of their rings, 1 between them. */
+  free: Float32Array;
   exit: End;
   entry: End;
   loops: Loop[];
+  /** Small loops for the threads in `small`, as many as fit in the open spaces. */
+  asides: Loop[];
   /** The least space the ribbon's edge leaves to any text. */
   clearance: number;
 }
@@ -231,7 +247,7 @@ function surroundings(layout: PageLayout) {
 /** How far the ribbon may lean in for every pixel it is past the end of a line. */
 const LEAN = 0.62;
 
-function plan(layout: PageLayout) {
+function plan(layout: PageLayout, tall: number) {
   const { width, eye, closing } = layout;
   const sizes = sizesFor(width);
   const { half, clear, gap, bend } = sizes;
@@ -244,7 +260,7 @@ function plan(layout: PageLayout) {
   /** The middles of the gaps between sections that are tall enough to swim through. */
   const open = layout.sections
     .map(({ y }) => [around.above(y), around.below(y)])
-    .filter(([top, bottom]) => bottom - top > 2.4 * (half + clear))
+    .filter(([top, bottom]) => bottom - top > CROSSES[0] * (half + clear))
     .map(([top, bottom]) => (top + bottom) / 2);
 
   /**
@@ -451,7 +467,7 @@ function plan(layout: PageLayout) {
       .map(({ y }) => gapAt(y));
     for (const [above, below] of stops) {
       lane(side, from, above - 0.2 * bend);
-      if (below - above > 2.4 * (half + clear)) {
+      if (below - above > tall * (half + clear)) {
         cross(side === 'left', above, below);
         side = side === 'left' ? 'right' : 'left';
       }
@@ -613,7 +629,7 @@ function even(points: Point[], step: number): Point[] {
 }
 
 /** Everything the ribbon has to stay clear of, looked up by height. */
-function obstacles(
+export function obstacles(
   text: Box[],
   rings: { x: number; y: number; outer: number; gap: number }[],
 ) {
@@ -741,9 +757,302 @@ const blur = (values: Float32Array, reach: number, times: number) => {
 /** Samples in a finished route: what fits in one row of a texture on every device. */
 const SAMPLES = 2048;
 
+/** The smallest of the values around each one, up to `reach` away. */
+const least = (values: Float32Array, reach: number) =>
+  values.map((_, i) =>
+    Math.min(...values.subarray(Math.max(0, i - reach), i + reach + 1)),
+  );
+
+/**
+ * The largest values that stay at or below the given ones and change by no more than `slope` from one
+ * to the next.
+ */
+const gentle = (values: Float32Array, slope: number) => {
+  const out = values.slice();
+  for (let i = 1; i < out.length; i++)
+    out[i] = Math.min(out[i], out[i - 1] + slope);
+  for (let i = out.length - 2; i >= 0; i--)
+    out[i] = Math.min(out[i], out[i + 1] + slope);
+  return out;
+};
+
+/** What the styles need to know about the space around a finished curve. */
+interface Track {
+  layout: PageLayout;
+  sizes: ReturnType<typeof sizesFor>;
+  blocks: ReturnType<typeof obstacles>;
+  points: Float32Array;
+  sides: Float32Array;
+  half: Float32Array;
+  bent: Float32Array;
+  step: number;
+  /** The first and the last sample that belong to the ribbon, not to an Eye. */
+  first: number;
+  last: number;
+}
+
+/** How far the ribbon can open to either side, and where it can come close. */
+function spaces(track: Track) {
+  const { layout, sizes, blocks, points, sides, half, bent, step } = track;
+  const { first, last } = track;
+  const { clear, gap, share } = sizes;
+  const most = mix(150, 330, share);
+  const STEP = 6;
+  /** How sharp the sharpest bend nearby is: threads on its inside need room to turn. */
+  const around = Math.round(60 / step);
+  const sharp = (sign: number) =>
+    least(
+      bent.map((b) => (b * sign > 1e-5 ? 0.62 / (b * sign) : 1e4)),
+      around,
+    );
+  const fan = new Float32Array(SAMPLES * 2);
+  for (const [k, sign] of [
+    [0, 1],
+    [1, -1],
+  ]) {
+    const open = new Float32Array(SAMPLES);
+    const inside = sharp(sign);
+    for (let i = first; i <= last; i++) {
+      const length = Math.hypot(sides[i * 2], sides[i * 2 + 1]) || 1;
+      const nx = (sign * sides[i * 2]) / length;
+      const ny = (sign * sides[i * 2 + 1]) / length;
+      // On the inside of a bend threads would meet beyond its center.
+      const end = Math.min(most, inside[i]);
+      let w = 0;
+      while (w + STEP <= end) {
+        const x = points[i * 2] + nx * (w + STEP);
+        const y = points[i * 2 + 1] + ny * (w + STEP);
+        if (x < -90 || x > layout.width + 90) break;
+        // Rings are still turning up there.
+        if (y < layout.eye.bottom && w + STEP > half[i]) break;
+        if (blocks.text(x, y, clear + 8).distance < clear + 3) break;
+        if (
+          blocks.rings.some(
+            (ring) =>
+              Math.hypot(x - ring.x, y - ring.y) < ring.outer + 0.5 * gap,
+          )
+        )
+          break;
+        w += STEP;
+      }
+      open[i] = w;
+    }
+    // It opens and closes over a long way, so no thread has to turn back on itself.
+    const slope = 0.42 * step;
+    const reach = Math.round((0.12 * sizes.bend) / step);
+    const smooth = blur(gentle(open, slope), reach, 3);
+    for (let i = 0; i < SAMPLES; i++) {
+      const room = Math.min(open[i], smooth[i]);
+      const tight = Math.min(0.62 * half[i], open[i]);
+      const wide = clamp((room / sizes.half - 1.05) / 1.2, 0, 1);
+      fan[i * 2 + k] = mix(tight, room, wide * wide * (3 - 2 * wide));
+    }
+  }
+
+  // Close passes: the widest places, a screen apart.
+  const near = new Float32Array(SAMPLES);
+  const total = near.map((_, i) => fan[i * 2] + fan[i * 2 + 1]);
+  const long = mix(300, 430, share);
+  const taken: number[] = [];
+  const order = Array.from(total.keys()).sort((a, b) => total[b] - total[a]);
+  for (const i of order) {
+    if (total[i] < mix(3.4, 4.4, share) * sizes.half) break;
+    if (taken.some((k) => Math.abs(k - i) * step < 2.3 * long)) continue;
+    taken.push(i);
+    if (taken.length === 8) break;
+  }
+  for (const at of taken)
+    for (let i = 0; i < SAMPLES; i++) {
+      const d = Math.abs(i - at) * step;
+      if (d < long)
+        near[i] = Math.max(near[i], 0.5 + 0.5 * Math.cos((Math.PI * d) / long));
+    }
+
+  const free = near.map((_, i) => {
+    const ramp = (from: number) => {
+      const t = clamp((from * step) / mix(170, 330, share), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    return ramp(i - first) * ramp(last - i);
+  });
+  return { fan, near, free };
+}
+
+/**
+ * Small loops hang above this. Farther down a thread would have to wind onto the closing Eye before it
+ * has let go of its loop, which takes it the last two screens of the page: see ribbon-motion.ts.
+ */
+const lowest = ({ height, view }: PageLayout) => height - 2.15 * view;
+
+/** Finds each small thread an open place to hang from the ribbon, spread out over the page. */
+function hang(track: Track, loops: Loop[]): Loop[] {
+  const { layout, sizes, blocks, points, sides, half, step } = track;
+  const { clear, gap, share } = sizes;
+  const small = [...(layout.small ?? [])].sort((a, b) => b.lines - a.lines);
+  if (!small.length) return [];
+  const largest = Math.log(small[0].lines);
+  const outers = small.map(
+    ({ lines }) => mix(18, 38, share) * mix(1, 1.35, Math.log(lines) / largest),
+  );
+  const room = Math.max(...outers);
+  /** Where a loop would hang from a sample, if nothing is in its way there. */
+  const berth = (i: number, outer: number) => {
+    const out = half[i] + 0.7 * gap + outer;
+    const x = points[i * 2] - (sides[i * 2] / half[i]) * out;
+    const y = points[i * 2 + 1] - (sides[i * 2 + 1] / half[i]) * out;
+    if (x < outer + 6 || x > layout.width - outer - 6) return;
+    if (y < layout.eye.bottom + outer || y > lowest(layout) - outer) return;
+    // A loop in a slot would look like that project's repo.
+    if (
+      layout.slots.some(
+        (slot) =>
+          x > slot.x - outer &&
+          x < slot.x + slot.width + outer &&
+          y > slot.y - outer &&
+          y < slot.y + slot.height + outer,
+      )
+    )
+      return;
+    const reach = outer + clear + 4;
+    if (blocks.text(x, y, reach).distance < reach) return;
+    if (
+      loops.some(
+        (l) =>
+          Math.hypot(x - l.x, y - l.y) < outer + l.radius + l.band / 2 + gap,
+      )
+    )
+      return;
+    // The ribbon's other bends keep their distance too.
+    for (let k = track.first; k <= track.last; k += 4) {
+      const least = outer + half[k] + 0.3 * gap;
+      if (Math.abs(points[k * 2 + 1] - y) > least) continue;
+      if (Math.hypot(points[k * 2] - x, points[k * 2 + 1] - y) < least) return;
+    }
+    return { x, y };
+  };
+  const spots: number[] = [];
+  const from = track.first + Math.round(200 / step);
+  for (let i = from; i < track.last - Math.round(500 / step); i += 2)
+    if (berth(i, room)) spots.push(i);
+  // As far apart as they go.
+  let apart = (track.last - from) / small.length;
+  let chosen: number[] = [];
+  for (; apart > (2.6 * room) / step; apart *= 0.92) {
+    chosen = [];
+    for (const i of spots)
+      if (!chosen.length || i - chosen.at(-1)! >= apart) chosen.push(i);
+    if (chosen.length >= small.length) break;
+  }
+  // Steps of about half the list come by each of them once if the two have no common divisor.
+  const divisor = (a: number, b: number): number => (b ? divisor(b, a % b) : a);
+  let stride = Math.max(1, small.length >> 1);
+  while (divisor(stride, small.length) > 1) stride--;
+  return chosen.slice(0, small.length).map((i, k): Loop => {
+    // Large and small ones take turns down the page.
+    const which = (k * stride) % small.length;
+    const thread = small[which];
+    const outer = outers[which];
+    const place = berth(i, outer) ?? berth(i, room)!;
+    const look = ringLook(outer, thread);
+    const band = Math.min(look.band, 0.42 * outer);
+    const radius = outer - band / 2;
+    const fit = { ...look, band, radius, star: Math.min(1, look.star) };
+    return {
+      slot: '',
+      ring: thread.ring,
+      ...place,
+      ...fit,
+      at: i * step,
+      distance: Math.hypot(
+        place.x - points[i * 2],
+        place.y - points[i * 2 + 1],
+      ),
+      spread: spreadStars(thread.stars, fit, layout.eye.radius),
+    };
+  });
+}
+
+/**
+ * The same small loops for threads that each go their own way: every one hangs from its own thread, to
+ * the right of it, wherever there's room, about as far down the page as it would be on the ribbon.
+ */
+export function hangFrom(
+  layout: PageLayout,
+  loops: Loop[],
+  asides: Loop[],
+  way: {
+    from: number;
+    to: number;
+    step: number;
+    place: (ring: number, sample: number) => [number, number];
+  },
+): Loop[] {
+  const { clear, gap } = sizesFor(layout.width);
+  const blocks = obstacles(layout.text, []);
+  const out: Loop[] = [];
+  for (const loop of asides) {
+    const outer = loop.radius + loop.band / 2;
+    let best: { score: number; loop: Loop } | undefined;
+    for (let n = way.from + 20; n < way.to - 20; n += 3) {
+      const [x, y] = way.place(loop.ring, n);
+      const [a, b] = [n - 4, n + 4].map((k) => way.place(loop.ring, k));
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      const length = Math.hypot(dx, dy) || 1;
+      const cx = x - (dy / length) * loop.radius;
+      const cy = y + (dx / length) * loop.radius;
+      const score = -Math.abs(cy - loop.y);
+      if (best && score <= best.score) continue;
+      if (cx < outer + 6 || cx > layout.width - outer - 6) continue;
+      if (cy < layout.eye.bottom + outer || cy > lowest(layout) - outer)
+        continue;
+      if (blocks.text(cx, cy, outer + clear + 4).distance < outer + clear + 4)
+        continue;
+      if (
+        layout.slots.some(
+          (slot) =>
+            cx > slot.x - outer &&
+            cx < slot.x + slot.width + outer &&
+            cy > slot.y - outer &&
+            cy < slot.y + slot.height + outer,
+        ) ||
+        [...loops, ...out].some(
+          (each) =>
+            Math.hypot(cx - each.x, cy - each.y) <
+            outer + each.radius + each.band / 2 + gap,
+        )
+      )
+        continue;
+      const at = n * way.step;
+      best = {
+        score,
+        loop: { ...loop, x: cx, y: cy, at, distance: loop.radius },
+      };
+    }
+    if (best) out.push(best.loop);
+  }
+  return out;
+}
+
+/**
+ * How tall a gap between sections has to be before the ribbon crosses the page in it, next to its own
+ * width. If a way ends up too near some text, one that crosses less often is tried.
+ */
+const CROSSES = [2.4, 4, 7, Infinity];
+
 export function ribbonRoute(layout: PageLayout): Route {
+  const { clear } = sizesFor(layout.width);
+  let best: Route | undefined;
+  for (const tall of CROSSES) {
+    const route = routeWith(layout, tall);
+    if (!best || route.clearance > best.clearance) best = route;
+    if (best.clearance >= clear - 1) break;
+  }
+  return best!;
+}
+
+function routeWith(layout: PageLayout, tall: number): Route {
   const { eye, closing, band } = layout;
-  const { way, loops, sizes, shelf, top, beside } = plan(layout);
+  const { way, loops, sizes, shelf, top, beside } = plan(layout, tall);
   const { half, clear, gap, share } = sizes;
   const step = mix(6, 11, share);
   const points = spline(way, step, beside);
@@ -813,6 +1122,8 @@ export function ribbonRoute(layout: PageLayout): Route {
   // As wide as wanted where there's room, and never wider than its bends allow.
   const room = new Float32Array(SAMPLES);
   const wide = new Float32Array(SAMPLES);
+  /** How sharply it turns, to the left above 0 and to the right below. */
+  const bent = new Float32Array(SAMPLES);
   const reach = 4;
   for (let i = 0; i < SAMPLES; i++) {
     const [x, y] = xy.subarray(i * 2, i * 2 + 2);
@@ -820,19 +1131,19 @@ export function ribbonRoute(layout: PageLayout): Route {
     const [a, b] = [Math.max(0, i - reach), Math.min(SAMPLES - 1, i + reach)];
     const first = Math.atan2(xy[i * 2 + 1] - xy[a * 2 + 1], x - xy[a * 2]);
     const second = Math.atan2(xy[b * 2 + 1] - y, xy[b * 2] - x);
-    let turn = Math.abs(second - first);
-    if (turn > Math.PI) turn = 2 * Math.PI - turn;
-    const bent = i === a || i === b ? 0 : turn / (reach * sampled);
+    const turn = Math.atan2(Math.sin(second - first), Math.cos(second - first));
+    bent[i] = i === a || i === b ? 0 : -turn / (reach * sampled);
     wide[i] = Math.max(
       1.5,
-      Math.min(room[i], wanted(i * sampled), 0.8 / Math.max(1e-6, bent)),
+      Math.min(
+        room[i],
+        wanted(i * sampled),
+        0.8 / Math.max(1e-6, Math.abs(bent[i])),
+      ),
     );
   }
   const spread = Math.max(2, Math.round((0.16 * sizes.bend) / sampled));
-  const narrow = wide.map((_, i) =>
-    Math.min(...wide.subarray(Math.max(0, i - spread), i + spread + 1)),
-  );
-  const smooth = blur(narrow, Math.max(1, spread >> 1), 2);
+  const smooth = blur(least(wide, spread), Math.max(1, spread >> 1), 2);
   for (let i = 0; i < SAMPLES; i++)
     smooth[i] = Math.max(1.5, Math.min(smooth[i], room[i]));
 
@@ -876,19 +1187,35 @@ export function ribbonRoute(layout: PageLayout): Route {
 
   const nearest = (x: number, y: number) => {
     let found = 0;
-    let least = Infinity;
+    let closest = Infinity;
     for (let i = 0; i < SAMPLES; i++) {
       const d = Math.hypot(xy[i * 2] - x, xy[i * 2 + 1] - y);
-      if (d < least) [least, found] = [d, i];
+      if (d < closest) [closest, found] = [d, i];
     }
-    return { at: found * sampled, distance: least };
+    return { at: found * sampled, distance: closest };
+  };
+  const placed = loops.map((loop) => ({ ...loop, ...nearest(loop.x, loop.y) }));
+  const track: Track = {
+    layout,
+    sizes,
+    blocks,
+    points: xy,
+    sides,
+    half: smooth,
+    bent,
+    step: sampled,
+    first,
+    last,
   };
   return {
     step: sampled,
     count: SAMPLES,
+    ...spaces(track),
+    asides: hang(track, placed),
     points: xy,
     sides,
     half: smooth,
+    usual: half,
     ease,
     exit: {
       length: out.length,
@@ -900,7 +1227,7 @@ export function ribbonRoute(layout: PageLayout): Route {
       inner: closing.y - top - intoHalf,
       outer: closing.y - top + intoHalf,
     },
-    loops: loops.map((loop) => ({ ...loop, ...nearest(loop.x, loop.y) })),
+    loops: placed,
     clearance,
   };
 }

@@ -13,7 +13,14 @@ import {
   type PolarArrays,
   type PolarForm,
 } from '../../lib/hero-motion';
-import { ribbonRoute, type SlotThread } from '../../lib/ribbon-route';
+import { unpackLily } from '../../lib/lily';
+import { ribbonRiver } from '../../lib/ribbon-river';
+import {
+  ribbonRoute,
+  type PageLayout,
+  type Route,
+  type SlotThread,
+} from '../../lib/ribbon-route';
 import type { ArchiveFile } from '../hero-motion/messages';
 import type { FromWorker, ParticleSet, ToWorker } from './messages';
 
@@ -29,24 +36,30 @@ interface Archive {
   threads: SlotThread[];
 }
 let archive: Archive | undefined;
+/** The latest route: the river starts from it. */
+let found: { layout: PageLayout; route: Route } | undefined;
 
 /**
- * Lines go to the renderer with the even ones first, so a slow device can draw half of them and still
- * have half of every commit.
+ * Lines go to the renderer every fourth one first, then the ones between those, so a slow device can
+ * draw a half or a quarter of them and still have as much of every commit.
  */
 const shuffled = (count: number) => {
-  const half = Math.ceil(count / 2);
-  return (i: number) => (i < half ? i * 2 : (i - half) * 2 + 1);
+  const order = new Uint32Array(count);
+  let k = 0;
+  for (const first of [0, 2, 1, 3])
+    for (let i = first; i < count; i += 4) order[k++] = i;
+  return order;
 };
-const same = (i: number) => i;
+const same = (count: number) =>
+  Uint32Array.from({ length: count }, (_, i) => i);
 
 const particleSet = (
   set: ParticleArrays,
   polar: PolarArrays,
   ring: Uint8Array,
-  from: (i: number) => number,
+  order: Uint32Array,
 ): ParticleSet => {
-  const { count } = set;
+  const count = order.length;
   const out: ParticleSet = {
     count,
     rest: new Float32Array(count * 2),
@@ -55,7 +68,7 @@ const particleSet = (
     colors: new Uint8Array(count * 4),
   };
   for (let i = 0; i < count; i++) {
-    const k = from(i);
+    const k = order[i];
     out.rest[i * 2] = polar.rest[k * 2];
     out.rest[i * 2 + 1] = polar.rest[k * 2 + 1];
     out.thread[i] = ring[polar.commit[k]];
@@ -77,7 +90,7 @@ const reordered = (set: Arrivals): Arrivals => {
       typeof travel === 'number' ? travel : new Float32Array(travel.length),
   };
   for (let i = 0; i < start.length; i++) {
-    const k = at(i);
+    const k = at[i];
     out.from[i * 2] = from[k * 2];
     out.from[i * 2 + 1] = from[k * 2 + 1];
     out.start[i] = start[k];
@@ -116,7 +129,12 @@ async function prepare(url: string) {
     polar.ring,
     shuffled(form.lines.count),
   );
-  const stars = particleSet(form.stars, polar.stars, polar.ring, same);
+  const stars = particleSet(
+    form.stars,
+    polar.stars,
+    polar.ring,
+    same(form.stars.count),
+  );
   const speeds = new Map<number, number>();
   polar.ring.forEach((ring, i) => speeds.set(ring, polar.stars.speed[i]));
   send(
@@ -145,32 +163,117 @@ async function prepare(url: string) {
   );
 }
 
+/** Rethrown outside the promise, so the page's `error` listener hears about it. */
+const loudly = (error: unknown) =>
+  setTimeout(() => {
+    throw error;
+  });
+
+/**
+ * Finds each of a repo's lines a place in the lily: the one at the same angle as its place on the
+ * ring, so the ring opens into the flower without anything crossing over.
+ */
+async function bloom(url: string, repo: number) {
+  if (!archive) return;
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url} answered ${response.status}`);
+  const plain = response.body!.pipeThrough(new DecompressionStream('gzip'));
+  const { positions, colors } = unpackLily(
+    new Uint8Array(await new Response(plain).arrayBuffer()),
+  );
+  const { form, polar } = archive;
+  const ring = form.rings.findIndex((each) => each.repo === repo);
+  const order = shuffled(form.lines.count).filter(
+    (i) => polar.ring[polar.lines.commit[i]] === ring,
+  );
+  const lines = particleSet(form.lines, polar.lines, polar.ring, order);
+  /** Both from the top, clockwise, in turns. A thread starts at the right side of its ring. */
+  const turn = (value: number) => value - Math.floor(value);
+  const byAngle = (count: number, angle: (i: number) => number) => {
+    const angles = Float64Array.from({ length: count }, (_, i) =>
+      turn(angle(i) / (2 * Math.PI)),
+    );
+    return Array.from(angles.keys()).sort((a, b) => angles[a] - angles[b]);
+  };
+  const places = positions.length / 3;
+  const onRing = byAngle(
+    lines.count,
+    (i) => lines.rest[i * 2 + 1] - Math.PI / 2,
+  );
+  const inFlower = byAngle(places, (i) =>
+    Math.atan2(positions[i * 3], positions[i * 3 + 1]),
+  );
+  const out = {
+    lines,
+    positions: new Int16Array(lines.count * 3),
+    colors: new Uint8Array(lines.count * 3),
+  };
+  onRing.forEach((line, i) => {
+    const from = inFlower[Math.floor((i * places) / lines.count)];
+    for (let k = 0; k < 3; k++) {
+      out.positions[line * 3 + k] = positions[from * 3 + k] * 32767;
+      out.colors[line * 3 + k] = colors[from * 3 + k];
+    }
+  });
+  send({ type: 'lily', lily: out }, [
+    out.positions.buffer,
+    out.colors.buffer,
+    ...Object.values(lines).flatMap((each) =>
+      typeof each === 'number' ? [] : [each.buffer],
+    ),
+  ]);
+}
+
 scope.addEventListener('message', ({ data }: MessageEvent<ToWorker>) => {
   if (data.type === 'prepare') {
-    // Rethrown outside the promise, so the page's `error` listener hears about it.
-    prepare(data.url).catch((error: unknown) =>
-      setTimeout(() => {
-        throw error;
-      }),
-    );
+    prepare(data.url).catch(loudly);
   } else if (!archive) {
     return;
+  } else if (data.type === 'lily') {
+    // Without it the ring stays a ring.
+    bloom(data.url, data.repo).catch((error: unknown) =>
+      console.warn('No lily:', error),
+    );
   } else if (data.type === 'route') {
     const { form, threads } = archive;
-    const route = ribbonRoute({
+    const layout: PageLayout = {
       ...data.page,
       band: [form.rings[0].inner, form.rings.at(-1)!.outer],
+      small: threads.filter(({ ring }) =>
+        data.page.asides.includes(form.rings[ring].repo),
+      ),
       slots: data.page.slots.map(({ repo, ...slot }) => {
         const ring = form.rings.findIndex((each) => each.repo === repo);
         return ring < 0 ? slot : { ...slot, thread: threads[ring] };
       }),
-    });
+    };
+    const route = ribbonRoute(layout);
+    // What is sent is gone from here.
+    const { points, sides } = route;
+    found = {
+      layout,
+      route: { ...route, points: points.slice(), sides: sides.slice() },
+    };
     send({ type: 'route', id: data.id, route }, [
       route.points.buffer,
       route.sides.buffer,
       route.half.buffer,
       route.ease.buffer,
+      route.fan.buffer,
+      route.near.buffer,
+      route.free.buffer,
     ]);
+  } else if (data.type === 'river') {
+    if (!found) return;
+    const river = ribbonRiver(
+      found.layout,
+      found.route,
+      archive.form.rings.map(({ inner, outer }) => ({
+        middle: (inner + outer) / 2,
+        width: outer - inner,
+      })),
+    );
+    send({ type: 'river', id: data.id, river }, [river.threads.buffer]);
   } else {
     const load = loadIn('timeline', archive.form, archive.polar, data.stage);
     load.lines = reordered(load.lines);

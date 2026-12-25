@@ -7,11 +7,14 @@
 // With the page at the top every particle lands on the same pixel as in the poster, turned as far as
 // its ring has.
 import type { Arrivals, LoadIn } from '../../lib/hero-motion';
-import type { Route } from '../../lib/ribbon-route';
-import type { ParticleSet, RibbonField } from './messages';
+import type { River } from '../../lib/ribbon-river';
+import type { Loop, Route } from '../../lib/ribbon-route';
+import type { LilySet, ParticleSet, RibbonField } from './messages';
 
 /** How far around the pointer particles give way, in CSS pixels. */
 const REACH = 110;
+/** How far the lily leans back, in radians. */
+const LEANS = 0.5;
 /** How far they move at most: as on the home page in the Eye, less on the ribbon beside text. */
 const PUSH = { eye: 0.3, ribbon: 0.09 };
 
@@ -27,9 +30,12 @@ layout(location = 3) in vec4 color;
 layout(location = 4) in vec2 from;    // radius, angle relative to rest
 layout(location = 5) in float start;  // seconds
 layout(location = 6) in float travel; // seconds
-layout(location = 7) in vec2 spread;  // stars: where in the slot, relative to rest (see ribbon-route.ts)
+layout(location = 7) in vec3 spread;  // stars: where in the slot, relative to rest (see ribbon-route.ts),
+                                      // and how much farther along if they were all evenly apart
+layout(location = 8) in vec3 petal;   // lily: x, y up and z toward the viewer, in flower radii
+layout(location = 9) in vec3 pigment; // and its color there
 
-uniform int part; // 0 lines, 1 halos, 2 glows, 3 stars
+uniform int part; // 0 lines, 1 halos, 2 glows, 3 stars, 4 what the braid's strands cover
 uniform float time, alive, clock, slowing;
 
 uniform vec4 pose[${threads}]; // tail and head along the track (CSS pixels), turns so far, light
@@ -38,8 +44,11 @@ uniform vec4 ring[${threads}]; // middle radius (disc radii), 1 while closed, un
 uniform vec4 loop[${threads}]; // where on the route it hangs, radius, distance of its center, band
 uniform vec4 look[${threads}]; // there: a line's diameter and strength, a star's scale
 
-uniform sampler2D route; // row 0: place, and the way to the left edge; row 1: ease, closing
+uniform sampler2D route; // row 0: place, and the way to the left edge; row 1: ease, closing, room to
+                         // the left and to the right; row 2: close, free
 uniform float gap, last; // CSS pixels between samples, index of the last one
+uniform sampler2D streams; // the river: per thread a row of places, and the way to its left edge
+uniform float river;       // 1 while every thread runs there instead
 
 uniform vec2 band;       // the disc's hole and rim, disc radii
 uniform vec3 eye;        // center (CSS pixels on the page) and radius
@@ -48,10 +57,16 @@ uniform float closingLight;
 uniform float scroll, ratio, thin;
 uniform vec2 viewport;   // CSS pixels
 uniform vec3 pointer;    // on the page, and how strongly it pushes
-uniform float leastSize, halo, leastHalo;
+uniform float leastSize, halo, leastHalo, lineStrength;
+
+uniform vec4 style;      // how much of each: braid, current, burst, close pass
+uniform vec2 weave;      // half the ribbon's usual width, and the length of one plait
+uniform vec3 current;    // how far the light has run, the way between two pulses, how fast it goes
+uniform vec2 streamed[${threads}]; // in the river: a line's least diameter (CSS pixels), its strength
+uniform vec4 lily;       // how far it has bloomed, its thread, how far it leans, 1 to draw only it
 
 out vec3 tint;
-out float strength, core, edge, extent, fresh, shimmer, loose, boost;
+out float strength, core, edge, extent, fresh, shimmer, loose, boost, soft;
 
 const float TAU = 6.28318530718;
 /** How long the ends of an open thread are, in CSS pixels: there it thins out to nothing. */
@@ -63,6 +78,7 @@ float spaced(float y, float lean, float even) {
   float near = z * (abs(lean) + (1.0 - abs(lean)) * z);
   return mix(lean < 0.0 ? 1.0 - near : near, y, even);
 }
+float hash(float n) { return fract(sin(n * 78.233 + 1.7) * 43758.5453); }
 
 void main() {
   // Out of sight unless the rest says otherwise.
@@ -72,10 +88,13 @@ void main() {
   if (age < 0.0) return;
 
   int own = int(thread);
+  bool blooming = part == 0 && own == int(lily.y);
+  if (blooming != (lily.w > 0.5) && part == 0) return;
   vec4 stretch = pose[own];
   vec4 reel = wind[own];
   vec4 form = ring[own];
   vec4 coil = loop[own];
+  vec2 stream = streamed[own];
 
   float t = clamp(age / travel, 0.0, 1.0);
   float eased = 1.0 - pow(1.0 - t, slowing);
@@ -114,13 +133,24 @@ void main() {
   float k = clamp(s / gap, 0.0, last - 0.001);
   int i = int(k);
   vec4 here = mix(texelFetch(route, ivec2(i, 0), 0), texelFetch(route, ivec2(i + 1, 0), 0), k - float(i));
-  vec2 kind = mix(texelFetch(route, ivec2(i, 1), 0).xy, texelFetch(route, ivec2(i + 1, 1), 0).xy, k - float(i));
+  vec4 kind = mix(texelFetch(route, ivec2(i, 1), 0), texelFetch(route, ivec2(i + 1, 1), 0), k - float(i));
+  vec2 open = mix(texelFetch(route, ivec2(i, 2), 0), texelFetch(route, ivec2(i + 1, 2), 0), k - float(i)).xy;
+  if (river > 0.5) {
+    here = mix(texelFetch(streams, ivec2(i, own), 0), texelFetch(streams, ivec2(i + 1, own), 0), k - float(i));
+    kind.zw = open = vec2(0.0);
+  }
   float ease = onEye || onClosing ? 0.0 : kind.x;
   float home = onClosing ? 1.0 : onEye ? 0.0 : kind.y;
 
   vec2 at;
   float peel = 0.0;
   float gathered = 0.0;
+  float z = 0.0;      // in the braid: 1 on top, -1 underneath
+  float braided = 0.0;
+  float nearer = 0.0; // how many times its size it is, less one
+  float opened = 0.0; // how much wider than usual
+  float bloom = 0.0;
+  float deep = 0.0;
   if (onEye) {
     float angle = (still - share) * TAU;
     at = eye.xy + r * eye.z * vec2(cos(angle), -sin(angle));
@@ -133,16 +163,78 @@ void main() {
     float half_ = length(here.zw);
     vec2 right = -here.zw / half_;
     float left = half_ * (mix(1.0, 0.84, ease) * across + 0.16 * ease * sway);
+    float room = across > 0.0 ? kind.z : kind.w;
+    float lane = clamp((r - form.x) / form.w * 2.0, -1.0, 1.0);
+    if (river > 0.5) left = half_ * mix(lane, lane * (0.35 + 0.65 * lane * lane) + 0.2 * sway, ease);
+    // Down the screen, 0 to 1. It only ever moves threads sideways.
+    float down = (here.y - scroll) / viewport.y;
+
+    // Burst: across all the room there is, once it comes up the screen.
+    float burst = style.z * open.y * mix(0.3, 1.0, smoothstep(0.98, 0.6, down));
+    float fanned = room * (0.94 * across + 0.05 * sway);
+    left = mix(left, fanned, burst);
+    opened = burst * max(0.0, room / half_ - 1.0);
+
+    // Braid: three strands that chase each other along a flat eight, each a rope of its own threads.
+    braided = style.x * open.y * (1.0 - smoothstep(0.1, 0.9, opened));
+    if (braided > 0.0) {
+      float turn = s / weave.y;
+      float strand = TAU * (turn + float(own % 3) / 3.0);
+      float twist = TAU * (1.5 * turn + hash(thread)) + 0.5 * lane;
+      float rope = 0.31 * (0.4 + 0.6 * sqrt(hash(thread + 40.0)));
+      float woven = half_ * (0.66 * sin(strand) + rope * cos(twist) + 0.03 * lane);
+      left = mix(left, woven, braided);
+      z = braided * (0.8 * sin(2.0 * strand) + rope * sin(twist));
+    }
+
+    // Close pass: this stretch leaves the page toward the viewer, one edge ahead of the other.
+    float close_ = style.w * open.y * open.x * smoothstep(1.02, 0.62, down) * smoothstep(-0.1, 0.3, down);
+    if (style.w > 0.0) {
+      float middle = 1.0 / (1.0 - 0.7 * close_);
+      nearer = 1.0 / (1.0 - 0.7 * close_ * (0.82 + 0.3 * across * sin(s * 0.004 + 1.0))) - 1.0;
+      left = mix(left, across * min(max(room - 2.2 * nearer, half_ * 0.6), half_ * middle * 1.15), style.w * smoothstep(0.0, 0.15, close_));
+    }
 
     // Near its loop a thread leaves the ribbon, and there it is drawn to fill the slot: most lines
     // close to the middle of its band and a few strays, and the stars side by side.
     peel = coil.y > 0.0 ? 1.0 - smoothstep(0.0, 1.0, abs(s - coil.x) / (1.5 * coil.y)) : 0.0;
-    float lane = clamp((r - form.x) / form.w * 2.0, -1.0, 1.0);
-    gathered = part > 0 ? spread.y : lane * (0.42 + 0.58 * lane * lane);
+    gathered = part > 0 && part < 4 ? spread.y : lane * (0.42 + 0.58 * lane * lane);
     left = mix(left, coil.y - coil.z + 0.5 * coil.w * gathered, peel);
+    z *= 1.0 - peel;
+    braided *= 1.0 - peel;
+    nearer *= 1.0 - peel;
+    opened *= 1.0 - peel;
     float angle = around > 0.0 ? (wound + peel * (part > 0 ? spread.x : 0.0)) / coil.y : 0.0;
-    vec2 spoke = right * cos(angle) + vec2(-right.y, right.x) * sin(angle);
+    vec2 across_ = vec2(-right.y, right.x);
+    vec2 spoke = right * cos(angle) + across_ * sin(angle);
     at = here.xy + right * coil.z - spoke * (coil.z + left);
+
+    // Artata's thread blooms: its ring gathers into a bud, and the bud opens. The flower keeps
+    // turning the way the ring did.
+    if (own == int(lily.y) && lily.x > 0.0) {
+      float reach = coil.y + 0.5 * coil.w;
+      vec2 center = here.xy + right * coil.z;
+      if (part == 0) {
+        // The heart fills first and the tips of the petals last, each line a little early or late.
+        float turnup = 0.55 * length(petal.xy) + 0.45 * hash(dot(rest, vec2(91.7, 13.3)));
+        bloom = peel * smoothstep(0.0, 1.0, lily.x * 1.8 - 0.8 * turnup);
+        float opening = smoothstep(0.2, 1.0, lily.x);
+        float turn = TAU * stretch.z;
+        vec2 flat_ = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)) * petal.xy;
+        float long_ = length(petal.xy);
+        flat_ *= mix(0.3, 1.0, opening);
+        float high = mix(0.75 * long_ - 0.2, petal.z, opening);
+        float up = flat_.y * cos(lily.z) + high * sin(lily.z);
+        deep = high * cos(lily.z) - flat_.y * sin(lily.z);
+        vec2 flower = center + (across_ * -flat_.x - right * up) * reach * 1.02 * (1.0 + 0.16 * deep);
+        at = mix(at, flower, bloom);
+      } else {
+        // Its commits draw apart into an even circle around it.
+        float opening = peel * smoothstep(0.0, 0.8, lily.x);
+        float even = angle + opening * spread.z / coil.y;
+        at = mix(at, center - (right * cos(even) + across_ * sin(even)) * reach, opening);
+      }
+    }
   }
   loose = onEye ? 0.0 : 1.0;
 
@@ -154,7 +246,15 @@ void main() {
     pixel += off / d * pointer.z * most * ${REACH.toFixed(1)} * exp(-d * d / ${(REACH * REACH).toFixed(1)});
   }
   if (pixel.x < -24.0 || pixel.x > viewport.x + 24.0 || pixel.y < -24.0 || pixel.y > viewport.y + 24.0) return;
-  gl_Position = vec4(pixel / viewport * vec2(2.0, -2.0) + vec2(-1.0, 1.0), 0.0, 1.0);
+  gl_Position = vec4(pixel / viewport * vec2(2.0, -2.0) + vec2(-1.0, 1.0), -0.5 * z, 1.0);
+  if (part == 4) {
+    // Only writes how deep it is: strands farther down disappear behind it.
+    if (braided < 0.5 || ends < 0.5) gl_Position.x = 2.0;
+    gl_Position.z += 0.11;
+    core = weave.x * 0.11 * ratio;
+    extent = gl_PointSize = 2.0 * core + 1.0;
+    return;
+  }
 
   // Brighter and dimmer in place: half with the whole commit, half by itself.
   float grain = fract(sin(dot(rest, vec2(127.1, 311.7))) * 43758.5);
@@ -171,20 +271,75 @@ void main() {
   // On the ribbon lines lie closer together than in the Eye, so each is fainter. A soft light runs
   // along it, which is what makes it look like it has a front.
   float sheen = 0.5 + 0.5 * cos(2.6 * (across - 0.7 * sin(s * 0.0047 + 1.0)));
-  float ribbon = mix(thin * (0.5 + 1.1 * sheen * sheen), 1.0, peel);
+  float ribbon = mix(river > 0.5 ? stream.y : thin * (0.5 + 1.1 * sheen * sheen), 1.0, peel);
   boost = mix(mix(1.0, ribbon, ease), closingLight, home * (1.0 - ease)) * (1.0 + stretch.w);
+  // Spread out there are fewer lines to a place, on top of the braid they catch more light.
+  boost *= 1.0 + min(2.4, 0.75 * opened);
+  boost *= mix(1.0, 1.35 + 0.85 * z, braided);
 
   float scale = mix(eye.z, closing.z, home) * ratio;
   float drawn = max(leastSize * ratio, size * scale);
   if (part == 0) {
     float filling = look[own].x * ratio * (0.7 + 0.75 * grain) * (1.1 - 0.45 * abs(gathered));
+    if (river > 0.5) drawn = mix(drawn, max(drawn, stream.x * ratio), ease);
     core = 0.5 * mix(drawn, filling, peel);
     boost *= mix(1.0, look[own].y, peel);
   } else core = 0.5 * drawn * mix(1.0, look[own].z, peel);
   edge = max(halo * scale, leastHalo * ratio) * mix(1.0, part > 0 ? look[own].z : 1.0, peel);
   if (part > 0) core *= 1.0 + 0.7 * fresh;
-  if (part == 2) edge *= 1.0 + 3.0 * fresh + 1.5 * stretch.w;
-  extent = 2.0 * (part == 1 || part == 2 ? core + edge : core + 0.5) + 1.0;
+  if (part == 2) edge *= 1.0 + 3.0 * fresh + 0.4 * stretch.w;
+  core *= 1.0 + 0.24 * z;
+  if (bloom > 0.0) {
+    tint = mix(tint, pigment, bloom);
+    core = mix(core, ratio * (0.62 + 0.16 * deep), bloom);
+    boost = mix(boost, 3.2 + 1.2 * deep, bloom);
+  }
+
+  float flare = 0.0;
+  // Current: light runs down every thread, bright in front with a tail behind it.
+  if (style.y > 0.0) {
+    float way = onEye ? -before + stretch.y : onClosing ? last * gap + (share - arrived) * around_ : along;
+    float x = (current.x - way) / current.y + 7.0 * hash(thread + 11.0);
+    float which = mod(floor(x), 64.0);
+    float behind_ = fract(x) * current.y;
+    float tail = current.y * mix(0.13, 0.34, current.z) * (0.6 + 0.8 * hash(which + thread * 3.1));
+    float amount = style.y * alive * mix(1.0, 0.6, onEye ? 1.0 : 0.0) * step(0.26, hash(which * 1.7 + thread));
+    float pulse = amount * exp(-behind_ / tail) * smoothstep(0.0, 7.0, behind_);
+    boost *= mix(1.0, 0.62, style.y * alive) + 8.0 * pulse;
+    tint = mix(tint, vec3(1.0, 0.96, 0.9), 0.7 * pulse);
+    core *= 1.0 + 0.9 * pulse;
+    if (part == 2) edge *= 1.0 + 2.2 * pulse;
+    shimmer += 1.5 * pulse;
+    // A few of the lines at the very front give off a glow.
+    float front = amount * exp(-behind_ / (18.0 + 60.0 * current.z)) * smoothstep(0.0, 3.0, behind_);
+    if (part == 0 && front > 0.12 && fract(grain * 91.7) < 0.05) flare = front;
+  }
+
+  // Close to the viewer everything is large and out of focus. A few particles stand for many there:
+  // as faint as all of them would be, none would show.
+  soft = 0.0;
+  if (nearer > 0.01) {
+    float sharp = core;
+    soft = min(26.0, 5.2 * nearer * weave.x / 42.0) * ratio * (0.75 + 0.5 * grain);
+    core = core * (1.0 + nearer) + 0.7 * soft;
+    float spread_ = (sharp * sharp) / ((core + 0.4 * soft) * (core + 0.4 * soft));
+    if (part == 0) {
+      float kept = min(1.0, 5.0 * spread_);
+      float lot = fract(grain * 57.31);
+      if (lot > kept) { gl_Position.x = 2.0; return; }
+      boost *= min(1.0, 5.0 * spread_ / kept) * mix(1.0, 0.62, smoothstep(0.0, 0.5, nearer)) * smoothstep(kept, 0.8 * kept, lot);
+    } else {
+      strength *= mix(1.0, 0.5, smoothstep(0.0, 1.0, nearer));
+      if (part == 1) strength *= 1.0 - smoothstep(0.0, 0.4, nearer);
+      edge *= 1.0 + 0.6 * nearer;
+    }
+  }
+  if (flare > 0.0 && nearer < 0.3) {
+    soft = weave.x * 0.17 * ratio * (0.6 + 0.8 * flare);
+    core = 0.55 * soft;
+    boost = 0.34 * flare / lineStrength;
+  }
+  extent = 2.0 * (part == 1 || part == 2 ? core + edge : core + soft + 0.5) + 1.0;
   gl_PointSize = extent;
 }`;
 
@@ -198,12 +353,17 @@ uniform float lineAlpha, glow;
 uniform float below; // canvas pixels from the bottom, where the Eye's picture ends
 
 in vec3 tint;
-in float strength, core, edge, extent, fresh, shimmer, loose, boost;
+in float strength, core, edge, extent, fresh, shimmer, loose, boost, soft;
 out vec4 result;
 
 void main() {
   float d = length(gl_PointCoord - 0.5) * extent;
-  float disc = clamp(core + 0.5 - d, 0.0, 1.0);
+  if (part == 4) {
+    if (d > core) discard;
+    result = vec4(0.0);
+    return;
+  }
+  float disc = soft > 0.0 ? smoothstep(core + soft + 0.5, core - soft - 0.5, d) : clamp(core + 0.5 - d, 0.0, 1.0);
   float a = part == 0 ? disc * min(1.0, lineAlpha * boost * (1.0 + 2.0 * fresh + 0.3 * shimmer))
     : part == 1 ? clamp((core + edge - d) / (0.5 * edge), 0.0, 1.0)
     : part == 2 ? glow * (1.0 + 0.8 * shimmer) * pow(clamp(1.0 - (d - core) / edge, 0.0, 1.0), 2.0)
@@ -231,6 +391,13 @@ export interface Moment {
   closed: Float32Array;
   /** The pointer on the canvas, in CSS pixels, and how strongly it pushes, 0 to 1. */
   pointer: [number, number, number];
+  /** How much of each style: braid, current, burst, close pass. */
+  style: [number, number, number, number];
+  /** How far the current's light has run, in pulses, and how fast it goes, 0 to 1. */
+  flow: number;
+  surge: number;
+  /** How far the lily has bloomed, 0 to 1. */
+  bloom: number;
 }
 
 /** What the drawing is fitted to, in CSS pixels. */
@@ -244,6 +411,11 @@ export interface Frame {
 export interface Field {
   setLoadIn(load: LoadIn): void;
   setRoute(route: Route, frame: Frame): void;
+  /** Sends every thread its own way, or with nothing all of them down the route again. */
+  setRiver(river?: River): void;
+  /** The rings that hang from the ribbon. */
+  setLoops(loops: Loop[]): void;
+  setLily(lily: LilySet): void;
   /** Canvas pixels per CSS pixel, and the share of all lines to draw. */
   fit(frame: Frame, ratio: number, detail: number): void;
   draw(moment: Moment): void;
@@ -277,7 +449,7 @@ export function createField(
   canvas: HTMLCanvasElement,
   data: RibbonField,
 ): Field {
-  const gl = canvas.getContext('webgl2', { antialias: false, depth: false });
+  const gl = canvas.getContext('webgl2', { antialias: false });
   if (!gl) throw new Error('No WebGL2');
   const { threads, paint, band } = data;
   const program = compile(gl, threads.length);
@@ -293,7 +465,7 @@ export function createField(
   const attribute = (
     location: number,
     size: number,
-    values?: Float32Array | Uint8Array,
+    values?: Float32Array | Uint8Array | Int16Array,
     normalized = false,
   ) => {
     const buffer = gl.createBuffer();
@@ -301,7 +473,12 @@ export function createField(
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     if (values) gl.bufferData(gl.ARRAY_BUFFER, values, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(location);
-    const type = values instanceof Uint8Array ? gl.UNSIGNED_BYTE : gl.FLOAT;
+    const type =
+      values instanceof Uint8Array
+        ? gl.UNSIGNED_BYTE
+        : values instanceof Int16Array
+          ? gl.SHORT
+          : gl.FLOAT;
     gl.vertexAttribPointer(location, size, type, normalized, 0, 0);
     return buffer;
   };
@@ -324,15 +501,40 @@ export function createField(
   const lines = upload(data.lines);
   const stars = upload(data.stars);
 
-  const texture = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, texture);
-  for (const [name, value] of [
-    [gl.TEXTURE_MIN_FILTER, gl.NEAREST],
-    [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
-    [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
-    [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
-  ])
-    gl.texParameteri(gl.TEXTURE_2D, name, value);
+  /** A table of numbers for the shader. Unit 0 has the route, unit 1 the river. */
+  const table = (unit: number) => {
+    const texture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    for (const [name, value] of [
+      [gl.TEXTURE_MIN_FILTER, gl.NEAREST],
+      [gl.TEXTURE_MAG_FILTER, gl.NEAREST],
+      [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE],
+      [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE],
+    ])
+      gl.texParameteri(gl.TEXTURE_2D, name, value);
+    return {
+      texture,
+      fill(width: number, height: number, texels: Float32Array) {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.RGBA32F,
+          width,
+          height,
+          0,
+          gl.RGBA,
+          gl.FLOAT,
+          texels,
+        );
+      },
+    };
+  };
+  const wayDown = table(0);
+  const streams = table(1);
+  streams.fill(1, 1, new Float32Array(4));
+  gl.uniform1i(uniform('streams'), 1);
 
   gl.uniform2f(uniform('band'), ...band);
   const canvasColor = parseInt(paint.canvas.trim().slice(1), 16);
@@ -355,12 +557,15 @@ export function createField(
     rings.set([middle, 1, 0, width], i * 4),
   );
   gl.bindVertexArray(stars.array);
-  const spread = attribute(7, 2);
+  const spread = attribute(7, 3);
   let loaded = false;
   let routed = false;
   let scale = 1;
   let place: Frame | undefined;
   let share = 1;
+  /** The way between two pulses of the current, in CSS pixels. */
+  let pulse = 1000;
+  let lily: (ReturnType<typeof upload> & { thread: number }) | undefined;
 
   return {
     setLoadIn(load) {
@@ -390,54 +595,29 @@ export function createField(
 
     setRoute(route, frame) {
       const { count, points, sides, half, ease, step } = route;
-      const texels = new Float32Array(count * 8);
+      const texels = new Float32Array(count * 12);
       for (let i = 0; i < count; i++) {
         texels.set(points.subarray(i * 2, i * 2 + 2), i * 4);
         texels.set(sides.subarray(i * 2, i * 2 + 2), i * 4 + 2);
-        texels.set([ease[i], i > count / 2 ? 1 - ease[i] : 0], (count + i) * 4);
+        texels.set(
+          [
+            ease[i],
+            i > count / 2 ? 1 - ease[i] : 0,
+            route.fan[i * 2],
+            route.fan[i * 2 + 1],
+          ],
+          (count + i) * 4,
+        );
+        texels.set([route.near[i], route.free[i]], (2 * count + i) * 4);
       }
-      gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        gl.RGBA32F,
-        count,
-        2,
-        0,
-        gl.RGBA,
-        gl.FLOAT,
-        texels,
-      );
+      wayDown.fill(count, 3, texels);
       gl.uniform1f(uniform('gap'), step);
       gl.uniform1f(uniform('last'), count - 1);
 
-      // No loop is a loop of no size.
-      const loops = new Float32Array(threads.length * 4);
-      const looks = new Float32Array(threads.length * 4).fill(1);
-      const spreads = new Float32Array(stars.count * 2);
-      threads.forEach((_, i) => {
-        loops[i * 4] = 1e7;
-      });
-      for (const loop of route.loops) {
-        const { at, radius, distance, band, line, bright, star } = loop;
-        loops.set([at, radius, distance, band], loop.ring * 4);
-        looks.set([line, bright, star], loop.ring * 4);
-        // Its stars, in the order of its commits.
-        let k = 0;
-        for (let i = 0; i < stars.count; i++)
-          if (data.stars.thread[i] === loop.ring) {
-            spreads[i * 2] = loop.spread[k++];
-            spreads[i * 2 + 1] = loop.spread[k++];
-          }
-      }
-      gl.uniform4fv(uniform('loop'), loops);
-      gl.uniform4fv(uniform('look'), looks);
-      gl.bindBuffer(gl.ARRAY_BUFFER, spread);
-      gl.bufferData(gl.ARRAY_BUFFER, spreads, gl.STATIC_DRAW);
-
       // How much closer together the lines lie on the ribbon than in the Eye.
-      const usual = [...half].sort((a, b) => a - b)[count >> 1];
+      const width = [...half].sort((a, b) => a - b)[count >> 1];
       const length = 2 * Math.PI * 0.75 * frame.eye.radius;
-      const cover = (lines.count * 0.785) / (length * 2 * usual);
+      const cover = (lines.count * 0.785) / (length * 2 * width);
       gl.uniform1f(
         uniform('thin'),
         Math.min(1, 0.62 / (cover * paint.lineAlpha) / 2),
@@ -453,7 +633,99 @@ export function createField(
         uniform('closingLight'),
         Math.min(1.4, (1.3 * areas * inEye) / inClosing),
       );
+      const { usual } = route;
+      gl.uniform2f(uniform('weave'), usual, usual * 8.6);
+      pulse = 430 + 16 * usual;
       routed = true;
+    },
+
+    setRiver(set) {
+      gl.uniform1f(uniform('river'), set ? 1 : 0);
+      if (!set || !place) return;
+      const samples = set.threads.length / 4 / threads.length;
+      streams.fill(samples, threads.length, set.threads);
+      // A thread with few lines gets larger ones, and what they still don't cover their strength
+      // makes up for, so every thread reads as one line.
+      const many = new Uint32Array(threads.length);
+      for (const own of data.lines.thread) many[own]++;
+      const length = 2.4 * place.height;
+      gl.uniform2fv(
+        uniform('streamed'),
+        threads.flatMap((_, k) => {
+          const middle = (k * samples + (samples >> 1)) * 4;
+          const half = Math.hypot(
+            ...set.threads.subarray(middle + 2, middle + 4),
+          );
+          const area = 2 * half * length;
+          const covered = (size: number) =>
+            (many[k] * 0.785 * size ** 2) / area;
+          const size = Math.min(2.2, Math.max(1, Math.sqrt(0.6 / covered(1))));
+          return [size, Math.min(3, 0.62 / paint.lineAlpha / covered(size))];
+        }),
+      );
+    },
+
+    setLoops(hanging) {
+      // No loop is a loop of no size.
+      const loops = new Float32Array(threads.length * 4);
+      const looks = new Float32Array(threads.length * 4).fill(1);
+      const spreads = new Float32Array(stars.count * 3);
+      threads.forEach((_, i) => {
+        loops[i * 4] = 1e7;
+      });
+      for (const loop of hanging) {
+        const { at, radius, distance, band, line, bright, star } = loop;
+        loops.set([at, radius, distance, band], loop.ring * 4);
+        looks.set([line, bright, star], loop.ring * 4);
+        // Its stars, in the order of its commits.
+        const own = Array.from(data.stars.thread.keys()).filter(
+          (i) => data.stars.thread[i] === loop.ring,
+        );
+        const along = own.map(
+          (i, k) => data.stars.rest[i * 2 + 1] * radius + loop.spread[k * 2],
+        );
+        const order = [...along.keys()].sort((a, b) => along[a] - along[b]);
+        const apart = (2 * Math.PI * radius) / own.length;
+        // Around the same middle, so that none has farther to go than it must.
+        const shift =
+          along.reduce((sum, value) => sum + value, 0) / own.length -
+          (apart * (own.length - 1)) / 2;
+        order.forEach((k, rank) =>
+          spreads.set(
+            [
+              loop.spread[k * 2],
+              loop.spread[k * 2 + 1],
+              shift + rank * apart - along[k],
+            ],
+            own[k] * 3,
+          ),
+        );
+      }
+      gl.uniform4fv(uniform('loop'), loops);
+      gl.uniform4fv(uniform('look'), looks);
+      gl.bindBuffer(gl.ARRAY_BUFFER, spread);
+      gl.bufferData(gl.ARRAY_BUFFER, spreads, gl.STATIC_DRAW);
+    },
+
+    setLily(set) {
+      if (lily) return;
+      lily = {
+        ...upload(set.lines),
+        thread: set.lines.thread[0],
+      };
+      gl.bindVertexArray(lily.array);
+      attribute(8, 3, set.positions, true);
+      attribute(9, 3, set.colors, true);
+      // It joins once every particle has long arrived.
+      for (const [buffer, size, value] of [
+        [lily.from, 2, 0],
+        [lily.start, 1, -10],
+        [lily.travel, 1, 1],
+      ] as const) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        const values = new Float32Array(lily.count * size).fill(value);
+        gl.bufferData(gl.ARRAY_BUFFER, values, gl.STATIC_DRAW);
+      }
     },
 
     fit(frame, ratio, detail) {
@@ -468,10 +740,13 @@ export function createField(
       gl.uniform3f(uniform('eye'), frame.eye.x, frame.eye.y, frame.eye.radius);
       // Fewer lines, each a little stronger.
       gl.uniform1f(uniform('lineAlpha'), paint.lineAlpha / detail ** 0.7);
+      gl.uniform1f(uniform('lineStrength'), paint.lineAlpha / detail ** 0.7);
     },
 
-    draw({ time, clock, alive, top, pose, wind, closed, pointer }) {
-      gl.clear(gl.COLOR_BUFFER_BIT);
+    draw(moment) {
+      const { time, clock, alive, top, pose, wind, closed, pointer } = moment;
+      gl.depthMask(true);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       if (!loaded || !routed || !place) return;
       gl.uniform1f(uniform('time'), time);
       gl.uniform1f(uniform('clock'), clock);
@@ -486,12 +761,47 @@ export function createField(
       gl.uniform4fv(uniform('wind'), wind);
       gl.uniform4fv(uniform('ring'), rings);
       gl.uniform3f(uniform('pointer'), ...pointer);
+      gl.uniform4f(uniform('style'), ...moment.style);
+      gl.uniform3f(
+        uniform('current'),
+        moment.flow * pulse,
+        pulse,
+        moment.surge,
+      );
+      const own = lily && time > 10 ? lily : undefined;
+      const flower = (alone: boolean) =>
+        gl.uniform4f(
+          uniform('lily'),
+          own ? moment.bloom : 0,
+          own?.thread ?? -1,
+          LEANS,
+          alone ? 1 : 0,
+        );
+      flower(false);
 
+      // Braided strands cover each other: first only how deep they are, then what is on top of that.
+      const braided = moment.style[0] > 0.01;
       gl.bindVertexArray(lines.array);
-      gl.uniform1i(uniform('part'), 0);
       gl.uniform1f(uniform('slowing'), lines.slowing);
       gl.uniform1f(uniform('leastSize'), paint.lineFloor);
+      if (braided) {
+        gl.enable(gl.DEPTH_TEST);
+        gl.depthFunc(gl.LEQUAL);
+        gl.colorMask(false, false, false, false);
+        gl.uniform1i(uniform('part'), 4);
+        gl.drawArrays(gl.POINTS, 0, Math.ceil(lines.count / 4));
+        gl.colorMask(true, true, true, true);
+        gl.depthMask(false);
+      }
+
+      gl.uniform1i(uniform('part'), 0);
       gl.drawArrays(gl.POINTS, 0, Math.ceil(lines.count * share));
+      if (own) {
+        flower(true);
+        gl.bindVertexArray(own.array);
+        gl.drawArrays(gl.POINTS, 0, Math.ceil(own.count * share));
+        flower(false);
+      }
 
       // All halos before any glow or star, so none covers a neighbor.
       gl.bindVertexArray(stars.array);
@@ -501,13 +811,15 @@ export function createField(
         gl.uniform1i(uniform('part'), each);
         gl.drawArrays(gl.POINTS, 0, stars.count);
       }
+      if (braided) gl.disable(gl.DEPTH_TEST);
     },
 
     dispose() {
       for (const buffer of buffers) gl.deleteBuffer(buffer);
-      gl.deleteTexture(texture);
+      for (const { texture } of [wayDown, streams]) gl.deleteTexture(texture);
       gl.deleteVertexArray(lines.array);
       gl.deleteVertexArray(stars.array);
+      if (lily) gl.deleteVertexArray(lily.array);
       gl.deleteProgram(program);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     },

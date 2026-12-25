@@ -14,9 +14,11 @@
 import type { LoadIn, Stage } from '../../lib/hero-motion';
 import type { Crop, CropName } from '../../lib/hero-views';
 import { ribbonMotion, type RibbonMotion } from '../../lib/ribbon-motion';
+import type { River } from '../../lib/ribbon-river';
 import type { Route } from '../../lib/ribbon-route';
 import { createField, type Field, type Frame } from './field';
-import { measurePage } from './measure';
+import type { Amounts } from '../../lib/ribbon-styles';
+import { measurePage, type PageRepos } from './measure';
 import type {
   FromWorker,
   MeasuredPage,
@@ -38,6 +40,8 @@ const LATE = 1000 / 45;
 const TOO_LATE = 1000 / 20;
 /** The threads ease into their turn and shimmer over this many seconds after the load-in. */
 const EASE_IN = 4;
+/** Once the hero is out of view its load-in runs up to this many times as fast: the ribbon is due. */
+const HURRY = 16;
 /** How long after its last move the pointer keeps pushing, in milliseconds. */
 const POINTER_REST = 900;
 /** Seconds it takes to follow the scroll, and how far behind it may ever fall, in screens. */
@@ -45,6 +49,14 @@ const FOLLOW = 0.075;
 const BEHIND = 0.12;
 /** A ring in a slot goes around once in this many seconds: a thread's own pace is too slow there. */
 const RING_TURN = 80;
+/** Seconds it takes one style to turn into another, to change what hangs from the ribbon, to bloom. */
+const CHANGE = 0.35;
+const SWAP = 0.18;
+const BLOOM = 0.5;
+/** The current's light: pulses a second at rest, and how many more per screen scrolled in a second. */
+const PULSES = { rest: 0.26, scroll: 0.55, most: 3 };
+/** The lily is fetched once its card is this many screens away. */
+const CARD_NEAR = 1.5;
 /** Canvas above and below the screen, in CSS pixels, for what scrolls in between two frames. */
 const MARGIN = 96;
 
@@ -54,14 +66,25 @@ export interface RibbonOptions {
   archive: string;
   /** What the poster shows, from the page: see page.ts for why it isn't imported. */
   crops: Record<CropName, Crop>;
-  /** Index into the dataset's repos per case study. */
-  repos: Record<string, number>;
+  repos: PageRepos;
+  /** The lily's file, and the case study it belongs to. */
+  lily: { url: string; slot: string };
+  look: Look;
   onChange: (state: { moving: boolean; paused: boolean }) => void;
+}
+
+/** What the visitor has chosen. */
+export interface Look {
+  style: Amounts;
+  /** Threads of private repos curl up into small loops. */
+  asides: boolean;
+  lily: boolean;
 }
 
 const root = document.documentElement;
 
-function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
+function start(options: RibbonOptions) {
+  const { page, archive, crops, repos, onChange } = options;
   const layer = page.querySelector<HTMLElement>('[data-ribbon]')!;
   const picture = page.querySelector<HTMLElement>('.comp-poster')!;
   const poster = picture.querySelector('img')!;
@@ -105,12 +128,14 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
   let band: RibbonField['band'] = [0, 1];
   let load: LoadIn | undefined;
   let route: Route | undefined;
+  /** Worked out when it is first asked for, and again for every new route. */
+  let river: River | undefined;
   let motion: RibbonMotion | undefined;
   let { stage, eye } = measureEye();
   let closing: MeasuredPage['closing'] | undefined;
   let frame: Frame;
   /** What is waited for: only the answer to the latest question counts. */
-  const asked = { load: 0, route: 0 };
+  const asked = { load: 0, route: 0, river: 0 };
   let level = 0;
   let strikes = 0;
   let paused = false;
@@ -126,6 +151,19 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
   let pose = new Float32Array(0);
   let wind = new Float32Array(0);
   let closed = new Float32Array(0);
+  /** Rows of the list under the case studies, by thread. */
+  let rows: { y: number; threads: number[] }[] = [];
+  let view = window.innerHeight;
+
+  let { look } = options;
+  const style = { ...look.style };
+  /** Whether the small loops are there, whether the ribbon has come apart, and how visible the canvas is while either changes. */
+  let hanging = { asides: look.asides, river: false };
+  let shown = 1;
+  let lilyIs: 'missing' | 'asked' | 'here' = 'missing';
+  let grown = look.lily ? 1 : 0;
+  let flow = 0;
+  let surge = 0;
 
   let pointer: { x: number; y: number; moved: number } | undefined;
   let felt: [number, number] | undefined;
@@ -154,6 +192,22 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
       wind.set([at.out, at.wound, at.lean, at.even], i * 4);
       closed[i] = at.closed;
     });
+    // The thread of the project in the middle of the screen is a little brighter.
+    for (const row of rows) {
+      const away = Math.abs(row.y - scroll - view / 2) / (0.24 * view);
+      if (away >= 1) continue;
+      const light = 0.9 * (1 - away * away * (3 - 2 * away));
+      for (const i of row.threads)
+        pose[i * 4 + 3] = Math.max(pose[i * 4 + 3], light);
+    }
+  };
+  /** How far the lily's card has come up the screen, 0 to 1, as the ring in it closes. */
+  const bloomed = () => {
+    const at = route?.loops.find(({ slot }) => slot === options.lily.slot);
+    if (!at || lilyIs !== 'here') return 0;
+    const t = (scroll + 0.66 * view - at.y) / (0.26 * view);
+    const share = Math.min(1, Math.max(0, t)) * grown;
+    return share * share * (3 - 2 * share);
   };
   const draw = () => {
     if (!field || !load || !motion) return;
@@ -175,6 +229,10 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
       wind,
       closed,
       pointer: [...(felt ?? [0, 0]), push],
+      style: [style.braid, style.current, style.burst, style.near],
+      flow,
+      surge,
+      bloom: bloomed(),
     });
   };
 
@@ -194,11 +252,48 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
     );
     // However fast the page goes by, the ribbon's ends stay off the screen.
     const most = BEHIND * window.innerHeight;
+    const before = scroll;
     scroll = Math.min(to + most, Math.max(to - most, scroll));
     scroll = ease(scroll, to, closer(FOLLOW), 0.2);
 
+    // Light only ever runs forward, and faster the faster the page goes by, in either direction.
+    // Paused it holds still, also while the page scrolls.
+    const pace = Math.abs(scroll - before) / window.innerHeight;
+    const rush = paused
+      ? 0
+      : Math.min(
+          PULSES.most,
+          (PULSES.scroll * pace) / Math.max(seconds, 0.004),
+        );
+    surge = ease(surge, rush / PULSES.most, closer(rush ? 0.12 : 0.5), 2e-3);
+    if (!paused)
+      flow =
+        (flow + seconds * (PULSES.rest * alive + surge * PULSES.most)) % 64;
+
+    for (const key of Object.keys(style) as (keyof Amounts)[])
+      style[key] = ease(style[key], look.style[key], closer(CHANGE), 4e-3);
+    grown = ease(
+      grown,
+      look.lily && lilyIs === 'here' ? 1 : 0,
+      closer(BLOOM),
+      4e-3,
+    );
+    // Loops can't come and go in view: the canvas dims, they change, and it comes back.
+    const wanted = {
+      asides: look.asides,
+      river: look.style.river > 0 && !!river,
+    };
+    const swapping =
+      hanging.asides !== wanted.asides || hanging.river !== wanted.river;
+    shown = ease(shown, swapping ? 0 : 1, closer(SWAP / 2), 0.02);
+    canvas.style.opacity = shown < 1 ? String(shown) : '';
+    if (swapping && !shown) {
+      hanging = wanted;
+      hang();
+    }
+
     const pushing = !!pointer && now - pointer.moved < POINTER_REST;
-    push = ease(push, pushing ? 1 : 0, closer(pushing ? 0.15 : 0.7), 1e-3);
+    push = ease(push, pushing ? 1 : 0, closer(pushing ? 0.15 : 0.7), 0.01);
     if (pushing) settled = false;
     if (pointer) {
       const share = closer(0.09);
@@ -214,6 +309,41 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
     return settled;
   };
 
+  /** Hangs the rings that are wanted from the ribbon, and works out when each thread goes where. */
+  const hang = () => {
+    if (!field || !route || !closing) return;
+    const way = { ...route, ...(hanging.river ? river : undefined) };
+    const loops = hanging.asides ? [...way.loops, ...way.asides] : way.loops;
+    field.setRiver(hanging.river ? river : undefined);
+    field.setLoops(loops);
+    motion = ribbonMotion({
+      route: { ...way, loops },
+      streams: hanging.river ? river?.threads : undefined,
+      eye,
+      closing,
+      band,
+      view: window.innerHeight,
+      most: root.scrollHeight - window.innerHeight,
+      middles: threads.map(({ middle }) => middle),
+    });
+  };
+  /** Has the river worked out, if it's wanted. Its answer waits for the next frame. */
+  const askForRiver = () => {
+    if (!field || !route || !look.style.river || asked.river === asked.route)
+      return;
+    asked.river = asked.route;
+    send({ type: 'river', id: asked.river });
+  };
+  /** Fetches the lily once its card is near. */
+  const askForLily = () => {
+    if (!look.lily || lilyIs !== 'missing') return;
+    const at = route?.loops.find(({ slot }) => slot === options.lily.slot);
+    if (!at || Math.abs(at.y - scroll - view / 2) > CARD_NEAR * view) return;
+    lilyIs = 'asked';
+    const url = new URL(options.lily.url, location.href).href;
+    send({ type: 'lily', url, repo: repos.slots[options.lily.slot] });
+  };
+
   const step = (now: number) => {
     raf = requestAnimationFrame(step);
     // A long gap is a hidden tab or a stall, not time the visitor watched. The first frame can
@@ -222,7 +352,9 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
     last = now;
     if (!load || !motion) return;
     if (!paused) {
-      time += seconds;
+      const gone = Math.min(1, scroll / (0.7 * eye.bottom));
+      const hurry = HURRY * gone * gone * (3 - 2 * gone);
+      time += seconds * (time < load.length ? 1 + hurry : 1);
       const since = Math.min(1, Math.max(0, time - load.length) / EASE_IN);
       alive = since * since * (3 - 2 * since);
       clock += seconds * alive;
@@ -232,6 +364,7 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
       });
     }
     const settled = follow(now, seconds);
+    askForLily();
     draw();
     if (paused && settled) {
       cancelAnimationFrame(raf);
@@ -302,6 +435,11 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
     ({ stage, eye } = measureEye());
     const measured = measurePage(page, eye, repos);
     closing = measured.closing;
+    view = window.innerHeight;
+    rows = measured.rows.map(({ y, repos: each }) => ({
+      y,
+      threads: threads.flatMap(({ repo }, i) => (each.includes(repo) ? i : [])),
+    }));
     fit();
     if (!field) return;
     asked.route++;
@@ -338,20 +476,25 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
   worker.addEventListener('message', ({ data }: MessageEvent<FromWorker>) => {
     if (data.type === 'field') return begin(data.field);
     if (!field) return;
+    if (data.type === 'lily') {
+      field.setLily(data.lily);
+      lilyIs = 'here';
+      return run();
+    }
     if (data.type === 'route') {
       if (data.id !== asked.route) return;
       route = data.route;
+      river = undefined;
+      hanging.river = false;
       field.setRoute(route, frame);
-      motion = ribbonMotion({
-        route,
-        eye,
-        closing: closing!,
-        band,
-        view: window.innerHeight,
-        most: root.scrollHeight - window.innerHeight,
-        middles: threads.map(({ middle }) => middle),
-      });
+      askForRiver();
+      hang();
       return ready();
+    }
+    if (data.type === 'river') {
+      if (data.id !== asked.route) return;
+      river = data.river;
+      return run();
     }
     if (data.id !== asked.load) return;
     load = data.load;
@@ -371,6 +514,7 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
     (event) => {
       event.preventDefault();
       field = undefined;
+      lilyIs = 'missing';
       run();
       showPoster();
     },
@@ -413,6 +557,11 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
   prepare();
   return {
     stop,
+    choose(next: Look) {
+      look = next;
+      askForRiver();
+      run();
+    },
     togglePause() {
       paused = !paused;
       run();
@@ -429,5 +578,11 @@ export function ribbon(options: RibbonOptions) {
     running?.stop();
     running = reduced.matches ? undefined : start(options);
   });
-  return { togglePause: () => running?.togglePause() };
+  return {
+    togglePause: () => running?.togglePause(),
+    choose(look: Look) {
+      options.look = look;
+      running?.choose(look);
+    },
+  };
 }

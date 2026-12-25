@@ -6,13 +6,23 @@ import type { MeasuredPage } from './messages';
 /** What a line of text doesn't cover: the box around a chip or button, a list's bullet. */
 const BOXES = '.button, .tag-list > li, .cert-mark, .experience-role li';
 
-/** Not part of the page's flow, or not seen: the menu and the pause button stay over the ribbon. */
-const APART = '.site-header, [data-pause], .sr-only, script, style';
+/** Not part of the page's flow, or not seen: the menu and the lab's controls stay over the ribbon. */
+const APART = '.site-header, [data-controls], .sr-only, script, style';
+
+/** Which repos the page is about, as indexes into the dataset's. */
+export interface PageRepos {
+  /** Per case study. */
+  slots: Record<string, number>;
+  /** Per row of the list under the case studies, in order. */
+  rows: number[][];
+  /** The ones that get a small loop. */
+  asides: number[];
+}
 
 export function measurePage(
   page: HTMLElement,
   eye: MeasuredPage['eye'],
-  repos: Record<string, number>,
+  { slots, asides, rows }: PageRepos,
 ): MeasuredPage {
   const { scrollX, scrollY } = window;
   const box = ({ x, y, width, height }: DOMRect): Box => ({
@@ -52,6 +62,7 @@ export function measurePage(
   return {
     width: document.documentElement.clientWidth,
     height: document.documentElement.scrollHeight,
+    view: window.innerHeight,
     eye,
     closing: {
       ...center,
@@ -63,9 +74,14 @@ export function measurePage(
       (slot) => ({
         ...box(slot.getBoundingClientRect()),
         id: slot.dataset.poster!,
-        repo: repos[slot.dataset.poster!],
+        repo: slots[slot.dataset.poster!],
       }),
     ),
+    asides,
+    rows: [...page.querySelectorAll('.other-item')].map((row, i) => {
+      const { y, height } = box(row.getBoundingClientRect());
+      return { y: y + height / 2, repos: rows[i] ?? [] };
+    }),
     sections: [...page.querySelectorAll('section[id]')]
       .filter(({ id }) => id !== 'top')
       .map((section) => {

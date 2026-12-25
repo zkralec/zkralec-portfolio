@@ -29,7 +29,9 @@ const ramp = (value: number) => {
 };
 
 export interface MotionInput {
-  route: Route;
+  route: Pick<Route, 'points' | 'count' | 'step' | 'exit' | 'entry' | 'loops'>;
+  /** Where the threads are if each has a way of its own: see River in ribbon-river.ts. */
+  streams?: Float32Array;
   /** The Eye's radius and where its picture ends, in CSS pixels. */
   eye: { radius: number; bottom: number };
   closing: { radius: number; hole: number };
@@ -72,8 +74,12 @@ const WIND = 0.74;
 const GRID = 8;
 
 /** The first and the last bit of the route a thread has to cover, evened out into steady speeds. */
-function body({ route, view, most }: MotionInput) {
-  const { points, count, step } = route;
+function body(
+  { route, view, most }: MotionInput,
+  /** How far down the page the route is at a sample. */
+  y: (sample: number) => number,
+) {
+  const { count, step } = route;
   const reach = 0.5 * view;
   const steps = Math.ceil((most + 2 * reach) / GRID) + 1;
   const first = new Float64Array(steps);
@@ -83,18 +89,13 @@ function body({ route, view, most }: MotionInput) {
   let i = 0;
   for (let k = 0; k < steps; k++) {
     const scroll = k * GRID - reach;
-    while (
-      i < count - 1 &&
-      points[i * 2 + 1] < scroll - (REACH.behind + 0.5) * view
-    )
-      i++;
+    while (i < count - 1 && y(i) < scroll - (REACH.behind + 0.5) * view) i++;
     first[k] = i * step;
   }
   i = count - 1;
   for (let k = steps - 1; k >= 0; k--) {
     const scroll = k * GRID - reach;
-    while (i > 0 && points[i * 2 + 1] > scroll + (REACH.ahead + 0.5) * view)
-      i--;
+    while (i > 0 && y(i) > scroll + (REACH.ahead + 0.5) * view) i--;
     last[k] = i * step;
   }
   const half = Math.round(reach / 2 / GRID);
@@ -127,8 +128,12 @@ const turnOf = (radius: number, across: number, { inner, outer }: End) => {
 };
 
 export function ribbonMotion(input: MotionInput) {
-  const { route, eye, closing, band, view, most, middles } = input;
-  const { first, last } = body(input);
+  const { route, streams, eye, closing, band, view, most, middles } = input;
+  const { points, count } = route;
+  const ribbon = body(input, (i) => points[i * 2 + 1]);
+  const bodies = middles.map((_, k) =>
+    streams ? body(input, (i) => streams[(k * count + i) * 4 + 1]) : ribbon,
+  );
   const end = (route.count - 1) * route.step;
   const loops = new Map<number, Loop>(
     route.loops.map((loop) => [loop.ring, loop]),
@@ -157,6 +162,7 @@ export function ribbonMotion(input: MotionInput) {
   /** Without its loop, if it has one. */
   const free = (thread: number, scroll: number) => {
     const { place, turn, closingTurn } = threads[thread];
+    const { first, last } = bodies[thread];
     const starts = lead * (1 - place);
     const out = ramp((scroll - starts) / (emptyBy - lead));
     const windStarts = windFrom + lag * place;
@@ -203,8 +209,9 @@ export function ribbonMotion(input: MotionInput) {
       const outer = loop.radius + loop.band / 2;
       // It winds up as its card comes into view, and lets go once the ring has left the screen.
       const winds = loop.y - outer - 0.9 * view;
-      const winding = smooth((scroll - winds) / (loop.y - 0.56 * view - winds));
-      const leaves = smooth((scroll - loop.y - outer) / (0.7 * view));
+      const winding = smooth((scroll - winds) / (loop.y - 0.62 * view - winds));
+      const letsGo = Math.min(0.7, 0.25 + (0.5 * around) / view) * view;
+      const leaves = smooth((scroll - loop.y - outer) / letsGo);
       let head = Math.min(base.head, loop.at) + winding * around;
       let tail = mix(base.tail, loop.at, winding);
       let closed = smooth(20 * winding - 19);

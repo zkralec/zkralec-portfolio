@@ -27,7 +27,13 @@ import {
   getTechStack,
   getWork,
 } from '../../lib/content';
+import lilyFile from '../../assets/lab/artata-lily.bin?url';
+import stillArtata from '../../assets/lab/still-artata.webp';
+import stillChesapeake from '../../assets/lab/still-chesapeake-community-connect.webp';
+import stillClosing from '../../assets/lab/still-closing.webp';
+import stillTriage from '../../assets/lab/still-ticket-triage.webp';
 import { views } from '../../lib/hero-views';
+import { styleNames, styles } from '../../lib/ribbon-styles';
 
 const profile = await getProfile();
 const work = await getWork();
@@ -36,16 +42,37 @@ const experience = await getExperience();
 const techStack = await getTechStack();
 const { commits, particles } = dataset.totals;
 
-/** Index into the dataset's repos per case study. One without a repo has no thread. */
-const known: { name?: string; label?: string }[] = dataset.repos;
-const repos = Object.fromEntries(
-  work.flatMap(({ id, data }) => {
-    const index = known.findIndex(({ name, label }) =>
-      data.repos.some((ref) => ref === name || ref === label),
-    );
-    return index < 0 ? [] : [[id, index]];
-  }),
-);
+const known: { name?: string; label?: string; private?: boolean }[] =
+  dataset.repos;
+const indexesOf = (refs: string[]) =>
+  known.flatMap(({ name, label }, index) =>
+    refs.some((ref) => ref === name || ref === label) ? [index] : [],
+  );
+/** Indexes into the dataset's repos. Work without a repo there has no thread. */
+const repos = {
+  slots: Object.fromEntries(
+    work.flatMap(({ id, data }) =>
+      indexesOf(data.repos)
+        .slice(0, 1)
+        .map((index) => [id, index]),
+    ),
+  ),
+  rows: otherWork.map((item) => indexesOf(item.repos)),
+  // Private repos the dataset has no name for. The page doesn't either.
+  asides: known.flatMap((repo, index) =>
+    repo.private && !repo.label ? [index] : [],
+  ),
+};
+/** What the page shows where it can't move (scripts/poster/stills.ts). Fetched only there. */
+const stills = {
+  artata: stillArtata,
+  triage: stillTriage,
+  chesapeake: stillChesapeake,
+  closing: stillClosing,
+};
+const stillUrls = Object.entries(stills)
+  .map(([name, { src }]) => `--still-${name}: url("${src}")`)
+  .join('; ');
 ---
 
 <BaseLayout
@@ -59,6 +86,8 @@ const repos = Object.fromEntries(
     data-ribbon-page
     data-crops={JSON.stringify(views.eye)}
     data-repos={JSON.stringify(repos)}
+    data-lily={lilyFile}
+    style={stillUrls}
   >
     <div class="ribbon-layer" data-ribbon aria-hidden="true">
       <i></i>
@@ -95,7 +124,40 @@ const repos = Object.fromEntries(
         <ClosingEye slot="links" links={profile.contactLinks} />
       </Contact>
     </main>
-    <div class="controls">
+    <div class="controls" data-controls>
+      <details class="lab" data-lab>
+        <summary>
+          <span class="sr-only">Ribbon style: </span>
+          <span data-chosen>{styles.mix.name}</span>
+        </summary>
+        <form>
+          <fieldset>
+            <legend>Ribbon style</legend>
+            {styleNames.map((name) => (
+              <label>
+                <input
+                  type="radio"
+                  name="style"
+                  value={name}
+                  checked={name === 'mix'}
+                />
+                {styles[name].name}
+              </label>
+            ))}
+          </fieldset>
+          <fieldset>
+            <legend>Threads</legend>
+            <label>
+              <input type="checkbox" name="private" />
+              Private repos
+            </label>
+            <label>
+              <input type="checkbox" name="lily" />
+              Lily
+            </label>
+          </fieldset>
+        </form>
+      </details>
       <button class="pause" type="button" data-pause>
         Pause motion
       </button>
@@ -148,6 +210,38 @@ const repos = Object.fromEntries(
     background: transparent;
   }
 
+  /* Where nothing moves, each slot has a picture of its ring and the closing Eye is one too. The
+     canvas is about to draw them as soon as data-motion is set, so then they aren't even fetched. */
+  :global(html:not([data-motion]))
+    .ribbon-page
+    :global([data-poster='artata']) {
+    background-image: var(--still-artata);
+  }
+  :global(html:not([data-motion]))
+    .ribbon-page
+    :global([data-poster='ticket-triage']) {
+    background-image: var(--still-triage);
+  }
+  :global(html:not([data-motion]))
+    .ribbon-page
+    :global([data-poster='chesapeake-community-connect']) {
+    background-image: var(--still-chesapeake);
+  }
+  :global(html:not([data-motion])) .ribbon-page :global([data-poster]) {
+    background-color: transparent;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: auto 76%;
+  }
+  :global(html:not([data-motion])) .ribbon-page :global([data-closing]) {
+    border-radius: var(--radius-round);
+    background: var(--still-closing) center / contain no-repeat;
+  }
+
+  /* What gets the focus scrolls clear of the buttons at the bottom of the screen. */
+  :global(html) {
+    scroll-padding-bottom: calc(var(--target-min) + 2 * var(--spacing-4));
+  }
   /* In reach wherever the page is scrolled to: the ribbon moves on every part of it. At the end of the
      page it stays above the footer, whose last link it would cover. It takes no room of its own. */
   .controls {
@@ -173,11 +267,86 @@ const repos = Object.fromEntries(
   .pause:hover {
     color: var(--color-text);
   }
-  :global(html:not([data-motion='on'])) .pause {
+  /* The lab's own controls. Closed they are one button, so they cover little of the page. */
+  .lab {
+    position: absolute;
+    left: var(--spacing-4);
+    bottom: var(--spacing-4);
+    border: var(--border-width) solid var(--color-rule);
+    border-radius: var(--radius-control);
+    background: var(--color-graphite-1);
+    color: var(--color-text-2);
+    font-size: var(--text-small);
+  }
+  .lab summary {
+    display: flex;
+    align-items: center;
+    min-height: var(--target-min);
+    padding-inline: var(--spacing-4);
+    font-weight: 500;
+    cursor: pointer;
+    list-style: none;
+    transition: color var(--duration-quick) var(--ease-standard);
+  }
+  .lab summary::-webkit-details-marker {
+    display: none;
+  }
+  .lab summary:hover {
+    color: var(--color-text);
+  }
+  /* The panel opens upward: the button stays under the finger. */
+  .lab[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  .lab form {
+    position: absolute;
+    left: calc(-1 * var(--border-width));
+    bottom: calc(100% + var(--spacing-2));
+    display: grid;
+    gap: var(--spacing-3);
+    width: max-content;
+    padding: var(--spacing-4);
+    border: var(--border-width) solid var(--color-rule);
+    border-radius: var(--radius-control);
+    background: var(--color-graphite-1);
+  }
+  .lab fieldset {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .lab legend {
+    padding: 0;
+    color: var(--color-text);
+    font-weight: 600;
+  }
+  .lab label {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    min-height: 2rem;
+    cursor: pointer;
+  }
+  .lab label:hover,
+  .lab label:has(:checked) {
+    color: var(--color-text);
+  }
+  .lab input {
+    accent-color: var(--color-action);
+  }
+  @media (pointer: coarse) {
+    .lab label {
+      min-height: var(--target-min);
+    }
+  }
+
+  :global(html:not([data-motion='on'])) .controls > * {
     visibility: hidden;
   }
   @media (prefers-reduced-motion: reduce) {
-    .pause {
+    .controls > * {
       display: none;
     }
   }
