@@ -46,6 +46,8 @@ export function wordsFor({ names, languages, rows }: ReadingsFile, at: number) {
 const GAP = 28;
 /** And under the first stretch, on a phone and on anything wider: the years are in between. As in instrument.astro. */
 const BELOW = [58, 81];
+/** Over how many pixels it goes from waiting there to following the light. */
+const SOFT = 40;
 
 export interface Light {
   path: Path;
@@ -117,7 +119,7 @@ export function createReading(stage: HTMLElement) {
         x: x - half - GAP - size.width,
         y: y - scroll - size.height / 2,
       };
-      const { model, slot, staff } = places;
+      const { model, slot, staff, index } = places;
       const floor = Math.max(y + half, staff.y + staff.height);
       const under = { x, y: floor + BELOW[width < 768 ? 0 : 1] - scroll };
       const home = { x: slot.x, y: slot.y - scroll };
@@ -135,13 +137,20 @@ export function createReading(stage: HTMLElement) {
         // goes out here and comes up there: on a way between the two it would cross that text.
         const joins = (1.25 * view - home.y) / (0.35 * view);
         const joined = joins > 0.5;
+        // It never rises to the years: it waits below them until the light has come down to it.
+        const lowest = staff.y + staff.height + BELOW[1] - scroll;
+        const beyond = mix(under.y, beside.y, turned) - lowest;
+        const down = lowest + (beyond + Math.hypot(beyond, SOFT)) / 2;
         at.x = joined ? home.x : mix(under.x, beside.x, turned);
-        at.y = joined ? home.y : mix(under.y, beside.y, turned);
+        at.y = joined ? home.y : mix(under.y, down, turned);
         // And it is gone before the flower gets to where it was.
         const flower = model.y + 0.08 * model.height - scroll;
+        // As the page opens, the light passes over the chapters first. The readout waits beside them.
+        const past = (x - index.x - index.width) / GAP;
         there = joined
           ? smooth(2 * joins - 1)
           : Math.min(
+              smooth(past - 0.5),
               smooth(1 - 2 * joins),
               smooth((flower - at.y - size.height) / 90),
             );

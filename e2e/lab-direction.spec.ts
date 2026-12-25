@@ -365,6 +365,69 @@ test('the readout says what the commit under the light was', async ({
   expect(seen.size).toBeGreaterThan(3);
 });
 
+for (const [width, height] of [
+  [768, 1024],
+  [1280, 800],
+])
+  test(`the readout never stands on other text at ${width} px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto('/lab/direction/instrument/', {
+      waitUntil: 'domcontentloaded',
+    });
+    // Frame by frame while the light comes in, and then all the way to Artata.
+    const { frames, crossed } = await page.evaluate(
+      () =>
+        new Promise<{ frames: number; crossed: string[] }>((done) => {
+          const readout =
+            document.querySelector<HTMLElement>('[data-reading]')!;
+          const boxes = (element: Element) => {
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            return [...range.getClientRects()];
+          };
+          const others = [
+            ...document.querySelectorAll('main :is(a, p, figcaption, span)'),
+          ].filter((each) => !readout.contains(each));
+          const crossed = new Set<string>();
+          const start = performance.now();
+          let frames = 0;
+          const step = () => {
+            const seconds = (performance.now() - start) / 1000;
+            const to = document.querySelector('#artata') as HTMLElement;
+            if (seconds > 3)
+              window.scrollTo({
+                top: ((seconds - 3) / 4) * to.offsetTop,
+                behavior: 'instant',
+              });
+            if (Number(getComputedStyle(readout).opacity) > 0.2) {
+              frames++;
+              const own = boxes(readout);
+              for (const other of others)
+                if (
+                  boxes(other).some((a) =>
+                    own.some(
+                      (b) =>
+                        a.left < b.right &&
+                        b.left < a.right &&
+                        a.top < b.bottom - 2 &&
+                        b.top < a.bottom - 2,
+                    ),
+                  )
+                )
+                  crossed.add(other.textContent!.trim());
+            }
+            if (seconds < 7) requestAnimationFrame(step);
+            else done({ frames, crossed: [...crossed] });
+          };
+          requestAnimationFrame(step);
+        }),
+    );
+    expect(frames).toBeGreaterThan(30);
+    expect(crossed).toEqual([]);
+  });
+
 // The ribbon as it runs through the pages as they are laid out. On /lab/ribbon the sharpest bend was 8 px
 // on a desktop and 11 px on a phone.
 const sizes = [

@@ -83,7 +83,7 @@ const words = wordsFor(
           <Still stills={posters.instrument} />
         </div>
       </figure>
-      <nav aria-label="Chapters" class="index">
+      <nav aria-label="Chapters" class="index" data-place="index">
         <ul>
           {chapters.map(({ name, anchor, period }) => (
             <li>
@@ -548,8 +548,18 @@ const words = wordsFor(
   }
   /* The readout stands right beside the chapters here, so only one of them has dates. */
   @media (max-width: 63.9375rem) {
+    .index {
+      width: max-content;
+    }
     .index .when {
       display: none;
+    }
+  }
+  /* The light comes in from the left, and the readout with it: the script shows it once it's past the
+     chapters. On a phone it's in its place from the start. */
+  @media (min-width: 48rem) {
+    :global(html[data-motion]) .reading {
+      opacity: 0;
     }
   }
   @media (max-width: 47.9375rem) {
