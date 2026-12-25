@@ -1,0 +1,207 @@
+---
+/**
+ * /lab/ribbon: the whole home page, with the hero's Eye unrolling into a ribbon that swims down it as
+ * you scroll. At each case study with a repo in commits.json that repo's thread curls up into a ring
+ * in the card's poster slot. Not linked from anywhere, not in sitemap.xml, and noindex.
+ *
+ * The sections are the home page's own. What differs is one canvas behind them
+ * (src/scripts/ribbon), and that the page's plates let it show through while it is on.
+ */
+import dataset from '../../data/commits.json';
+import HeroComposition from '../../components/hero/HeroComposition.astro';
+import MotionGate from '../../components/hero/MotionGate.astro';
+import Contact from '../../components/sections/Contact.astro';
+import Education from '../../components/sections/Education.astro';
+import Experience from '../../components/sections/Experience.astro';
+import Footer from '../../components/sections/Footer.astro';
+import OtherWork from '../../components/sections/OtherWork.astro';
+import TechStack from '../../components/sections/TechStack.astro';
+import WorkCards from '../../components/sections/WorkCards.astro';
+import SiteNav from '../../components/ui/SiteNav.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+  getExperience,
+  getOtherWork,
+  getProfile,
+  getTechStack,
+  getWork,
+} from '../../lib/content';
+import { views } from '../../lib/hero-views';
+
+const profile = await getProfile();
+const work = await getWork();
+const otherWork = await getOtherWork();
+const experience = await getExperience();
+const techStack = await getTechStack();
+const { commits, particles } = dataset.totals;
+
+/** Index into the dataset's repos per case study. One without a repo has no thread. */
+const known: { name?: string; label?: string }[] = dataset.repos;
+const repos = Object.fromEntries(
+  work.flatMap(({ id, data }) => {
+    const index = known.findIndex(({ name, label }) =>
+      data.repos.some((ref) => ref === name || ref === label),
+    );
+    return index < 0 ? [] : [[id, index]];
+  }),
+);
+---
+
+<BaseLayout
+  title="Ribbon | Lab | Zachary Kralec"
+  description="The home page with its hero unrolling into a ribbon that swims down the page."
+  noindex
+>
+  <MotionGate slot="head" />
+  <div
+    class="app-shell ribbon-page"
+    data-ribbon-page
+    data-crops={JSON.stringify(views.eye)}
+    data-repos={JSON.stringify(repos)}
+  >
+    <div class="ribbon-layer" data-ribbon aria-hidden="true">
+      <i></i>
+    </div>
+    <SiteNav items={profile.nav} />
+    <main id="main-content" tabindex="-1">
+      <section id="top" aria-labelledby="intro-title" tabindex="-1">
+        <HeroComposition
+          hero={profile.hero}
+          links={profile.contactLinks}
+          resume={profile.resume}
+          commits={commits}
+          lines={particles}
+          headingId="intro-title"
+        />
+        <div class="container intro">
+          <p class="intro-text">{profile.hero.description}</p>
+          <dl>
+            {profile.heroNotes.map((note) => (
+              <div>
+                <dt>{note.label}</dt>
+                <dd>{note.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+      <WorkCards work={work} />
+      <OtherWork items={otherWork} />
+      <Experience roles={experience} />
+      <Education education={profile.education} />
+      <TechStack categories={techStack} certification={profile.certification} />
+      <Contact links={profile.contactLinks} resume={profile.resume} />
+    </main>
+    <Footer />
+    <button class="pause" type="button" data-pause>
+      Pause motion
+    </button>
+  </div>
+</BaseLayout>
+
+<script>
+  import '../../scripts/ribbon/page';
+</script>
+
+<style>
+  .ribbon-page {
+    position: relative;
+  }
+  .ribbon-page > :global(main),
+  .ribbon-page > :global(footer) {
+    position: relative;
+    z-index: var(--layer-content);
+  }
+  /* As tall as the page, and it clips the canvas, so the canvas can't make the page any longer. */
+  .ribbon-layer {
+    position: absolute;
+    inset: 0;
+    z-index: var(--layer-field);
+    overflow: clip;
+    pointer-events: none;
+  }
+  /* The height of the screen without a phone's address bar, for the script to read. */
+  .ribbon-layer i {
+    position: absolute;
+    height: 100lvh;
+    visibility: hidden;
+  }
+  .ribbon-layer :global(canvas) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    will-change: transform;
+  }
+
+  /* The ribbon passes behind these. Without it they keep the look they have on the home page. */
+  .ribbon-page :global(.comp) {
+    background: transparent;
+  }
+  :global(html[data-motion='on']) .ribbon-page :global(.poster-slot) {
+    background: transparent;
+  }
+
+  /* In reach wherever the page is scrolled to: the ribbon moves on every part of it. */
+  .pause {
+    position: fixed;
+    right: var(--spacing-4);
+    bottom: var(--spacing-4);
+    z-index: var(--layer-header);
+    min-height: var(--target-min);
+    padding-inline: var(--spacing-4);
+    border: var(--border-width) solid var(--color-rule);
+    border-radius: var(--radius-control);
+    background: var(--color-graphite-1);
+    color: var(--color-text-2);
+    font-size: var(--text-small);
+    font-weight: 500;
+    transition: color var(--duration-quick) var(--ease-standard);
+  }
+  .pause:hover {
+    color: var(--color-text);
+  }
+  :global(html:not([data-motion='on'])) .pause {
+    visibility: hidden;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pause {
+      display: none;
+    }
+  }
+
+  /* The introduction, as in components/sections/Hero.astro, which brings the home page's script. */
+  .intro {
+    display: grid;
+    gap: var(--spacing-6);
+    padding-block: var(--spacing-8) var(--spacing-section);
+  }
+  .intro-text {
+    max-width: var(--container-measure);
+    color: var(--color-text);
+    font-size: var(--text-lead);
+    line-height: var(--leading-lead);
+    text-wrap: pretty;
+  }
+  dl {
+    display: grid;
+    gap: var(--spacing-4);
+    margin: 0;
+  }
+  dt {
+    color: var(--color-text);
+    font-size: var(--text-small);
+    font-weight: 600;
+  }
+  dd {
+    margin: 0;
+    color: var(--color-text-2);
+    font-size: var(--text-small);
+  }
+  @media (min-width: 64rem) {
+    .intro {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+      column-gap: var(--spacing-8);
+    }
+  }
+</style>
