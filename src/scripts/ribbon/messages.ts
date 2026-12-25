@@ -31,12 +31,14 @@ export interface RibbonField {
   stars: ParticleSet;
   threads: Thread[];
   paint: PaintStyle;
+  /** A line's diameter, in disc radii. */
+  line: number;
   /** The disc's hole and rim, in disc radii. */
   band: [number, number];
 }
 
 /** The page as it was measured. Slots name a repo; the worker knows which thread that is. */
-export interface MeasuredPage extends Omit<PageLayout, 'slots'> {
+export interface MeasuredPage extends Omit<PageLayout, 'slots' | 'band'> {
   slots: (Box & Pick<Slot, 'id'> & { repo?: number })[];
 }
 

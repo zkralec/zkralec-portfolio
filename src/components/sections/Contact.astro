@@ -1,4 +1,8 @@
 ---
+/**
+ * Contact. The `links` slot takes the place of the list of links: /lab/ribbon puts them in the
+ * middle of its closing Eye.
+ */
 import type { Profile } from '../../lib/content';
 import Arrow from '../ui/Arrow.astro';
 import Reveal from '../ui/Reveal.astro';
@@ -37,22 +41,24 @@ const { links, resume } = Astro.props;
         </p>
       )}
     </Reveal>
-    <Reveal class="contact-links">
-      {links.map((link) => {
-        const external = link.href.startsWith('http');
-        return (
-          <a
-            href={link.href}
-            target={external ? '_blank' : undefined}
-            rel={external ? 'noreferrer' : undefined}
-          >
-            <span class="small-label">{link.label}</span>
-            <span>{link.value}</span>
-            {external && <Arrow direction="up-right" />}
-            {external && <span class="sr-only"> (opens in a new tab)</span>}
-          </a>
-        );
-      })}
-    </Reveal>
+    <slot name="links">
+      <Reveal class="contact-links">
+        {links.map((link) => {
+          const external = link.href.startsWith('http');
+          return (
+            <a
+              href={link.href}
+              target={external ? '_blank' : undefined}
+              rel={external ? 'noreferrer' : undefined}
+            >
+              <span class="small-label">{link.label}</span>
+              <span>{link.value}</span>
+              {external && <Arrow direction="up-right" />}
+              {external && <span class="sr-only"> (opens in a new tab)</span>}
+            </a>
+          );
+        })}
+      </Reveal>
+    </slot>
   </div>
 </section>

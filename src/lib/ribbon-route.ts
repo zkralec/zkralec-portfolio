@@ -6,6 +6,10 @@
  * The curve is made in three steps. A few waypoints say which side of the text to pass and how far
  * to lean out; a smooth spline goes through them; then the curve is relaxed like a bent strip of
  * steel while every line of text and every ring pushes it away. Its width is whatever room is left.
+ *
+ * It starts at the right side of the Eye and ends at the right side of the closing Eye at Contact,
+ * where rings that turn clockwise move straight down. There the ribbon is as wide as the rings are,
+ * so each thread leaves its own ring, and enters its own, without a bend.
  */
 
 export interface Box {
@@ -34,6 +38,10 @@ export interface PageLayout {
   height: number;
   /** The Eye: its center and radius, and where its picture ends. */
   eye: { x: number; y: number; radius: number; bottom: number };
+  /** The Eye's hole and rim, in disc radii. */
+  band: [number, number];
+  /** The Eye at Contact: its center, its radius, and its hole in disc radii. */
+  closing: { x: number; y: number; radius: number; hole: number };
   /** Every line of text, every chip and every button. */
   text: Box[];
   slots: Slot[];
@@ -66,16 +74,29 @@ export interface Loop {
   spread: number[];
 }
 
+/** One end of the route, inside an Eye. */
+export interface End {
+  /** How long it is, in CSS pixels along the route. */
+  length: number;
+  /** How far under or over the Eye's center the innermost and the outermost thread pass. */
+  inner: number;
+  outer: number;
+}
+
 export interface Route {
   /** Length along the curve between two samples. */
   step: number;
   count: number;
   /** x and y per sample. */
   points: Float32Array;
+  /** Per sample, the way from the middle of the ribbon to its left edge, as x and y. */
+  sides: Float32Array;
   /** Half the ribbon's width per sample. */
   half: Float32Array;
-  /** How far along the Eye's lowest point is: the ribbon unrolls from there. */
-  lowest: number;
+  /** Per sample: 0 where threads lie as they do in an Eye, 1 where they are a ribbon. */
+  ease: Float32Array;
+  exit: End;
+  entry: End;
   loops: Loop[];
   /** The least space the ribbon's edge leaves to any text. */
   clearance: number;
@@ -211,7 +232,7 @@ function surroundings(layout: PageLayout) {
 const LEAN = 0.62;
 
 function plan(layout: PageLayout) {
-  const { width, eye } = layout;
+  const { width, eye, closing } = layout;
   const sizes = sizesFor(width);
   const { half, clear, gap, bend } = sizes;
   const around = surroundings(layout);
@@ -268,21 +289,17 @@ function plan(layout: PageLayout) {
     way.push([at(0.8), middle + swing * (0.3 + 0.5 * next()), 'free']);
   };
 
-  // Out of the Eye: in from the right, under the headline, and down past the introduction.
+  // Out of the Eye: under the headline, as low as the caption allows, and down past the introduction.
   const links = around.above(eye.bottom - 1);
   const caption = around.below(eye.bottom - 1);
-  const shelf = clamp(
+  const shelf = Math.max(
     (links + caption) / 2,
-    links + clear + half,
-    Math.max(links + clear + half, caption - clear - half),
+    caption - clear - half * WIDEST - 4,
   );
-  const loose = Math.max(0, (caption - links) / 2 - clear - half);
   way.push(
-    [width + 0.16 * width + 60, shelf - 1.1 * loose - 0.5 * half],
-    [0.93 * width, shelf - 0.5 * loose],
-    [0.74 * width, shelf + 0.6 * loose],
     [eye.x, shelf],
-    [0.24 * width, shelf - 0.1 * half],
+    [eye.x - 0.07 * width, shelf],
+    [0.22 * width, shelf],
     [0.075 * width, shelf + 1.9 * half],
   );
 
@@ -355,16 +372,102 @@ function plan(layout: PageLayout) {
   }
 
   // Through the gap above Other work, then down its right side.
-  const other = layout.sections.find(({ id }) => id === 'other-work');
-  const experience = layout.sections.find(({ id }) => id === 'experience');
+  const section = (id: string) =>
+    layout.sections.find((each) => each.id === id);
+  const other = section('other-work');
+  const experience = section('experience');
+  const contact = section('contact');
+  /** The gap in the text around a height, or none if it's too low to swim through. */
+  const gapAt = (y: number) => [around.above(y), around.below(y)] as const;
   if (other) {
-    const top = around.above(other.y);
-    const bottom = around.below(other.y);
+    const [top, bottom] = gapAt(other.y);
     lane(side, from, top - 0.2 * bend);
     if (side === 'left') cross(true, top, bottom);
-    lane('right', bottom, experience?.y ?? layout.height);
+    from = bottom;
+    side = 'right';
   }
-  way.push([width + 2 * half, experience?.y ?? layout.height]);
+
+  // Into the closing Eye from its left: over its hole and down into the right side of its rings.
+  const over = closing.hole * closing.radius + half * WIDEST;
+  const top = closing.y - over;
+  if (experience && contact && closing.x > 0.55 * width) {
+    // Two columns: back across the page, then down the gap between them, swinging out to the left
+    // where the left one is empty.
+    const [above, below] = gapAt(experience.y);
+    lane('right', from, above - 0.1 * bend);
+    const column = Math.min(
+      ...layout.text
+        .filter((box) => box.y > experience.y && box.y < contact.y)
+        .filter((box) => box.x > 0.34 * width)
+        .map((box) => box.x),
+    );
+    const last = around.above(contact.y);
+    /** Where the left column's text ends around a height. */
+    const edge = (y: number, reach: number) =>
+      Math.max(
+        0,
+        ...layout.text
+          .filter((box) => box.y < y + reach && box.y + box.height > y - reach)
+          .map((box) => box.x + box.width)
+          .filter((end) => end < column),
+      );
+    const swing = Math.max(0, (below - above) / 2 - clear - half) * 0.8;
+    const middle = (above + below) / 2;
+    const most = column - clear - half;
+    way.push(
+      [0.9 * width, middle - swing * 0.9, 'free'],
+      [0.74 * width, middle + swing * 0.5, 'free'],
+      [column + 0.06 * width, middle - swing * 0.3, 'free'],
+    );
+    let toLeft = false;
+    let x = column;
+    for (let y = below + 0.25 * bend; y < last - 0.1 * bend;) {
+      const tall = bend * (0.75 + 0.5 * next());
+      const near = edge(y, 0.12 * bend);
+      // It leans out as far as the text around the whole bend allows, and never faster than it falls.
+      const least = Math.max(
+        Math.min(most, edge(y, 0.55 * bend) + clear + half),
+        x - 0.95 * tall,
+        most - 0.32 * width,
+      );
+      x =
+        near > most - half
+          ? (near + column) / 2
+          : toLeft
+            ? mix(least, most, 0.3 * next())
+            : mix(least, most, 0.72 + 0.28 * next());
+      way.push([x, y]);
+      toLeft = !toLeft;
+      y += tall;
+    }
+    way.push(
+      [column - 0.2 * half, mix(last, top, 0.35)],
+      [mix(column, closing.x, 0.42), top + 0.12 * half],
+    );
+  } else {
+    // One column: down one side of the text and then the other, changing sides between sections.
+    const stops = layout.sections
+      .filter(({ y }) => y > from && y <= (contact?.y ?? layout.height))
+      .map(({ y }) => gapAt(y));
+    for (const [above, below] of stops) {
+      lane(side, from, above - 0.2 * bend);
+      if (below - above > 2.4 * (half + clear)) {
+        cross(side === 'left', above, below);
+        side = side === 'left' ? 'right' : 'left';
+      }
+      from = below;
+    }
+    const before = around.above(closing.y - 0.9 * closing.radius);
+    lane(side, from, before - 0.3 * bend);
+    if (side === 'right')
+      way.push(
+        [width + half + 14, before - 0.3 * bend, 'free'],
+        [0.7 * width, before + clear + half],
+        [0.2 * width, before + clear + half],
+      );
+    way.push([closing.x - 0.8 * closing.radius, top - 0.4 * half]);
+  }
+  way.push([closing.x - 0.07 * width, top], [closing.x, top]);
 
   /**
    * Moves a point beside the text to where the ribbon has room, whatever the curve did there. Past
@@ -383,7 +486,53 @@ function plan(layout: PageLayout) {
     }
     return [side === 'left' ? Math.min(x, edge) : Math.max(x, edge), y];
   };
-  return { way, loops, sizes, shelf, beside };
+  return { way, loops, sizes, shelf, top, beside };
+}
+
+// ------------------------------------------------------------------------------ In and out of an Eye
+
+/** The ribbon is at most this much wider than usual. */
+const WIDEST = 1.07;
+
+/** How square the way out of an Eye is: 2 would be an ellipse. More keeps clear of the text inside. */
+const SQUARE = 2.6;
+
+/**
+ * A quarter turn around an Eye's center, from its right side (1, 0) to straight below it (0, 1), as
+ * shares of its two half axes. Every thread takes the same one with axes of its own, longer ones
+ * the farther out its ring is, so no two of them ever meet.
+ */
+const QUARTER: Point[] = Array.from({ length: 241 }, (_, i) => {
+  const angle = (i / 240) * (Math.PI / 2);
+  const [c, s] = [Math.cos(angle), Math.sin(angle)];
+  const r = (c ** SQUARE + s ** SQUARE) ** (-1 / SQUARE);
+  return i === 240 ? [0, 1] : [c * r, s * r];
+});
+
+/** A quarter with these half axes, by the distance along it. */
+function quarter(across: number, down: number) {
+  const lengths = [0];
+  for (let i = 1; i < QUARTER.length; i++)
+    lengths.push(
+      lengths[i - 1] +
+        Math.hypot(
+          (QUARTER[i][0] - QUARTER[i - 1][0]) * across,
+          (QUARTER[i][1] - QUARTER[i - 1][1]) * down,
+        ),
+    );
+  const length = lengths.at(-1)!;
+  return {
+    length,
+    /** The shares of both axes at a distance from the Eye's right side. */
+    at(distance: number): Point {
+      const d = clamp(distance, 0, length);
+      let i = 1;
+      while (i < lengths.length - 1 && lengths[i] < d) i++;
+      const t = (d - lengths[i - 1]) / (lengths[i] - lengths[i - 1] || 1);
+      const [a, b] = [QUARTER[i - 1], QUARTER[i]];
+      return [mix(a[0], b[0], t), mix(a[1], b[1], t)];
+    },
+  };
 }
 
 // ----------------------------------------------------------------------------------------- Curve
@@ -514,13 +663,17 @@ function obstacles(
 const ROUNDS = 100;
 const LOOK = 4;
 
-/** Bends the curve smooth while text and rings push it away. `wanted` is half its width there. */
+/**
+ * Bends the curve smooth while text and rings push it away. `wanted` is half its width there. The
+ * points before `first` and after `last` stay where they are.
+ */
 function relax(
   curve: Point[],
   wanted: (i: number) => number,
   clear: number,
   blocks: ReturnType<typeof obstacles>,
-  fixed: number,
+  first: number,
+  last: number,
 ): Point[] {
   const n = curve.length;
   const guide = Float64Array.from(curve.flat());
@@ -531,13 +684,13 @@ function relax(
   const wall = new Float64Array(n * 3);
   for (let round = 0; round < ROUNDS; round++) {
     const loose = 0.012 * (1 - round / ROUNDS);
-    for (let k = 4; k < n * 2 - 4; k++)
+    for (let k = first * 2; k <= last * 2 + 1; k++)
       moved[k] =
         (4 * (at[k - 2] + at[k + 2]) - at[k - 4] - at[k + 4] - 6 * at[k]) / 14 +
         (guide[k] - at[k]) * loose;
-    for (let k = 4; k < n * 2 - 4; k++) at[k] += moved[k];
+    for (let k = first * 2; k <= last * 2 + 1; k++) at[k] += moved[k];
     if (round % LOOK === 0)
-      for (let i = 2; i < n - 2; i++) {
+      for (let i = first; i <= last; i++) {
         const [x, y] = [at[i * 2], at[i * 2 + 1]];
         const reach = need[i] + 24;
         const near = blocks.text(x, y, reach);
@@ -548,7 +701,7 @@ function relax(
           ? -Infinity
           : near.x * x + near.y * y + need[i] - near.distance;
       }
-    for (let i = 2; i < n - 2; i++) {
+    for (let i = first; i <= last; i++) {
       const [x, y] = [at[i * 2], at[i * 2 + 1]];
       const short = wall[i * 3 + 2] - (wall[i * 3] * x + wall[i * 3 + 1] * y);
       if (short > 0) {
@@ -566,22 +719,8 @@ function relax(
         }
       }
     }
-    // The point the Eye unrolls from stays put.
-    at[fixed * 2] = guide[fixed * 2];
-    at[fixed * 2 + 1] = guide[fixed * 2 + 1];
   }
   return curve.map((_, i) => [at[i * 2], at[i * 2 + 1]]);
-}
-
-/** The point of a curve nearest to a place. */
-function nearestTo(curve: Point[], x: number, y: number) {
-  let found = 0;
-  let least = Infinity;
-  curve.forEach((point, i) => {
-    const d = Math.hypot(point[0] - x, point[1] - y);
-    if (d < least) [least, found] = [d, i];
-  });
-  return found;
 }
 
 const blur = (values: Float32Array, reach: number, times: number) => {
@@ -603,10 +742,28 @@ const blur = (values: Float32Array, reach: number, times: number) => {
 const SAMPLES = 2048;
 
 export function ribbonRoute(layout: PageLayout): Route {
-  const { way, loops, sizes, shelf, beside } = plan(layout);
+  const { eye, closing, band } = layout;
+  const { way, loops, sizes, shelf, top, beside } = plan(layout);
   const { half, clear, gap, share } = sizes;
   const step = mix(6, 11, share);
   const points = spline(way, step, beside);
+
+  // Both ends run from the middle of the rings to the middle of the ribbon.
+  const out = quarter(((band[0] + band[1]) / 2) * eye.radius, shelf - eye.y);
+  const into = quarter(
+    ((closing.hole + 1) / 2) * closing.radius,
+    closing.y - top,
+  );
+  const outMiddle = ((band[0] + band[1]) / 2) * eye.radius;
+  const intoMiddle = ((closing.hole + 1) / 2) * closing.radius;
+  const leaving = QUARTER.map(([x, y]): Point => [
+    eye.x + x * outMiddle,
+    eye.y + y * (shelf - eye.y),
+  ]);
+  const entering = QUARTER.map(([x, y]): Point => [
+    closing.x + x * intoMiddle,
+    closing.y - y * (closing.y - top),
+  ]).reverse();
   const blocks = obstacles(
     layout.text,
     loops.map(({ x, y, radius, band }) => ({
@@ -627,14 +784,22 @@ export function ribbonRoute(layout: PageLayout): Route {
     );
   };
   // Coarse first, which is what makes the bends long; then fine, for the space beside the text.
-  let curve = points;
+  let curve = [...leaving, ...points, ...entering];
   for (const scale of [4, 2, 1]) {
-    curve = even(curve, step * scale);
-    const start = nearestTo(curve, layout.eye.x, shelf);
-    curve[start] = [layout.eye.x, shelf];
-    curve = relax(curve, (i) => wanted(i * step * scale), clear, blocks, start);
+    const each = step * scale;
+    curve = even(curve, each);
+    curve.push(entering.at(-1)!);
+    curve = relax(
+      curve,
+      (i) => wanted(i * each),
+      clear,
+      blocks,
+      Math.ceil(out.length / each) + 1,
+      curve.length - Math.ceil(into.length / each) - 3,
+    );
   }
   curve = even(curve, step);
+  curve.push(entering.at(-1)!);
   const length = (curve.length - 1) * step;
   const sampled = length / (SAMPLES - 1);
   const xy = new Float32Array(SAMPLES * 2);
@@ -668,13 +833,45 @@ export function ribbonRoute(layout: PageLayout): Route {
     Math.min(...wide.subarray(Math.max(0, i - spread), i + spread + 1)),
   );
   const smooth = blur(narrow, Math.max(1, spread >> 1), 2);
+  for (let i = 0; i < SAMPLES; i++)
+    smooth[i] = Math.max(1.5, Math.min(smooth[i], room[i]));
+
+  // Square to the ribbon, except at its two ends, where it opens until it is as wide as the rings.
+  const sides = new Float32Array(SAMPLES * 2);
+  const ease = new Float32Array(SAMPLES).fill(1);
+  const [first, last] = [
+    Math.ceil(out.length / sampled),
+    SAMPLES - 1 - Math.ceil(into.length / sampled),
+  ];
+  const [outHalf, intoHalf] = [smooth[first], smooth[last]];
   let clearance = Infinity;
   for (let i = 0; i < SAMPLES; i++) {
-    smooth[i] = Math.max(1.5, Math.min(smooth[i], room[i]));
-    const x = xy[i * 2];
+    const [a, b] = [Math.max(0, i - 1), Math.min(SAMPLES - 1, i + 1)];
+    const dx = xy[b * 2] - xy[a * 2];
+    const dy = xy[b * 2 + 1] - xy[a * 2 + 1];
+    const length_ = Math.hypot(dx, dy) || 1;
+    let side: Point = [(dy / length_) * smooth[i], (-dx / length_) * smooth[i]];
+    if (i < first || i > last) {
+      const leaves = i < first;
+      const [x, y] = leaves
+        ? out.at(i * sampled)
+        : into.at((SAMPLES - 1 - i) * sampled);
+      side = leaves
+        ? [((band[1] - band[0]) / 2) * eye.radius * x, outHalf * y]
+        : [((1 - closing.hole) / 2) * closing.radius * x, -intoHalf * y];
+      const t = Math.atan2(y, x) / (Math.PI / 2);
+      ease[i] = t * t * (3 - 2 * t);
+      smooth[i] = Math.hypot(...side);
+    }
+    sides.set(side, i * 2);
     // Off screen it can't touch anything.
-    if (x + smooth[i] > 0 && x - smooth[i] < layout.width)
-      clearance = Math.min(clearance, room[i] + clear - smooth[i]);
+    for (const edge of [-1, 0, 1]) {
+      const x = xy[i * 2] + edge * side[0];
+      if (x < 0 || x > layout.width) continue;
+      const y = xy[i * 2 + 1] + edge * side[1];
+      const open = blocks.text(x, y, 400).distance;
+      clearance = Math.min(clearance, edge ? open : open - 1.5);
+    }
   }
 
   const nearest = (x: number, y: number) => {
@@ -690,8 +887,19 @@ export function ribbonRoute(layout: PageLayout): Route {
     step: sampled,
     count: SAMPLES,
     points: xy,
+    sides,
     half: smooth,
-    lowest: nearest(layout.eye.x, shelf).at,
+    ease,
+    exit: {
+      length: out.length,
+      inner: shelf - eye.y - outHalf,
+      outer: shelf - eye.y + outHalf,
+    },
+    entry: {
+      length: into.length,
+      inner: closing.y - top - intoHalf,
+      outer: closing.y - top + intoHalf,
+    },
     loops: loops.map((loop) => ({ ...loop, ...nearest(loop.x, loop.y) })),
     clearance,
   };

@@ -10,6 +10,7 @@
 import dataset from '../../data/commits.json';
 import HeroComposition from '../../components/hero/HeroComposition.astro';
 import MotionGate from '../../components/hero/MotionGate.astro';
+import ClosingEye from '../../components/lab/ClosingEye.astro';
 import Contact from '../../components/sections/Contact.astro';
 import Education from '../../components/sections/Education.astro';
 import Experience from '../../components/sections/Experience.astro';
@@ -90,12 +91,16 @@ const repos = Object.fromEntries(
       <Experience roles={experience} />
       <Education education={profile.education} />
       <TechStack categories={techStack} certification={profile.certification} />
-      <Contact links={profile.contactLinks} resume={profile.resume} />
+      <Contact links={profile.contactLinks} resume={profile.resume}>
+        <ClosingEye slot="links" links={profile.contactLinks} />
+      </Contact>
     </main>
+    <div class="controls">
+      <button class="pause" type="button" data-pause>
+        Pause motion
+      </button>
+    </div>
     <Footer />
-    <button class="pause" type="button" data-pause>
-      Pause motion
-    </button>
   </div>
 </BaseLayout>
 
@@ -135,19 +140,26 @@ const repos = Object.fromEntries(
   }
 
   /* The ribbon passes behind these. Without it they keep the look they have on the home page. */
-  .ribbon-page :global(.comp) {
+  .ribbon-page :global(.comp),
+  .ribbon-page :global(.contact-section) {
     background: transparent;
   }
   :global(html[data-motion='on']) .ribbon-page :global(.poster-slot) {
     background: transparent;
   }
 
-  /* In reach wherever the page is scrolled to: the ribbon moves on every part of it. */
+  /* In reach wherever the page is scrolled to: the ribbon moves on every part of it. At the end of the
+     page it stays above the footer, whose last link it would cover. It takes no room of its own. */
+  .controls {
+    position: sticky;
+    bottom: 0;
+    z-index: var(--layer-header);
+    height: 0;
+  }
   .pause {
-    position: fixed;
+    position: absolute;
     right: var(--spacing-4);
     bottom: var(--spacing-4);
-    z-index: var(--layer-header);
     min-height: var(--target-min);
     padding-inline: var(--spacing-4);
     border: var(--border-width) solid var(--color-rule);

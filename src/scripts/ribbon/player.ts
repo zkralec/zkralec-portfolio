@@ -17,7 +17,13 @@ import { ribbonMotion, type RibbonMotion } from '../../lib/ribbon-motion';
 import type { Route } from '../../lib/ribbon-route';
 import { createField, type Field, type Frame } from './field';
 import { measurePage } from './measure';
-import type { FromWorker, RibbonField, Thread, ToWorker } from './messages';
+import type {
+  FromWorker,
+  MeasuredPage,
+  RibbonField,
+  Thread,
+  ToWorker,
+} from './messages';
 
 /** From best to least: canvas pixels per CSS pixel, and the share of all lines that is drawn. */
 const DETAIL = [
@@ -34,8 +40,9 @@ const TOO_LATE = 1000 / 20;
 const EASE_IN = 4;
 /** How long after its last move the pointer keeps pushing, in milliseconds. */
 const POINTER_REST = 900;
-/** Seconds it takes to follow the scroll. */
+/** Seconds it takes to follow the scroll, and how far behind it may ever fall, in screens. */
 const FOLLOW = 0.075;
+const BEHIND = 0.12;
 /** A ring in a slot goes around once in this many seconds: a thread's own pace is too slow there. */
 const RING_TURN = 80;
 /** Canvas above and below the screen, in CSS pixels, for what scrolls in between two frames. */
@@ -95,10 +102,12 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
 
   let field: Field | undefined;
   let threads: Thread[] = [];
+  let band: RibbonField['band'] = [0, 1];
   let load: LoadIn | undefined;
   let route: Route | undefined;
   let motion: RibbonMotion | undefined;
   let { stage, eye } = measureEye();
+  let closing: MeasuredPage['closing'] | undefined;
   let frame: Frame;
   /** What is waited for: only the answer to the latest question counts. */
   const asked = { load: 0, route: 0 };
@@ -115,6 +124,7 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
   let scroll = window.scrollY;
   let turns = new Float32Array(0);
   let pose = new Float32Array(0);
+  let wind = new Float32Array(0);
   let closed = new Float32Array(0);
 
   let pointer: { x: number; y: number; moved: number } | undefined;
@@ -128,6 +138,7 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
       width: root.clientWidth,
       height: screenHeight() + 2 * MARGIN,
       eye,
+      closing: closing ?? { ...eye, hole: 0.4 },
     };
     canvas.style.height = `${frame.height}px`;
     const { ratio, lines } = DETAIL[level];
@@ -140,6 +151,7 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
     threads.forEach((_, i) => {
       const at = motion!.pose(i, scroll);
       pose.set([at.tail, at.head, turns[i], 0], i * 4);
+      wind.set([at.out, at.wound, at.lean, at.even], i * 4);
       closed[i] = at.closed;
     });
   };
@@ -159,8 +171,8 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
       clock,
       alive,
       top,
-      unroll: motion.unroll(scroll),
       pose,
+      wind,
       closed,
       pointer: [...(felt ?? [0, 0]), push],
     });
@@ -180,6 +192,9 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
       Math.max(0, window.scrollY),
       root.scrollHeight - window.innerHeight,
     );
+    // However fast the page goes by, the ribbon's ends stay off the screen.
+    const most = BEHIND * window.innerHeight;
+    scroll = Math.min(to + most, Math.max(to - most, scroll));
     scroll = ease(scroll, to, closer(FOLLOW), 0.2);
 
     const pushing = !!pointer && now - pointer.moved < POINTER_REST;
@@ -285,22 +300,21 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
   /** Measures the page again and asks for a route through it. */
   const measure = () => {
     ({ stage, eye } = measureEye());
+    const measured = measurePage(page, eye, repos);
+    closing = measured.closing;
     fit();
     if (!field) return;
     asked.route++;
-    send({
-      type: 'route',
-      id: asked.route,
-      page: measurePage(page, eye, repos),
-    });
+    send({ type: 'route', id: asked.route, page: measured });
   };
 
   /** Uploads the particles: once at the start, and again after a lost context. */
   const begin = (data: RibbonField) => {
-    threads = data.threads;
+    ({ threads, band } = data);
     if (turns.length !== threads.length) {
       turns = new Float32Array(threads.length);
       pose = new Float32Array(threads.length * 4);
+      wind = new Float32Array(threads.length * 4);
       closed = new Float32Array(threads.length);
     }
     try {
@@ -331,6 +345,8 @@ function start({ page, archive, crops, repos, onChange }: RibbonOptions) {
       motion = ribbonMotion({
         route,
         eye,
+        closing: closing!,
+        band,
         view: window.innerHeight,
         most: root.scrollHeight - window.innerHeight,
         middles: threads.map(({ middle }) => middle),

@@ -1,0 +1,96 @@
+---
+/**
+ * The contact links in the middle of the closing Eye, for /lab/ribbon: the ribbon rolls up around
+ * them. The links are plain HTML and work without it. src/scripts/ribbon/measure.ts reads where the
+ * disc is and how much room the links need inside it.
+ */
+import type { Profile } from '../../lib/content';
+import Arrow from '../ui/Arrow.astro';
+
+interface Props {
+  links: Profile['contactLinks'];
+}
+
+const links = Astro.props.links.map((link) => ({
+  ...link,
+  external: link.href.startsWith('http'),
+}));
+---
+
+<div class="closing">
+  <div class="disc" data-closing>
+    <ul>
+      {links.map(({ label, value, href, external }) => (
+        <li>
+          <a
+            class="link"
+            href={href}
+            target={external ? '_blank' : undefined}
+            rel={external ? 'noreferrer' : undefined}
+          >
+            <span class="short">{label}</span>
+            <span class="long">{label === 'LinkedIn' ? label : value}</span>
+            {external && <Arrow direction="up-right" />}
+            {external && <span class="sr-only"> (opens in a new tab)</span>}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+</div>
+
+<style>
+  .closing {
+    position: relative;
+  }
+  /* On a phone the section grows by the whole disc. */
+  .disc {
+    display: grid;
+    place-content: center;
+    width: 100%;
+    max-width: 24rem;
+    margin: var(--spacing-7) auto 0;
+    aspect-ratio: 1;
+  }
+  ul {
+    display: grid;
+    justify-items: center;
+  }
+  a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-1);
+    min-height: var(--target-min);
+    color: var(--color-text);
+    font-size: var(--text-small);
+  }
+  .long {
+    display: none;
+  }
+  @media (min-width: 40rem) {
+    .disc {
+      max-width: 34rem;
+    }
+    a {
+      font-size: var(--text-body);
+    }
+    .short {
+      display: none;
+    }
+    .long {
+      display: inline;
+    }
+  }
+  /* Beside the text it is taller than the section, which keeps its height. */
+  @media (min-width: 50rem) {
+    .disc {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: min(100%, 41rem);
+      max-width: none;
+      margin: 0;
+      transform: translate(-50%, -50%);
+    }
+  }
+</style>

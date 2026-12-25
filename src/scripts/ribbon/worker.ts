@@ -126,6 +126,7 @@ async function prepare(url: string) {
         lines,
         stars,
         paint,
+        line: form.lines.sizes[0],
         band: [form.rings[0].inner, form.rings.at(-1)!.outer],
         threads: form.rings.map(({ repo, inner, outer }, i) => ({
           repo,
@@ -158,6 +159,7 @@ scope.addEventListener('message', ({ data }: MessageEvent<ToWorker>) => {
     const { form, threads } = archive;
     const route = ribbonRoute({
       ...data.page,
+      band: [form.rings[0].inner, form.rings.at(-1)!.outer],
       slots: data.page.slots.map(({ repo, ...slot }) => {
         const ring = form.rings.findIndex((each) => each.repo === repo);
         return ring < 0 ? slot : { ...slot, thread: threads[ring] };
@@ -165,7 +167,9 @@ scope.addEventListener('message', ({ data }: MessageEvent<ToWorker>) => {
     });
     send({ type: 'route', id: data.id, route }, [
       route.points.buffer,
+      route.sides.buffer,
       route.half.buffer,
+      route.ease.buffer,
     ]);
   } else {
     const load = loadIn('timeline', archive.form, archive.polar, data.stage);

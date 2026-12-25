@@ -36,10 +36,28 @@ export function measurePage(
   for (const element of page.querySelectorAll(BOXES))
     text.push(box(element.getBoundingClientRect()));
 
+  // The closing Eye: a square around its links, with a hole they fit into.
+  const disc = page.querySelector<HTMLElement>('[data-closing]')!;
+  const around = box(disc.getBoundingClientRect());
+  const radius = around.width / 2;
+  const center = { x: around.x + radius, y: around.y + around.height / 2 };
+  let needed = 0;
+  for (const each of disc.querySelectorAll('a')) {
+    const link = box(each.getBoundingClientRect());
+    const dx = Math.max(center.x - link.x, link.x + link.width - center.x);
+    const dy = Math.max(center.y - link.y, link.y + link.height - center.y);
+    needed = Math.max(needed, Math.hypot(dx, dy));
+  }
+
   return {
     width: document.documentElement.clientWidth,
     height: document.documentElement.scrollHeight,
     eye,
+    closing: {
+      ...center,
+      radius,
+      hole: Math.min(0.62, Math.max(0.4, (needed + 6) / radius)),
+    },
     text,
     slots: [...page.querySelectorAll<HTMLElement>('[data-poster]')].map(
       (slot) => ({
