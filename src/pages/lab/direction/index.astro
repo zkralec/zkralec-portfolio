@@ -1,0 +1,627 @@
+---
+/**
+ * Colossal: type as a building, lit only by the threads that pass it. The headline fills the screen at
+ * any proportion, because its face comes in every width from half to one and a half; the Eye is a ring
+ * around it, in front of the letters on the near side and behind them on the far side.
+ *
+ * The letters are the page's own headings. The canvas lies over them and lets the mouse through, so
+ * threads can pass in front; it knows the letters' shapes (measure.ts) and hides what is behind them.
+ */
+import Still from '../../../components/direction/Still.astro';
+import Study from '../../../components/direction/Study.astro';
+import DateRange from '../../../components/ui/DateRange.astro';
+import { getStudy, LEAD } from '../../../lib/direction-content';
+import { placeStyle, posters } from '../../../lib/direction-stills';
+import { wallStyle } from '../../../lib/direction-wall';
+
+const { artata, builtWith, chapters, intro, links, mail, sketches } =
+  await getStudy();
+const style = `${wallStyle('.hero')}\n${placeStyle('.wall', posters.colossal)}`;
+---
+
+<Study direction="colossal">
+  <style is:inline slot="head" set:html={style}></style>
+  <header class="top">
+    <a href="/" data-quiet>
+      Zachary Kralec
+    </a>
+  </header>
+  <main id="main-content" tabindex="-1">
+    <section class="hero" data-place="hero" aria-labelledby="headline">
+      <div class="wall">
+        <h1 id="headline" data-place="wall" data-letters>
+          <span class="row pair">
+            <span class="row fourth">I build</span>{' '}
+            <span class="row third">and ship</span>
+          </span>{' '}
+          <span class="row second">software</span>{' '}
+          <span class="row first">with AI.</span>
+        </h1>
+        <Still stills={posters.colossal} />
+      </div>
+      <p class="lead" data-quiet>
+        {LEAD}
+      </p>
+      <nav aria-label="Chapters" class="chapters" data-quiet>
+        {chapters.map(({ name, anchor }) => (
+          <a href={`#${anchor}`}>{name}</a>
+        ))}
+        <a href="#contact">Contact</a>
+      </nav>
+    </section>
+    <section class="passage">
+      <p data-place="passage" data-quiet>
+        {intro}
+      </p>
+    </section>
+    <section
+      id="artata"
+      class="chapter"
+      data-place="chapter"
+      aria-labelledby="artata-title"
+      tabindex="-1"
+    >
+      <div class="model" data-place="model">
+        <Still stills={[{ name: 'colossal-lily' }]} model="lily" />
+        <Still stills={[{ name: 'colossal-galaxy' }]} model="galaxy" />
+      </div>
+      <h2 id="artata-title" class="word" data-place="word" data-letters>
+        Artata
+      </h2>
+      <div class="about" data-place="about">
+        <p class="outcome" data-quiet>
+          {artata.outcome}
+        </p>
+        <dl data-quiet>
+          <div>
+            <dt>Role</dt>
+            <dd>{artata.role}</dd>
+          </div>
+          {artata.period && (
+            <div>
+              <dt>When</dt>
+              <dd>
+                <DateRange {...artata.period} />
+              </dd>
+            </div>
+          )}
+          <div>
+            <dt>Built with</dt>
+            <dd>{builtWith}</dd>
+          </div>
+          <div>
+            <dt>Case study</dt>
+            <dd>
+              <a href={artata.href}>{artata.how}</a>
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+    {sketches.map((sketch) => (
+      <section
+        id={sketch.anchor}
+        class:list={['sketch', sketch.place]}
+        data-place={sketch.place}
+        aria-labelledby={`${sketch.anchor}-title`}
+        tabindex="-1"
+      >
+        <h2 id={`${sketch.anchor}-title`} class="word">
+          {sketch.name.split(' ').map((part, k) => (
+            <>
+              {k > 0 && ' '}
+              <span>{part}</span>
+            </>
+          ))}
+        </h2>
+        <img
+          class="light"
+          src={sketch.picture.src}
+          width={sketch.picture.width}
+          height={sketch.picture.height}
+          alt={sketch.alt}
+          loading="lazy"
+          decoding="async"
+        />
+        <div class="about">
+          <p class="outcome">{sketch.outcome}</p>
+          <dl>
+            <div>
+              <dt>Still sketch</dt>
+              <dd>{sketch.stands}</dd>
+            </div>
+            <div>
+              <dt>Case study</dt>
+              <dd>
+                <a href={sketch.href}>{sketch.how}</a>
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+    ))}
+  </main>
+  <footer id="contact" class="foot" data-place="foot" tabindex="-1">
+    <h2 class="sr-only">Contact</h2>
+    <p>
+      <a class="word mail" href={mail.href} data-place="mail" data-letters>
+        <span>{mail.value.split('@')[0]}</span>
+        <span>@{mail.value.split('@')[1]}</span>
+      </a>
+    </p>
+    <ul class="links" data-quiet>
+      {links.map(({ label, href, download }) => (
+        <li>
+          <a href={href} download={download}>
+            {label}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </footer>
+</Study>
+
+<style is:global>
+  .stage.colossal {
+    --gutter: var(--colossal-gutter);
+    font-family: var(--font-anybody), sans-serif;
+    font-size: var(--colossal-text);
+    font-weight: 500;
+    line-height: 1.4;
+  }
+</style>
+<style>
+  /* The canvas is over the headings and under all small text. Both classes, so that this wins over the
+     canvas's own rule in Study.astro whichever of the two stylesheets loads last. */
+  :global(.stage.colossal) > :global(.field) {
+    z-index: 2;
+  }
+  .top,
+  .lead,
+  .chapters,
+  .passage,
+  .about,
+  .links {
+    position: relative;
+    z-index: 3;
+  }
+  .top {
+    position: absolute;
+    inset: 0 auto auto 0;
+    padding: var(--spacing-3) var(--gutter);
+    font-size: var(--colossal-small);
+  }
+  .top a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  /* The wall is as wide as the page, or as the screen's height allows. Its numbers are in
+     src/lib/direction-wall.ts: a cut, a size and a left edge per row, for each shape of screen. */
+  .hero {
+    --high: max(100svh, 36rem);
+    --around: 9.25rem;
+    --w: min(
+      100cqi - 2 * var(--gutter),
+      (var(--high) - var(--around)) / var(--tall)
+    );
+    position: relative;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    align-items: center;
+    justify-items: center;
+    min-height: var(--high);
+    padding: 4.25rem var(--gutter) var(--spacing-3);
+  }
+  .wall {
+    position: relative;
+    width: var(--w);
+    height: calc(var(--w) * var(--tall));
+  }
+  /* The scene at rest, exactly over the letters: it has the light on them in it. */
+  .wall :global([data-poster]) {
+    position: absolute;
+    top: var(--still-top);
+    left: var(--still-left);
+    z-index: 2;
+    width: var(--still-width);
+  }
+  h1,
+  .word {
+    color: var(--colossal-ink);
+    font-family: var(--font-anybody-black), sans-serif;
+    font-weight: 900;
+    white-space: nowrap;
+  }
+  h1 {
+    line-height: 0.785; /* The height of an ascender: CAP in direction-wall.ts. */
+  }
+  .row {
+    display: block;
+    margin-left: var(--edge);
+    font-size: calc(var(--w) * var(--size));
+    font-stretch: var(--cut);
+    /* From the middle of its line down to where the letters stand on the line's bottom. */
+    translate: 0 0.115em;
+  }
+  .row + .row,
+  .pair + .row {
+    margin-top: calc(var(--w) * var(--gap));
+  }
+  .first {
+    --cut: var(--cut-1);
+    --size: var(--size-1);
+    --edge: var(--edge-1);
+  }
+  .second {
+    --cut: var(--cut-2);
+    --size: var(--size-2);
+    --edge: var(--edge-2);
+  }
+  .third,
+  .pair {
+    --cut: var(--cut-3);
+    --size: var(--size-3);
+    --edge: var(--edge-3);
+  }
+  .fourth {
+    --cut: var(--cut-4);
+    --size: var(--size-4);
+    --edge: var(--edge-4);
+  }
+  @media (max-aspect-ratio: 1249/1000) {
+    .pair {
+      display: contents;
+    }
+  }
+  @media (min-aspect-ratio: 5/4) {
+    .pair .row {
+      display: inline;
+      margin: 0;
+      font-size: inherit;
+      font-stretch: inherit;
+      translate: none;
+    }
+  }
+
+  .lead {
+    font-size: var(--colossal-small);
+  }
+  .chapters {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    column-gap: 2.5rem;
+    font-size: var(--colossal-small);
+    font-weight: 700;
+  }
+  .chapters a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    text-decoration: none;
+  }
+  :is(.top, .chapters) a:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--color-link-underline);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.35em;
+  }
+  @media (min-width: 48rem) {
+    .lead {
+      position: absolute;
+      top: 0;
+      right: var(--gutter);
+      display: flex;
+      align-items: center;
+      height: 4.25rem;
+    }
+  }
+
+  .passage {
+    padding: 34svh var(--gutter) 40svh;
+  }
+  .passage p {
+    max-width: 21em;
+    font-size: var(--colossal-lead);
+    font-weight: 700;
+    line-height: 1.22;
+    text-wrap: pretty;
+  }
+
+  /* The model has the upper right to itself, the text the dark beside it, and the word is the ground
+     they stand on: as wide as the page, with a few petals or arms across it. */
+  .chapter {
+    position: relative;
+    display: grid;
+    grid-template-rows: 1fr auto;
+    row-gap: 5svh;
+    min-height: 100svh;
+    padding: 12svh var(--gutter) 9svh;
+  }
+  .model {
+    --size: max(168svh, 100cqi);
+    position: absolute;
+    top: calc(40svh - var(--size) / 2);
+    left: calc(68cqi - var(--size) / 2);
+    width: var(--size);
+    aspect-ratio: 1;
+    pointer-events: none;
+  }
+  .model :global(img) {
+    z-index: 2;
+    mix-blend-mode: plus-lighter;
+  }
+  .word {
+    --w: calc(100cqi - 2 * var(--gutter));
+    order: 1;
+    display: block;
+    width: var(--w);
+    margin-left: calc(-1em * var(--edge));
+    font-size: calc(var(--w) / var(--ink));
+    font-stretch: var(--cut);
+    line-height: var(--cap);
+    /* Down to where its letters stand on the bottom of their line. */
+    translate: 0 calc(var(--cap) * 0.5em - 0.2775em);
+    /* On the font: how wide a word is, where it starts, and the height of its tallest letter, in ems. */
+    --cut: 75%;
+    --ink: 3.0395;
+    --edge: 0.016;
+    --cap: 0.73;
+  }
+  .triage .word {
+    --cut: 62.5%;
+    --ink: 4.918;
+    --edge: 0.013;
+    --cap: 0.785;
+  }
+  .cmmc .word {
+    --cut: 125%;
+    --ink: 4.161;
+    --edge: 0.021;
+    --cap: 0.682;
+  }
+  .chesapeake .word {
+    --cut: 75%;
+    --ink: 5.441;
+    --edge: 0.011;
+    --cap: 0.785;
+  }
+  .mail {
+    --cut: 50%;
+    --ink: 6.197;
+    --edge: 0.007;
+    --cap: 0.785;
+  }
+  @media (min-aspect-ratio: 15/8) {
+    .chapter .word {
+      --cut: 100%;
+      --ink: 4.0165;
+      --edge: 0.027;
+    }
+  }
+  .about {
+    display: grid;
+    align-content: start;
+    gap: var(--spacing-5);
+    max-width: 27rem;
+  }
+  .outcome {
+    font-size: var(--colossal-statement);
+    font-weight: 700;
+    line-height: 1.3;
+    text-wrap: pretty;
+  }
+  dl {
+    display: grid;
+    gap: var(--spacing-3);
+    font-size: var(--colossal-small);
+  }
+  .sketch dl {
+    max-width: 34em;
+  }
+  dt {
+    color: var(--color-text-3);
+  }
+  dd a {
+    text-decoration-color: var(--color-link-underline);
+    text-underline-offset: 0.3em;
+  }
+  /* The still chapters. Each picture is only light, added to whatever is under it, so it falls on the
+     word as well: the stream comes down through its letters, and the field and the bay lie across them. */
+  .sketch {
+    position: relative;
+    display: grid;
+    align-content: start;
+    row-gap: 7svh;
+    padding: 14svh var(--gutter);
+  }
+  .sketch img {
+    position: absolute;
+    z-index: 1;
+    max-width: none;
+    height: auto;
+  }
+  .triage {
+    min-height: max(100svh, 68cqi);
+  }
+  .triage .word {
+    order: 0;
+  }
+  .triage img {
+    top: 4svh;
+    left: 8cqi;
+    width: 104cqi;
+  }
+  .cmmc .word {
+    margin-top: 38cqi;
+  }
+  .cmmc .about {
+    grid-template-columns: 1fr 1fr;
+    column-gap: calc(2 * var(--gutter));
+    max-width: 62rem;
+  }
+  .cmmc img {
+    bottom: 5svh;
+    left: 0;
+    width: 100cqi;
+  }
+  .chesapeake {
+    grid-template-rows: 1fr auto;
+    min-height: max(100svh, 62cqi);
+  }
+  .chesapeake img {
+    bottom: 1svh;
+    left: 8cqi;
+    width: 100cqi;
+  }
+
+  .foot {
+    display: grid;
+    align-content: end;
+    row-gap: var(--spacing-5);
+    min-height: 100svh;
+    padding: 20svh var(--gutter) 6rem;
+  }
+  .mail {
+    text-decoration: none;
+  }
+  .links {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 2.5rem;
+    font-size: var(--colossal-small);
+    font-weight: 700;
+  }
+  .links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    text-decoration: none;
+  }
+  :is(.links a, .mail):hover {
+    text-decoration: underline;
+    text-decoration-color: var(--color-link-underline);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.35em;
+  }
+  .mail:hover {
+    text-decoration-thickness: 0.05em;
+    text-underline-offset: 0.12em;
+  }
+
+  /* On a phone or a tablet held upright the model is on top, the word across its lower half, and the text
+     on the dark below, with room for the braid beside it. The scene does the same: colossal() in
+     src/lib/direction-scenes.ts. */
+  @media (max-width: 47.9375rem), (max-aspect-ratio: 19/20) {
+    .hero {
+      --around: 12rem;
+      grid-template-rows: 1fr auto auto;
+      row-gap: var(--spacing-4);
+      padding-bottom: 5rem;
+    }
+    .lead,
+    .chapters {
+      justify-self: start;
+    }
+    .chapters {
+      justify-content: flex-start;
+      column-gap: var(--spacing-5);
+    }
+    .passage p,
+    .about {
+      max-width: calc(100% - 4.75rem);
+    }
+    .chapter {
+      display: block;
+      padding: 48svh var(--gutter) 16svh;
+    }
+    .model {
+      --size: max(84svh, 150cqi);
+      top: calc(31svh - var(--size) / 2);
+      left: calc(58cqi - var(--size) / 2);
+    }
+    .word {
+      margin-bottom: var(--spacing-6);
+    }
+    .sketch {
+      display: block;
+      min-height: 0;
+      padding-block: 10svh;
+    }
+    /* The picture is wider than the screen; --from is what of it is at the screen's middle. */
+    .sketch img {
+      position: relative;
+      inset: auto;
+      width: 185cqi;
+      margin-left: calc(50cqi - var(--gutter) - var(--from) * 185cqi);
+    }
+    .triage {
+      --from: 0.585;
+    }
+    .cmmc {
+      --from: 0.4;
+    }
+    .chesapeake {
+      --from: 0.555;
+    }
+    .triage .word {
+      --cut: 50%;
+      --ink: 1.98;
+      --edge: 0.006;
+      margin-bottom: -4svh;
+    }
+    .triage .word span {
+      display: block;
+    }
+    .triage .word span + span {
+      margin-top: 0.04em;
+    }
+    .cmmc .word {
+      --cut: 50%;
+      --ink: 1.938;
+      --edge: 0.007;
+      margin-block: 0 -2svh;
+    }
+    .chesapeake .word {
+      --cut: 50%;
+      --ink: 3.74;
+      --edge: 0.007;
+      margin-bottom: 2svh;
+    }
+    /* Two rows, each as wide as the page. */
+    .mail {
+      font-size: inherit;
+      margin: 0;
+      translate: none;
+    }
+    .mail span {
+      display: block;
+      margin-left: calc(-1em * var(--edge));
+      font-size: calc(var(--w) / var(--ink));
+      translate: 0 calc(var(--cap) * 0.5em - 0.2775em);
+    }
+    .mail span:first-child {
+      --ink: 2.317;
+    }
+    .mail span:last-child {
+      --ink: 3.86;
+      --edge: 0.014;
+      margin-top: 0.12em;
+    }
+    .sketch .about {
+      grid-template-columns: none;
+      max-width: none;
+    }
+  }
+  @media (max-aspect-ratio: 4/5) {
+    .chapter .word {
+      --cut: 50%;
+      --ink: 2.0625;
+      --edge: 0.005;
+    }
+  }
+</style>

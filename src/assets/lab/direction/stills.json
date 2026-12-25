@@ -1,0 +1,47 @@
+{
+  "colossal-phone": {
+    "left": -0.0447,
+    "top": -0.2272,
+    "width": 1.0894
+  },
+  "colossal-portrait": {
+    "left": -0.1675,
+    "top": -0.0888,
+    "width": 1.3351
+  },
+  "colossal-square": {
+    "left": -0.1892,
+    "top": -0.1103,
+    "width": 1.3784
+  },
+  "colossal-tablet": {
+    "left": -0.0704,
+    "top": -0.1176,
+    "width": 1.1408
+  },
+  "colossal-laptop": {
+    "left": -0.0662,
+    "top": -0.1124,
+    "width": 1.1325
+  },
+  "colossal-desktop": {
+    "left": -0.0222,
+    "top": -0.1148,
+    "width": 1.0445
+  },
+  "colossal-wide": {
+    "left": -0.0702,
+    "top": -0.114,
+    "width": 1.1405
+  },
+  "instrument-phone": {
+    "left": -0.0968,
+    "top": -0.7542,
+    "width": 1.8869
+  },
+  "instrument-wide": {
+    "left": -0.0456,
+    "top": -1.0031,
+    "width": 1.6394
+  }
+}

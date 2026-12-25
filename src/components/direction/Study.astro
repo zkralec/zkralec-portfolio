@@ -1,0 +1,382 @@
+---
+/**
+ * The page around one art direction at /lab/direction: its document, the canvas its scene is drawn on,
+ * and the lab's controls. Not linked from anywhere, not in sitemap.xml, and noindex.
+ *
+ * It has a document of its own rather than BaseLayout's, because each direction brings its own fonts
+ * and nothing of the site's look.
+ */
+import { Font } from 'astro:assets';
+import dataset from '../../data/commits.json';
+import galaxy from '../../assets/lab/direction/galaxy.bin?url';
+import lily from '../../assets/lab/direction/lily.bin?url';
+import {
+  directionNames,
+  directions,
+  speedNames,
+  speeds,
+  type DirectionName,
+} from '../../lib/direction-scenes';
+import '../../styles/direction.css';
+import MotionGate from '../hero/MotionGate.astro';
+
+interface Props {
+  direction: DirectionName;
+}
+const { direction } = Astro.props;
+const { title, idea } = directions[direction];
+const repo = dataset.repos.findIndex(
+  (each) => 'label' in each && each.label === 'artata',
+);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#15181c" />
+    <meta name="description" content={`Art direction study. ${idea}`} />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/images/favicon.svg" type="image/svg+xml" />
+    {direction === 'colossal' && (
+      <>
+        <Font cssVariable="--font-anybody-black" preload />
+        <Font cssVariable="--font-anybody" preload />
+      </>
+    )}
+    {direction === 'instrument' && <Font cssVariable="--font-b612" preload />}
+    {direction === 'exposure' && (
+      <>
+        <Font cssVariable="--font-kalnia" preload />
+        <Font cssVariable="--font-ysabeau" preload />
+      </>
+    )}
+    <MotionGate />
+    <slot name="head" />
+    <title>{title} | Art direction | Zachary Kralec</title>
+  </head>
+  <body>
+    <a class="skip" href="#main-content">
+      Skip to content
+    </a>
+    <div
+      class:list={['stage', direction]}
+      data-direction={direction}
+      data-models={JSON.stringify({ lily, galaxy })}
+      data-repo={repo}
+    >
+      <div class="night" aria-hidden="true"></div>
+      <div class="field" data-field aria-hidden="true">
+        <i></i>
+      </div>
+      <slot />
+      <div class="controls">
+        <details class="lab" data-quiet="fixed">
+          <summary>
+            <span class="sr-only">Art direction study: </span>
+            {title}
+          </summary>
+          <div class="panel">
+            <nav aria-label="Art directions" data-directions>
+              <ul>
+                {directionNames.map((name) => (
+                  <li>
+                    <a
+                      href={directions[name].path}
+                      aria-current={name === direction ? 'page' : undefined}
+                    >
+                      {directions[name].title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+            <form data-choices>
+              <fieldset>
+                <legend>Artata’s model</legend>
+                <label>
+                  <input type="radio" name="model" value="lily" checked /> Lily
+                </label>
+                <label>
+                  <input type="radio" name="model" value="galaxy" /> Galaxy
+                </label>
+              </fieldset>
+              <fieldset class="pace">
+                <legend>Motion</legend>
+                {speedNames.map((name) => (
+                  <label>
+                    <input
+                      type="radio"
+                      name="speed"
+                      value={name}
+                      checked={name === 'calmer'}
+                    />
+                    {speeds[name].title}
+                  </label>
+                ))}
+              </fieldset>
+            </form>
+          </div>
+        </details>
+        <button class="pause" type="button" data-pause data-quiet="fixed">
+          Pause motion
+        </button>
+      </div>
+    </div>
+    <script>
+      import '../../scripts/direction/page';
+    </script>
+  </body>
+</html>
+
+<style is:global>
+  /* Pictures that are light on black: they are added to the page, not laid over it. */
+  .light {
+    mix-blend-mode: screen;
+    mix-blend-mode: plus-lighter;
+    pointer-events: none;
+  }
+  [data-poster],
+  [data-still] {
+    display: block;
+    pointer-events: none;
+  }
+  /* The picture has the place, the size and the blending, not the image in it: Safari ignores the opacity
+     and the blending of a box with no size of its own. */
+  [data-poster] img {
+    width: 100%;
+    max-width: none;
+    height: auto;
+  }
+  [data-poster] {
+    transition:
+      opacity var(--direction-fade) linear,
+      visibility 0s;
+  }
+  /* Dimmed while the moving scene is on its way: that starts dimmed too, and its light comes up. */
+  html[data-motion='wait'] [data-poster] {
+    opacity: var(--direction-dim);
+  }
+  html[data-motion='on'] [data-poster] {
+    opacity: 0;
+    visibility: hidden;
+    transition-delay: 0s, var(--direction-fade);
+  }
+  /* The lab's switch works on the pictures without a script. */
+  html[data-motion] [data-still],
+  .stage:has([name='model'][value='galaxy']:checked) [data-still='lily'],
+  .stage:not(:has([name='model'][value='galaxy']:checked))
+    [data-still='galaxy'] {
+    display: none;
+  }
+  /* A model's picture shows it as large as the model is, and some of the dark around it. */
+  [data-still] img {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 125%;
+    max-width: none;
+    height: auto;
+    translate: -50% -50%;
+  }
+  [data-still='galaxy'] img {
+    width: 163.46%;
+  }
+  .stage dd a:hover {
+    text-decoration-color: var(--color-link-underline-hover);
+  }
+</style>
+<style>
+  .stage {
+    position: relative;
+    container-type: inline-size;
+    overflow: clip;
+    background: var(--color-canvas);
+  }
+  /* Darker toward the edges of the screen, wherever the page is, with a grain too faint to see: without
+     it a gradient this dark shows its steps. */
+  .night {
+    position: fixed;
+    inset: 0 0 auto;
+    height: 100lvh;
+    z-index: var(--layer-field);
+    background:
+      url('../../assets/lab/direction/grain.png'),
+      radial-gradient(
+        ellipse 75% 70% at 50% 45%,
+        transparent 40%,
+        var(--direction-night) 130%
+      );
+    pointer-events: none;
+  }
+  /* As tall as the page, and it clips the canvas, so the canvas can't make the page any longer. */
+  .field {
+    position: absolute;
+    inset: 0;
+    z-index: var(--layer-field);
+    overflow: clip;
+    pointer-events: none;
+  }
+  /* The height of the screen without a phone's address bar, for the script to read. */
+  .field i {
+    position: absolute;
+    height: 100svh;
+    visibility: hidden;
+  }
+  .field :global(canvas) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    will-change: transform;
+    animation: arrive var(--direction-fade) linear;
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+    }
+  }
+  .skip {
+    position: fixed;
+    top: var(--spacing-4);
+    left: var(--spacing-4);
+    z-index: var(--layer-skip-link);
+    padding: var(--spacing-3) var(--spacing-4);
+    background: var(--color-action);
+    color: var(--color-on-action);
+    transform: translateY(-300%);
+  }
+  .skip:focus {
+    transform: none;
+  }
+
+  .controls {
+    position: fixed;
+    right: var(--spacing-4);
+    bottom: var(--spacing-3);
+    left: var(--spacing-4);
+    z-index: var(--layer-header);
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    pointer-events: none;
+    font-size: var(--text-small);
+    line-height: var(--leading-heading);
+  }
+  .controls > * {
+    pointer-events: auto;
+  }
+  /* No bar and no outline: two small plates that let the page through. */
+  .pause,
+  .lab summary {
+    display: flex;
+    align-items: center;
+    min-height: var(--target-min);
+    padding: 0 var(--spacing-3);
+    border: 0;
+    border-radius: var(--radius-control);
+    background: var(--direction-plate);
+    color: var(--color-text-2);
+    cursor: pointer;
+    list-style: none;
+    transition: color var(--duration-quick) var(--ease-standard);
+  }
+  .pause {
+    margin-left: auto;
+  }
+  .lab summary::-webkit-details-marker {
+    display: none;
+  }
+  .lab summary::before {
+    content: '';
+    width: 0.4em;
+    height: 0.4em;
+    margin-right: 0.7em;
+    border: solid currentColor;
+    border-width: 1.5px 1.5px 0 0;
+    transform: translateY(0.1em) rotate(-45deg);
+  }
+  .lab[open] summary::before {
+    transform: translateY(-0.1em) rotate(135deg);
+  }
+  .pause:hover,
+  .lab summary:hover {
+    color: var(--color-text);
+  }
+  .lab {
+    position: relative;
+  }
+  /* The panel opens upward: the button stays under the finger. */
+  .panel {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    margin-bottom: var(--spacing-1);
+    display: grid;
+    gap: var(--spacing-4);
+    width: max-content;
+    max-height: calc(100svh - var(--target-min) - var(--spacing-6));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: var(--spacing-4) var(--spacing-5) var(--spacing-4) var(--spacing-3);
+    border-radius: var(--radius-control);
+    background: var(--color-graphite-1);
+  }
+  .panel form {
+    display: grid;
+    gap: var(--spacing-4);
+  }
+  .panel fieldset {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  .panel legend {
+    padding: 0;
+    color: var(--color-text-3);
+  }
+  .panel a,
+  .panel label {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    min-height: 2rem;
+    color: var(--color-text-2);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .panel a:hover,
+  .panel label:hover,
+  .panel label:has(:checked),
+  .panel a[aria-current] {
+    color: var(--color-text);
+  }
+  .panel a[aria-current] {
+    text-decoration: underline;
+    text-decoration-color: var(--color-link-underline);
+    text-underline-offset: 0.3em;
+  }
+  .panel input {
+    margin: 0;
+    accent-color: var(--color-action);
+  }
+  @media (pointer: coarse) {
+    .panel a,
+    .panel label {
+      min-height: var(--target-min);
+    }
+  }
+  /* Nothing moves: nothing to pause, and no pace to choose. */
+  :global(html:not([data-motion='on'])) .pause,
+  :global(html:not([data-motion='on'])) .pace {
+    visibility: hidden;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pause,
+    .pace {
+      display: none;
+    }
+  }
+</style>

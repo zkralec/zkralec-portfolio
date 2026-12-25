@@ -1,0 +1,157 @@
+/*
+ * The art direction study at /lab/direction: its own tokens and base, on top of the design system's
+ * tokens. They live here and not in tokens.css because no other page may change with the study;
+ * /styleguide lists them. Each direction has its own type, scale, spacing and steel; colors that carry
+ * light are the same copper-to-ice ramp for all three.
+ */
+@import './tokens.css';
+/* No utilities: this only makes Tailwind read the file, so it turns @theme into variables. */
+@import 'tailwindcss/utilities' source(none);
+
+:root {
+  /* Colossal: Anybody. Two sizes and nothing in between: small text and letters as large as walls. */
+  --colossal-ink: #747f8a; /* The letters, before any light falls on them. */
+  --colossal-text: 1.0625rem; /* 17 */
+  --colossal-small: 0.9375rem; /* 15 */
+  --colossal-statement: 1.25rem; /* 20 */
+  --colossal-lead: clamp(1.25rem, 0.95rem + 1.2vw, 2rem); /* 20 → 32 */
+  --colossal-gutter: clamp(1rem, 0.4rem + 2.1vw, 2.25rem); /* 16 → 36 */
+
+  /* Instrument: B612, drawn for cockpit displays. Small sizes, close together. */
+  --instrument-plate: rgb(
+    21 24 28 / 0.95
+  ); /* Under the readout, where text passes behind it. */
+  --instrument-rule: rgb(
+    255 255 255 / 0.09
+  ); /* The paper's lines, where nothing draws them. */
+  --instrument-small: 0.8125rem; /* 13 */
+  --instrument-text: 0.9375rem; /* 15 */
+  --instrument-lead: clamp(
+    1.0625rem,
+    0.95rem + 0.45vw,
+    1.3125rem
+  ); /* 17 → 21 */
+  --instrument-headline: clamp(1.625rem, 1.3rem + 1.35vw, 2.5rem); /* 26 → 40 */
+  --instrument-title: clamp(
+    1.625rem,
+    1.3rem + 1.35vw,
+    2.5rem
+  ); /* The same: nothing is louder. */
+
+  /* Long exposure: Kalnia's thinnest cut, whose strokes are as fine as a star's trail, and Ysabeau.
+     Everything is small in a large night. */
+  --exposure-veil: rgb(10 12 15 / 0.92); /* The night behind the menu. */
+  --exposure-small: 1rem; /* 16 */
+  --exposure-text: 1.125rem; /* 18 */
+  --exposure-lead: clamp(1.375rem, 1.2rem + 0.75vw, 1.875rem); /* 22 → 30 */
+  --exposure-headline: clamp(2.625rem, 1.65rem + 3.9vw, 5.25rem); /* 42 → 84 */
+  --exposure-title: clamp(4rem, 2.2rem + 7.4vw, 8.75rem); /* 64 → 140 */
+
+  /* The edges of every scene are darker than its middle. */
+  --direction-night: #0d1013;
+  --direction-plate: rgb(21 24 28 / 0.86); /* Behind the lab's controls. */
+  --direction-dim: 0.42; /* The poster, while the light is about to come up. */
+  --direction-fade: 900ms; /* The canvas over its poster. */
+}
+
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+  :root {
+    color-scheme: dark;
+  }
+  html {
+    background: var(--color-canvas);
+    scroll-behavior: smooth;
+    scrollbar-gutter: stable;
+    /* What gets the focus scrolls clear of the controls at the bottom of the screen. */
+    scroll-padding-bottom: calc(var(--target-min) + 2 * var(--spacing-4));
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    color: var(--color-text);
+    font-kerning: normal;
+    font-synthesis: none;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1,
+  h2,
+  h3,
+  p,
+  figure,
+  figcaption,
+  dl,
+  dd,
+  dt,
+  ul {
+    margin: 0;
+    padding: 0;
+    font-size: inherit;
+    font-weight: inherit;
+  }
+  ul {
+    list-style: none;
+  }
+  a {
+    color: inherit;
+  }
+  button {
+    font: inherit;
+    color: inherit;
+    cursor: pointer;
+  }
+  a,
+  button,
+  label,
+  summary {
+    touch-action: manipulation;
+  }
+  img,
+  svg,
+  canvas {
+    display: block;
+    max-width: 100%;
+  }
+  :focus-visible {
+    outline: var(--focus-width) solid var(--color-focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+  [tabindex='-1']:focus {
+    outline: none;
+  }
+  ::selection {
+    background: var(--color-selection);
+    color: var(--color-on-selection);
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .arrow {
+    display: inline-block;
+    width: 0.8em;
+    height: 0.8em;
+    vertical-align: -0.04em;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *,
+    *::before,
+    *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}

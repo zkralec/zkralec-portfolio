@@ -1,0 +1,57 @@
+---
+/**
+ * The scene at rest, as a picture: a poster is there before anything moves, and stays where nothing may;
+ * a model only ever stands in for the moving one, and isn't fetched as long as that is expected.
+ * Light on black, to be added to the page (see scripts/direction/stills.ts).
+ */
+import { getImage } from 'astro:assets';
+import type { ModelName } from '../../lib/direction-scenes';
+import { pictureOf, type Still } from '../../lib/direction-stills';
+
+interface Props {
+  stills: Still[];
+  /** Artata's models: which one this is. */
+  model?: ModelName;
+}
+const { stills, model } = Astro.props;
+const sources = await Promise.all(
+  stills.map(async (still) => {
+    const src = pictureOf(still);
+    const webp = await getImage({ src, format: 'webp', quality: 60 });
+    return { ...src, media: still.media, webp: webp.src };
+  }),
+);
+const last = sources.at(-1)!;
+---
+
+<picture data-poster={model ? undefined : ''} data-still={model}>
+  {sources.map(({ src, media, webp, width, height }) => (
+    <>
+      <source
+        type="image/avif"
+        media={media}
+        srcset={src}
+        width={width}
+        height={height}
+      />
+      {webp !== last.webp && (
+        <source
+          type="image/webp"
+          media={media}
+          srcset={webp}
+          width={width}
+          height={height}
+        />
+      )}
+    </>
+  ))}
+  <img
+    src={last.webp}
+    width={last.width}
+    height={last.height}
+    alt=""
+    decoding="async"
+    fetchpriority={model ? undefined : 'high'}
+    loading={model ? 'lazy' : undefined}
+  />
+</picture>

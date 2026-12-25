@@ -21,6 +21,8 @@ const e2eFixtures = {
   },
 };
 
+const lab = './src/assets/lab/direction/fonts';
+
 export default defineConfig({
   site: 'https://www.zkralec.dev',
   integrations: [
@@ -58,6 +60,74 @@ export default defineConfig({
       styles: ['normal'],
       subsets: ['latin'],
       fallbacks: ['monospace'],
+    },
+    // The art direction study at /lab/direction, and no other page: subsets of four families, all
+    // under the SIL Open Font License 1.1. The licenses are next to the files.
+    {
+      provider: fontProviders.local(),
+      name: 'Anybody Black',
+      cssVariable: '--font-anybody-black',
+      fallbacks: ['sans-serif'],
+      options: {
+        variants: [
+          {
+            src: [`${lab}/anybody-black.woff2`],
+            weight: 900,
+            style: 'normal',
+            stretch: '50% 150%',
+          },
+        ],
+      },
+    },
+    {
+      provider: fontProviders.local(),
+      name: 'Anybody',
+      cssVariable: '--font-anybody',
+      fallbacks: ['sans-serif'],
+      options: {
+        variants: [
+          { src: [`${lab}/anybody-text.woff2`], weight: 500, style: 'normal' },
+          { src: [`${lab}/anybody-bold.woff2`], weight: 700, style: 'normal' },
+        ],
+      },
+    },
+    {
+      provider: fontProviders.local(),
+      name: 'B612',
+      cssVariable: '--font-b612',
+      fallbacks: ['sans-serif'],
+      options: {
+        variants: [
+          { src: [`${lab}/b612-regular.woff2`], weight: 400, style: 'normal' },
+          { src: [`${lab}/b612-bold.woff2`], weight: 700, style: 'normal' },
+        ],
+      },
+    },
+    {
+      provider: fontProviders.local(),
+      name: 'Kalnia',
+      cssVariable: '--font-kalnia',
+      fallbacks: ['serif'],
+      options: {
+        variants: [
+          {
+            src: [`${lab}/kalnia-hairline.woff2`],
+            weight: 150,
+            style: 'normal',
+          },
+        ],
+      },
+    },
+    {
+      provider: fontProviders.local(),
+      name: 'Ysabeau',
+      cssVariable: '--font-ysabeau',
+      fallbacks: ['sans-serif'],
+      options: {
+        variants: [
+          { src: [`${lab}/ysabeau-text.woff2`], weight: 450, style: 'normal' },
+        ],
+      },
     },
   ],
   vite: {

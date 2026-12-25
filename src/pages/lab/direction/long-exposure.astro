@@ -1,0 +1,528 @@
+---
+/**
+ * Long exposure: three years of commits as one photograph of a night. The rings are star trails around
+ * the headline, over still water that shows them again; the threads come down to the water and flow past
+ * the viewer. The page is that photograph, and it is as tall as the page: scrolling looks down at the
+ * water, then glides over it to Artata's flower, which lies on it like a water lily.
+ *
+ * Everything the canvas draws is under the text, and the text stays small: the night is what is large.
+ * Facts are set like a film's credits, around one axis.
+ */
+import Still from '../../../components/direction/Still.astro';
+import Study from '../../../components/direction/Study.astro';
+import DateRange from '../../../components/ui/DateRange.astro';
+import { getStudy, HEADLINE, LEAD } from '../../../lib/direction-content';
+import { posters } from '../../../lib/direction-stills';
+
+const { artata, builtWith, chapters, intro, links, mail, sketches } =
+  await getStudy();
+---
+
+<Study direction="exposure">
+  <header class="top">
+    <a href="/" data-quiet>
+      Zachary Kralec
+    </a>
+    <button type="button" popovertarget="menu" data-quiet>
+      Menu
+    </button>
+  </header>
+  {/* The menu is the browser's own popover: it opens, closes and hands back the focus without a
+      script, and Escape closes it. Only a link in it needs one, to close it on the way. */}
+  <nav id="menu" class="menu" popover aria-label="Chapters">
+    <ul>
+      {chapters.map(({ name, anchor }) => (
+        <li>
+          <a href={`#${anchor}`}>{name}</a>
+        </li>
+      ))}
+      <li>
+        <a href="#contact">Contact</a>
+      </li>
+    </ul>
+    <button type="button" popovertarget="menu" popovertargetaction="hide">
+      Close
+    </button>
+  </nav>
+  <main id="main-content" tabindex="-1">
+    <section class="hero" data-place="hero" aria-labelledby="headline">
+      <Still stills={posters.exposure} />
+      <div class="sky" data-place="sky">
+        <h1 id="headline">{HEADLINE}</h1>
+        <p class="lead" data-quiet>
+          {LEAD}
+        </p>
+      </div>
+    </section>
+    <section class="passage">
+      <p data-place="passage" data-quiet>
+        {intro}
+      </p>
+    </section>
+    <section
+      id="artata"
+      class="chapter"
+      data-place="chapter"
+      aria-labelledby="artata-title"
+      tabindex="-1"
+    >
+      <div class="model" data-place="model">
+        <Still stills={[{ name: 'exposure-lily' }]} model="lily" />
+        <Still stills={[{ name: 'exposure-galaxy' }]} model="galaxy" />
+      </div>
+      <div class="about" data-place="about" data-quiet>
+        <h2 id="artata-title">Artata</h2>
+        <p class="outcome">{artata.outcome}</p>
+        <dl>
+          <div>
+            <dt>Role</dt>
+            <dd>{artata.role}</dd>
+          </div>
+          {artata.period && (
+            <div>
+              <dt>When</dt>
+              <dd>
+                <DateRange {...artata.period} />
+              </dd>
+            </div>
+          )}
+          <div>
+            <dt>Built with</dt>
+            <dd>{builtWith}</dd>
+          </div>
+          <div>
+            <dt>Case study</dt>
+            <dd>
+              <a href={artata.href}>{artata.how}</a>
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+    {sketches.map((sketch) => (
+      <section
+        id={sketch.anchor}
+        class:list={['sketch', sketch.place]}
+        data-place={sketch.place}
+        aria-labelledby={`${sketch.anchor}-title`}
+        tabindex="-1"
+      >
+        <div class="credits" data-quiet>
+          <h2 id={`${sketch.anchor}-title`}>{sketch.name}</h2>
+          <p class="outcome">{sketch.outcome}</p>
+          <dl>
+            <div>
+              <dt>Role</dt>
+              <dd>{sketch.role}</dd>
+            </div>
+            {sketch.period && (
+              <div>
+                <dt>When</dt>
+                <dd>
+                  <DateRange {...sketch.period} />
+                </dd>
+              </div>
+            )}
+            <div>
+              <dt>Still sketch</dt>
+              <dd>{sketch.stands}</dd>
+            </div>
+            <div>
+              <dt>Case study</dt>
+              <dd>
+                <a href={sketch.href}>{sketch.how}</a>
+              </dd>
+            </div>
+          </dl>
+        </div>
+        <img
+          class="light"
+          src={sketch.picture.src}
+          width={sketch.picture.width}
+          height={sketch.picture.height}
+          alt={sketch.alt}
+          loading="lazy"
+          decoding="async"
+        />
+      </section>
+    ))}
+  </main>
+  <footer id="contact" class="foot" data-place="foot" tabindex="-1">
+    <h2 class="sr-only">Contact</h2>
+    <p class="mail" data-place="mail" data-quiet>
+      <a href={mail.href}>{mail.value}</a>
+    </p>
+    <dl data-quiet>
+      {links.map(({ label, href, value, download }) => (
+        <div>
+          <dt>{label}</dt>
+          <dd>
+            <a href={href} download={download}>
+              {value}
+            </a>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  </footer>
+</Study>
+
+<script>
+  const menu = document.querySelector<HTMLElement>('#menu')!;
+  menu.addEventListener('click', ({ target }) => {
+    if ((target as HTMLElement).closest('a')) menu.hidePopover();
+  });
+</script>
+
+<style is:global>
+  .stage.exposure {
+    --gutter: clamp(1.25rem, 0.6rem + 2.8vw, 3.5rem);
+    font-family: var(--font-ysabeau), sans-serif;
+    font-size: var(--exposure-text);
+    font-weight: 450;
+    line-height: 1.5;
+  }
+</style>
+<style>
+  /* Text is over the canvas. Whole chapters aren't: their pictures are added to the page behind them. */
+  .top,
+  .sky,
+  .passage,
+  .about,
+  .credits,
+  .foot {
+    position: relative;
+    z-index: 1;
+  }
+  .top {
+    position: absolute;
+    inset: 0 0 auto;
+    z-index: 2;
+    display: flex;
+    justify-content: space-between;
+    padding: var(--spacing-3) var(--gutter);
+  }
+  .top a,
+  .top button,
+  .menu button {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .top :is(a, button):hover,
+  .menu button:hover,
+  .foot a:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--color-link-underline);
+    text-underline-offset: 0.35em;
+  }
+
+  /* The night, darker: five names as large as the headline. */
+  .menu {
+    position: fixed;
+    inset: 0;
+    display: none;
+    place-content: center;
+    gap: var(--spacing-7);
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: var(--gutter);
+    border: 0;
+    overscroll-behavior: contain;
+    background: var(--exposure-veil);
+    color: var(--color-text);
+    font: inherit;
+    opacity: 0;
+    transition:
+      opacity var(--duration-moderate) var(--ease-out),
+      overlay var(--duration-moderate) allow-discrete,
+      display var(--duration-moderate) allow-discrete;
+  }
+  .menu:popover-open {
+    display: grid;
+    opacity: 1;
+  }
+  @starting-style {
+    .menu:popover-open {
+      opacity: 0;
+    }
+  }
+  .menu ul {
+    display: grid;
+    gap: 0.12em;
+    justify-items: center;
+    font-family: var(--font-kalnia), serif;
+    font-size: var(--exposure-headline);
+    font-weight: 150;
+    line-height: 1.15;
+  }
+  .menu a {
+    display: block;
+    text-decoration: none;
+  }
+  .menu a:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--color-link-underline);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.12em;
+  }
+  .menu button {
+    justify-self: center;
+  }
+  /* A link can't close it then, so it stays in its corner and the page beside it moves. */
+  @media (scripting: none) {
+    .menu {
+      inset: var(--gutter) var(--gutter) auto auto;
+      width: auto;
+      height: auto;
+    }
+    .menu ul {
+      font-size: var(--exposure-lead);
+    }
+  }
+
+  .hero {
+    position: relative;
+    height: 100svh;
+  }
+  /* The picture goes on a little below the first screen. Whatever the screen's shape, the far end of the
+     water in it is where the scene has it. */
+  .hero :global([data-poster]) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 110svh;
+    mix-blend-mode: plus-lighter;
+  }
+  .hero :global([data-poster] img) {
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 56%;
+  }
+  h1,
+  h2,
+  .mail {
+    font-family: var(--font-kalnia), serif;
+    font-weight: 150;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+  h2 {
+    font-size: min(var(--exposure-title), 14.4cqi);
+  }
+  .sky {
+    position: absolute;
+    top: 37%;
+    left: 50%;
+    display: grid;
+    gap: var(--spacing-4);
+    justify-items: center;
+    width: min(100cqi - 2 * var(--gutter), 38rem);
+    text-align: center;
+    transform: translate(-50%, -50%);
+  }
+  h1 {
+    max-width: 6.9em;
+    font-size: var(--exposure-headline);
+    line-height: 1.04;
+  }
+  .lead {
+    max-width: 24em;
+    text-wrap: balance;
+  }
+  .passage {
+    display: grid;
+    justify-items: end;
+    padding: 36svh var(--gutter) 40svh;
+  }
+  .passage p {
+    max-width: 24em;
+    font-size: var(--exposure-lead);
+    line-height: 1.42;
+    text-wrap: pretty;
+  }
+
+  /* Facts: what it is on one side of an axis, and the fact on the other. */
+  dl {
+    display: grid;
+    gap: var(--spacing-2);
+    font-size: var(--exposure-small);
+  }
+  dl div {
+    display: grid;
+    grid-template-columns: var(--axis, 6.5rem) 1fr;
+    column-gap: var(--spacing-4);
+  }
+  dt {
+    color: var(--color-text-3);
+  }
+  dd {
+    text-wrap: pretty;
+  }
+  dd a {
+    text-decoration-color: var(--color-link-underline);
+    text-underline-offset: 0.3em;
+  }
+  .outcome {
+    text-wrap: pretty;
+  }
+
+  /* The flower, wider than the screen: under it on a phone, beside the text on anything wider. */
+  .chapter {
+    overflow-x: clip;
+    display: grid;
+    min-height: 116svh;
+    padding: 0 var(--gutter);
+  }
+  .model :global(img) {
+    mix-blend-mode: plus-lighter;
+  }
+  .model {
+    position: relative;
+    justify-self: center;
+    width: 215cqi;
+    height: 68svh;
+    margin-inline: -60cqi;
+  }
+  .about {
+    display: grid;
+    align-content: center;
+    gap: var(--spacing-5);
+    width: min(100%, 25rem);
+    padding-block: var(--spacing-6) 12svh;
+  }
+  @media (min-width: 60rem) and (min-aspect-ratio: 1/1) {
+    .chapter > * {
+      grid-area: 1 / 1;
+    }
+    .model {
+      align-self: center;
+      justify-self: end;
+      width: max(150svh, 96cqi);
+      height: 100svh;
+      margin-inline: 0 -29cqi;
+    }
+    .about {
+      padding-block: 0;
+    }
+  }
+
+  /* The still chapters: a name in the sky, its credits, and the picture lying on the water below. */
+  .sketch {
+    position: relative;
+    display: grid;
+    grid-template-columns: 100%;
+    justify-items: center;
+    padding: 22svh var(--gutter) 0;
+    overflow-x: clip;
+  }
+  .credits {
+    --axis: 1fr;
+    display: grid;
+    grid-template-columns: 100%;
+    gap: var(--spacing-5);
+    justify-items: center;
+  }
+  .credits h2,
+  .credits .outcome {
+    text-align: center;
+  }
+  .credits .outcome {
+    max-width: 30em;
+    text-wrap: balance;
+  }
+  .credits dl {
+    width: min(100%, 40rem);
+  }
+  .credits dt {
+    text-align: end;
+  }
+  .sketch img {
+    width: 100cqi;
+    max-width: none;
+    height: auto;
+    margin-top: calc(-1 * var(--rise, 0) * 1cqi);
+  }
+  .cmmc {
+    --rise: 3;
+  }
+  .chesapeake {
+    --rise: -1;
+  }
+
+  .foot {
+    display: grid;
+    align-content: end;
+    justify-items: center;
+    gap: var(--spacing-6);
+    min-height: 100svh;
+    padding: 20svh var(--gutter) 24svh;
+  }
+  .mail {
+    font-size: min(var(--exposure-headline), 8.6cqi);
+  }
+  .foot a {
+    text-decoration: none;
+  }
+  /* No wider than its words: light keeps clear of all of it. */
+  .foot dl {
+    --axis: 1fr;
+    width: max-content;
+  }
+  .foot dt {
+    text-align: end;
+  }
+  .foot dd a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    margin-block: -0.6rem;
+  }
+
+  /* Room for the braid beside it: exposure() in src/lib/direction-scenes.ts does the same. */
+  @media (max-width: 47.9375rem), (max-aspect-ratio: 1/1) {
+    .passage {
+      justify-items: start;
+    }
+    .passage p,
+    .about {
+      max-width: min(100% - 5rem, 78%);
+    }
+  }
+  @media (max-width: 47.9375rem) {
+    .about dl div {
+      grid-template-columns: none;
+    }
+    .credits {
+      --axis: 6.25rem;
+    }
+    /* The picture is wider than the screen; --from is what of it is at the screen's middle. */
+    .sketch {
+      justify-items: start;
+    }
+    .sketch img {
+      width: 185cqi;
+      margin-left: calc(50cqi - var(--gutter) - var(--from) * 185cqi);
+    }
+    .triage {
+      --from: 0.585;
+    }
+    .cmmc {
+      --from: 0.4;
+    }
+    .chesapeake {
+      --from: 0.555;
+    }
+  }
+</style>

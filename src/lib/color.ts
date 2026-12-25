@@ -156,6 +156,19 @@ export const pairs: Pair[] = [
   pair('--color-text-3', '--color-graphite-2', 'A diagram’s connectors', 3),
 ];
 
+/** What the art direction study at /lab/direction adds. Its own tokens are in src/styles/direction.css. */
+export const studyPairs: Pair[] = [
+  pair(
+    '--colossal-ink',
+    '--color-graphite',
+    'Letters 80 px tall or more, before any light falls on them',
+    3,
+  ),
+  pair('--color-text', '--direction-night', 'Text near the dark edges'),
+  pair('--color-text-2', '--direction-night', 'Secondary text there'),
+  pair('--color-text-3', '--direction-night', 'Labels there'),
+];
+
 export interface CheckedPair extends Pair {
   textHex: string;
   backgroundHex: string;
@@ -163,13 +176,16 @@ export interface CheckedPair extends Pair {
   passes: boolean;
 }
 
-export function checkPairs(tokens: Record<string, string>): CheckedPair[] {
-  return pairs.map((entry) => {
+export function checkPairs(
+  tokens: Record<string, string>,
+  list = pairs,
+): CheckedPair[] {
+  return list.map((entry) => {
     const textHex = tokens[entry.text];
     const backgroundHex = tokens[entry.background];
     if (!textHex?.startsWith('#') || !backgroundHex?.startsWith('#'))
       throw new Error(
-        `tokens.css has no color for ${entry.text} or ${entry.background}`,
+        `No token has a color for ${entry.text} or ${entry.background}`,
       );
     const ratio = contrast(textHex, backgroundHex);
     return {

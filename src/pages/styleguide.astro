@@ -4,13 +4,20 @@
  * src/styles/tokens.css and the real content. Nothing here is typed twice: hex values, contrast
  * ratios, sizes and dates are computed at build time. Kept out of search results.
  */
+import studyCss from '../styles/direction.css?raw';
 import tokensCss from '../styles/tokens.css?raw';
 import Arrow from '../components/ui/Arrow.astro';
 import DateText from '../components/ui/DateText.astro';
 import SectionHeading from '../components/ui/SectionHeading.astro';
 import SiteNav from '../components/ui/SiteNav.astro';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { checkPairs, contrast, mixLinear, readTokens } from '../lib/color';
+import {
+  checkPairs,
+  contrast,
+  mixLinear,
+  readTokens,
+  studyPairs,
+} from '../lib/color';
 import ArchitectureDiagram from '../components/work/ArchitectureDiagram.astro';
 import PosterSlot from '../components/work/PosterSlot.astro';
 import WorkFacts from '../components/work/WorkFacts.astro';
@@ -201,6 +208,35 @@ const declared = (prefix: string) => {
       seen.set(name, value.replace(/\s+/g, ' '));
   return [...seen].map(([name, value]) => ({ name, value }));
 };
+
+// ------------------------------------------------------------------- Art direction study
+/** What /lab/direction adds, from its own stylesheet. A comment after a token says what it is for. */
+const study = [
+  ['colossal', 'Colossal: Anybody'],
+  ['instrument', 'Instrument: B612'],
+  ['exposure', 'Long exposure: Kalnia and Ysabeau'],
+  ['direction', 'All three'],
+].map(([prefix, title]) => ({
+  title,
+  tokens: [
+    ...studyCss.matchAll(
+      new RegExp(
+        `^\\s*(--${prefix}-[\\w-]+):\\s*([^;]+);(?:\\s*/\\*([^*]+)\\*/)?`,
+        'gm',
+      ),
+    ),
+  ].map(([, name, value, note = '']) => ({
+    name,
+    value: value.replace(/\s+/g, ' ').replace(/\( | \)/g, (gap) => gap.trim()),
+    use: value.includes('rem')
+      ? pixels(value.trim())
+      : note.replace(/\s+/g, ' ').trim(),
+  })),
+}));
+const studyChecked = checkPairs(
+  { ...tokens, ...readTokens(studyCss) },
+  studyPairs,
+);
 
 const scaleRoles: Record<string, { use: string; class: string }> = {
   '--text-label': {
@@ -1225,6 +1261,55 @@ const typesetExamples = [
           </tbody>
         </table>
       </div>
+    </section>
+
+    {/* -------------------------------------------------------- Art direction study */}
+    <section
+      id="study"
+      class="container sg-section"
+      aria-labelledby="study-title"
+      tabindex="-1"
+    >
+      <SectionHeading
+        id="study-title"
+        title="Art direction study"
+        description="Tokens that only the study at /lab/direction uses. Each direction has its own type and sizes; what carries light is the same ramp in all three."
+      />
+      <p class="sg-note">
+        From <code>src/styles/direction.css</code>. The fonts are under the SIL
+        Open Font License 1.1, with their license texts next to them in{' '}
+        <code>src/assets/lab/direction/fonts</code>.
+      </p>
+      <div class="sg-columns">
+        {study.map((group) => (
+          <div>
+            <h3 class="sg-h3">{group.title}</h3>
+            <ul class="sg-token-list">
+              {group.tokens.map((token) => (
+                <li>
+                  <code>{token.name}</code>{' '}
+                  <span class="sg-value">{token.value}</span>
+                  {token.use && (
+                    <span class="sg-swatch-use">{typeset(token.use)}</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <h3 class="sg-h3">Contrast</h3>
+      <ul class="sg-token-list">
+        {studyChecked.map((pair) => (
+          <li>
+            <code>{pair.text}</code> on <code>{pair.background}</code>
+            <span class="sg-value">
+              {ratio(pair.ratio)}, needs {pair.minimum}:1
+            </span>
+            <span class="sg-swatch-use">{pair.use}</span>
+          </li>
+        ))}
+      </ul>
     </section>
   </main>
 

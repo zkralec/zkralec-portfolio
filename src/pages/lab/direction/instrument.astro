@@ -1,0 +1,601 @@
+---
+/**
+ * Instrument: a chart recorder. Every repo is a pen that starts to draw with its first commit, so one
+ * line in February 2024 grows into a wedge of twenty-six, and the headline has the paper above it to
+ * itself. A light reads the chart; scrolling moves it along the paper, around one wide turn and down the
+ * page, and the readout beside it says which commit it is on.
+ *
+ * Everything is small, ruled and still. Dates are where the page has them: the years under the chart and
+ * the index of chapters are in the same type as the readout.
+ */
+import Still from '../../../components/direction/Still.astro';
+import Study from '../../../components/direction/Study.astro';
+import DateRange from '../../../components/ui/DateRange.astro';
+import dataset from '../../../data/commits.json';
+import type { ArchiveDataset } from '../../../lib/archive';
+import { LEAD_IN, RESTS, TURNS } from '../../../lib/direction-chart';
+import { getStudy, HEADLINE, LEAD } from '../../../lib/direction-content';
+import { placeStyle, posters } from '../../../lib/direction-stills';
+import { wordsFor } from '../../../scripts/direction/reading';
+import { GET as readings } from './readings.json';
+
+const { artata, builtWith, chapters, intro, links, mail, sketches } =
+  await getStudy();
+
+// The chart's first stretch, for what is written under it.
+const { commits } = dataset as ArchiveDataset;
+const first = commits[0].time - LEAD_IN;
+const across = (time: number) =>
+  `${((100 * (time - first)) / (TURNS[0] - first)).toFixed(2)}%`;
+const start = new Date(first * 1000);
+const months = Array.from({ length: 27 }, (_, i) => {
+  const time = Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1 + i);
+  const month = new Date(time);
+  return {
+    left: across(time / 1000),
+    year: month.getUTCMonth() ? undefined : month.getUTCFullYear(),
+  };
+});
+// The readout as it is before anything moves, or if nothing does.
+const file = await (await readings({} as never)).json();
+const rests = first + RESTS * (TURNS[0] - first);
+const words = wordsFor(
+  file,
+  file.rows.findLastIndex(([time]: number[]) => time <= rests),
+);
+---
+
+<Study direction="instrument">
+  <style
+    is:inline
+    slot="head"
+    set:html={placeStyle('.staff', posters.instrument)}
+  ></style>
+  <header class="top">
+    <a href="/">Zachary Kralec</a>
+  </header>
+  <main id="main-content" tabindex="-1">
+    <section class="hero" data-place="hero" aria-labelledby="headline">
+      <div class="intro">
+        <h1 id="headline">{HEADLINE}</h1>
+        <p class="lead">{LEAD}</p>
+      </div>
+      <figure class="chart">
+        <figcaption>
+          Three years of commits. Every line is a repository, and it moves where
+          I added or removed code.
+        </figcaption>
+        <div class="staff" data-place="staff" aria-hidden="true">
+          <span class="year" style={{ left: '0%' }}>
+            2024
+          </span>
+          {months.map(({ year, left }) => (
+            <i class:list={[{ first: year }]} style={{ left }}></i>
+          ))}
+          {months.map(
+            ({ year, left }) =>
+              year && (
+                <span class="year" style={{ left }}>
+                  {year}
+                </span>
+              ),
+          )}
+          <Still stills={posters.instrument} />
+        </div>
+      </figure>
+      <nav aria-label="Chapters" class="index">
+        <ul>
+          {chapters.map(({ name, anchor, period }) => (
+            <li>
+              <a href={`#${anchor}`}>{name}</a>
+              {period && (
+                <span class="when">
+                  <DateRange {...period} />
+                </span>
+              )}
+            </li>
+          ))}
+          <li>
+            <a href="#contact">Contact</a>
+          </li>
+        </ul>
+      </nav>
+    </section>
+    <div class="lane" data-place="lane"></div>
+    <section class="passage">
+      <p data-place="passage">{intro}</p>
+    </section>
+    <section
+      id="artata"
+      class="chapter"
+      data-place="chapter"
+      aria-labelledby="artata-title"
+      tabindex="-1"
+    >
+      <div class="model" data-place="model">
+        <Still stills={[{ name: 'instrument-lily' }]} model="lily" />
+        <Still stills={[{ name: 'instrument-galaxy' }]} model="galaxy" />
+      </div>
+      <div class="about" data-quiet>
+        <h2 id="artata-title">Artata</h2>
+        <p class="outcome">{artata.outcome}</p>
+        <dl>
+          <div>
+            <dt>Role</dt>
+            <dd>{artata.role}</dd>
+          </div>
+          <div>
+            <dt>Built with</dt>
+            <dd>{builtWith}</dd>
+          </div>
+          <div>
+            <dt>Case study</dt>
+            <dd>
+              <a href={artata.href}>{artata.how}</a>
+            </dd>
+          </div>
+        </dl>
+        {/* The readout comes to stand here while the light is on the flower. */}
+        <div class="slot" data-place="slot"></div>
+      </div>
+    </section>
+    {sketches.map((sketch) => (
+      <section
+        id={sketch.anchor}
+        class:list={['sketch', sketch.place]}
+        data-place={sketch.place}
+        aria-labelledby={`${sketch.anchor}-title`}
+        tabindex="-1"
+      >
+        <img
+          class="light"
+          src={sketch.picture.src}
+          width={sketch.picture.width}
+          height={sketch.picture.height}
+          alt={sketch.alt}
+          loading="lazy"
+          decoding="async"
+        />
+        <div class="about">
+          <h2 id={`${sketch.anchor}-title`}>{sketch.name}</h2>
+          <p class="outcome">{sketch.outcome}</p>
+          <dl>
+            <div>
+              <dt>Role</dt>
+              <dd>{sketch.role}</dd>
+            </div>
+            <div>
+              <dt>Still sketch</dt>
+              <dd>{sketch.stands}</dd>
+            </div>
+            <div>
+              <dt>Case study</dt>
+              <dd>
+                <a href={sketch.href}>{sketch.how}</a>
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+    ))}
+  </main>
+  <footer id="contact" class="foot" data-place="foot" tabindex="-1">
+    <h2>Contact</h2>
+    <ul>
+      {[mail, ...links].map(({ label, href, value, download }) => (
+        <li>
+          <span class="when">{label}</span>
+          <a href={href} download={download}>
+            {value}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </footer>
+  <div
+    class="reading"
+    data-reading
+    data-url="/lab/direction/readings.json"
+    aria-hidden="true"
+  >
+    <p class="date" data-date>
+      {words.date}
+    </p>
+    <p data-name>{words.name}</p>
+    <p data-lines>{words.lines}</p>
+    <p data-language>{words.language}</p>
+  </div>
+</Study>
+
+<style is:global>
+  .stage.instrument {
+    /* The chart starts at it, and a still of the chart has to fit at every width. */
+    --gutter: 2.78cqi;
+    font-family: var(--font-b612), sans-serif;
+    font-size: var(--instrument-text);
+    line-height: 1.6;
+  }
+  @media (max-width: 47.9375rem) {
+    .stage.instrument {
+      --gutter: 5.13cqi;
+    }
+  }
+</style>
+<style>
+  .top,
+  .intro,
+  .chart figcaption,
+  .index,
+  .passage,
+  .about,
+  .foot {
+    position: relative;
+    z-index: 1;
+  }
+  .top {
+    position: absolute;
+    inset: 0 0 auto;
+    padding: var(--spacing-3) var(--gutter);
+  }
+  .top a,
+  .index a,
+  .foot a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    text-decoration: none;
+  }
+  .top a {
+    font-weight: 700;
+  }
+
+  /* The first screen: words on the empty paper, the chart, and the index under it. */
+  .hero {
+    --tall: max(100svh, 50rem);
+    --staff-width: 61cqi;
+    --staff-height: 18cqi;
+    /* Where the oldest line runs: the bottom of the paper. */
+    --staff-bottom: calc(0.7 * var(--tall));
+    position: relative;
+    height: var(--tall);
+    padding: calc(0.15 * var(--tall)) var(--gutter) 0;
+  }
+  .intro {
+    display: grid;
+    gap: var(--spacing-4);
+  }
+  h1 {
+    max-width: 17em;
+    font-size: var(--instrument-headline);
+    line-height: 1.22;
+    text-wrap: balance;
+  }
+  .lead {
+    max-width: 25em;
+    color: var(--color-text-2);
+    text-wrap: balance;
+  }
+  /* What the chart is, on the paper that was still empty in 2024. */
+  .chart figcaption {
+    position: absolute;
+    bottom: calc(100% - var(--staff-bottom) + 3.75rem);
+    left: var(--gutter);
+    max-width: 21rem;
+    color: var(--color-text-2);
+    font-size: var(--instrument-small);
+    text-wrap: pretty;
+  }
+  .staff {
+    position: absolute;
+    top: calc(var(--staff-bottom) - var(--staff-height));
+    left: var(--gutter);
+    width: var(--staff-width);
+    height: var(--staff-height);
+    color: var(--color-text-3);
+    font-size: var(--instrument-small);
+  }
+  /* A scale of months under it, longer where a year starts. */
+  .staff i,
+  .year {
+    position: absolute;
+    top: calc(100% + 1.25rem);
+  }
+  .staff i {
+    width: 1px;
+    height: 5px;
+    background: currentColor;
+    opacity: 0.55;
+  }
+  .staff i.first {
+    height: 11px;
+    opacity: 1;
+  }
+  .year {
+    top: calc(100% + 1.75rem);
+    padding-left: 0.6em;
+    color: var(--color-text-2);
+  }
+  .year:first-child {
+    padding-left: 0;
+  }
+  .index {
+    position: absolute;
+    top: calc(var(--staff-bottom) + 5rem);
+    left: var(--gutter);
+    width: min(19rem, 100cqi - 2 * var(--gutter));
+    font-size: var(--instrument-small);
+  }
+  .index li {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--spacing-4);
+  }
+  .index a {
+    min-height: 1.625rem;
+  }
+  .when {
+    color: var(--color-text-3);
+    white-space: nowrap;
+  }
+  a:hover {
+    text-decoration: underline;
+    text-decoration-color: var(--color-link-underline);
+    text-underline-offset: 0.35em;
+  }
+  @media (pointer: coarse) {
+    .index a {
+      min-height: var(--target-min);
+    }
+  }
+
+  .staff :global([data-poster]) {
+    position: absolute;
+    top: var(--still-top);
+    left: var(--still-left);
+    width: var(--still-width);
+    mix-blend-mode: plus-lighter;
+  }
+
+  /* The paper runs down the page here. Its ruled lines are the scene's, and only here if that isn't. */
+  .lane {
+    position: absolute;
+    top: 100svh;
+    bottom: 0;
+    left: 74.5cqi;
+    width: 18cqi;
+    background: repeating-linear-gradient(
+      to right,
+      var(--instrument-rule) 0 1px,
+      transparent 1px var(--rules, 4%)
+    );
+    -webkit-mask-image: linear-gradient(transparent, black 12rem);
+    mask-image: linear-gradient(transparent, black 12rem);
+  }
+  :global(html[data-motion]) .lane {
+    background: none;
+  }
+
+  /* Beside the light. The script moves it from its place at rest. */
+  .reading {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    width: max-content;
+    font-size: var(--instrument-small);
+    line-height: 1.55;
+    transform: translate(
+      calc(var(--gutter) + 61cqi * 0.64),
+      calc(0.7 * max(100svh, 50rem) + 81px)
+    );
+  }
+  :global(html[data-motion='on']) .reading {
+    position: fixed;
+  }
+  .reading > * {
+    color: var(--color-text-2);
+  }
+  .reading .date {
+    color: var(--color-text);
+    font-size: var(--instrument-text);
+    font-weight: 700;
+  }
+
+  .passage {
+    padding: 34svh var(--gutter) 46svh;
+  }
+  .passage p {
+    /* Up to the readout, which is this wide at most and stands beside the paper. */
+    max-width: min(24em, 74.5cqi - var(--gutter) - 15rem);
+    font-size: var(--instrument-lead);
+    line-height: 1.55;
+    text-wrap: pretty;
+  }
+
+  /* The flower stands in the paper, wider than the screen, with the text on the dark beside it. */
+  .chapter {
+    overflow-x: clip;
+    display: grid;
+    min-height: 116svh;
+    padding: 0 var(--gutter);
+  }
+  .model :global(img) {
+    mix-blend-mode: plus-lighter;
+  }
+  .model {
+    position: relative;
+    align-self: start;
+    justify-self: center;
+    width: 190cqi;
+    height: 64svh;
+    margin-inline: -50cqi;
+  }
+  /* On a tablet it is as tall as the flower, so that ends where the text begins. */
+  @media (min-width: 48rem) {
+    .model {
+      width: 150cqi;
+      height: max(64svh, 104cqi);
+      margin-inline: -30cqi;
+    }
+  }
+  .about {
+    display: grid;
+    align-content: center;
+    gap: var(--spacing-5);
+    width: min(100%, 23rem);
+    padding-block: var(--spacing-6) 12svh;
+  }
+  h2 {
+    font-size: var(--instrument-title);
+    line-height: 1.15;
+  }
+  .outcome {
+    text-wrap: pretty;
+  }
+  dl {
+    display: grid;
+    gap: var(--spacing-3);
+    font-size: var(--instrument-small);
+  }
+  dt {
+    color: var(--color-text-3);
+  }
+  dd a {
+    text-decoration-color: var(--color-link-underline);
+    text-underline-offset: 0.35em;
+  }
+  .slot {
+    height: 5.5rem;
+  }
+
+  /* The still chapters: the picture on the paper, its key beside it. */
+  .sketch {
+    position: relative;
+    display: grid;
+    padding: 10svh var(--gutter);
+  }
+  .sketch img {
+    max-width: none;
+    height: auto;
+  }
+  /* The picture is wider than the screen; --from is what of it is at the screen's middle. */
+  .sketch img {
+    width: 185cqi;
+    margin-left: calc(50cqi - var(--gutter) - var(--from) * 185cqi);
+  }
+  .triage {
+    --from: 0.585;
+  }
+  .cmmc {
+    --from: 0.4;
+  }
+  .chesapeake {
+    --from: 0.555;
+  }
+
+  .foot {
+    display: grid;
+    align-content: end;
+    gap: var(--spacing-5);
+    min-height: 74svh;
+    padding: 20svh var(--gutter) 7rem;
+  }
+  .foot li {
+    display: grid;
+    grid-template-columns: 7rem 1fr;
+    align-items: center;
+  }
+
+  @media (min-width: 60rem) and (min-aspect-ratio: 1/1) {
+    .chapter > * {
+      grid-area: 1 / 1;
+    }
+    .model {
+      align-self: center;
+      justify-self: end;
+      width: max(128svh, 84cqi);
+      height: 100svh;
+      margin-inline: 0 -14cqi;
+    }
+    .about,
+    .sketch .about {
+      padding-block: 0;
+    }
+    .sketch {
+      min-height: max(100svh, 56cqi);
+    }
+    .sketch img {
+      position: absolute;
+      top: 50%;
+      right: -7cqi;
+      width: 86cqi;
+      margin: 0;
+      translate: 0 -50%;
+    }
+    .cmmc img {
+      right: -30cqi;
+      width: 100cqi;
+      -webkit-mask-image: linear-gradient(to right, transparent, black 30%);
+      mask-image: linear-gradient(to right, transparent, black 30%);
+    }
+  }
+  /* Too narrow for the words to fit on the empty paper: they go above it. */
+  @media (max-width: 69.9375rem) {
+    .chart figcaption {
+      bottom: calc(100% - var(--staff-bottom) + var(--staff-height) + 2rem);
+    }
+  }
+  /* The readout stands right beside the chapters here, so only one of them has dates. */
+  @media (max-width: 63.9375rem) {
+    .index .when {
+      display: none;
+    }
+  }
+  @media (max-width: 47.9375rem) {
+    .hero {
+      --tall: max(100svh, 54rem);
+      --staff-width: 53cqi;
+      --staff-height: 34cqi;
+      --staff-bottom: 27.5rem;
+      padding-top: 5rem;
+    }
+    /* There's no empty paper to write on: what the chart is comes first. */
+    .chart figcaption {
+      position: static;
+      max-width: 19rem;
+      margin-top: var(--spacing-5);
+    }
+    .lane {
+      --rules: 8%;
+      left: 76cqi;
+      width: 17cqi;
+    }
+    .index {
+      top: calc(var(--staff-bottom) + 10.5rem);
+      width: 66cqi;
+    }
+    .index ul {
+      display: flex;
+      flex-wrap: wrap;
+      column-gap: var(--spacing-5);
+    }
+    .passage p,
+    .about {
+      max-width: 66cqi;
+    }
+    /* Before the text, so the readout is in its place by the time the text gets there. */
+    .slot {
+      order: -1;
+    }
+    .reading {
+      transform: translate(var(--gutter), calc(27.5rem + 58px));
+    }
+    .reading[data-docked='true'] {
+      margin-left: calc(-1 * var(--spacing-3));
+      padding: var(--spacing-2) var(--spacing-3);
+      border-radius: var(--radius-control);
+      background: var(--instrument-plate);
+    }
+  }
+</style>
