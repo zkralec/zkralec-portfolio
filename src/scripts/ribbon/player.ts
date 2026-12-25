@@ -292,8 +292,10 @@ function start(options: RibbonOptions) {
       hang();
     }
 
-    const pushing = !!pointer && now - pointer.moved < POINTER_REST;
-    push = ease(push, pushing ? 1 : 0, closer(pushing ? 0.15 : 0.7), 0.01);
+    // Pause is for the pointer's push too: it lets go, and quickly.
+    const pushing = !paused && !!pointer && now - pointer.moved < POINTER_REST;
+    const swing = pushing ? 0.15 : paused ? 0.2 : 0.7;
+    push = ease(push, pushing ? 1 : 0, closer(swing), 0.01);
     if (pushing) settled = false;
     if (pointer) {
       const share = closer(0.09);
@@ -542,7 +544,7 @@ function start(options: RibbonOptions) {
         y: event.clientY,
         moved: performance.now(),
       };
-      run();
+      if (!paused) run();
     },
     { signal, passive: true },
   );

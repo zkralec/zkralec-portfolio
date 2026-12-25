@@ -125,8 +125,14 @@ test('Pause holds everything still anywhere on the page, in the busiest style', 
   const pause = page.locator('[data-pause]');
   await pause.click();
   await expect(pause).toHaveText('Play motion');
-  // What the pointer pushed aside swings back first.
+  // What the pointer pushed aside swings back first, within a second or so.
   await expect.poll(() => moves(page)).toBe(false);
+  // The pointer doesn't push anything while it's paused.
+  await page.mouse.move(640, 300);
+  await page.waitForTimeout(400); // the button's own hover color fades
+  const before = await page.screenshot();
+  await page.mouse.move(700, 360, { steps: 5 });
+  expect(before.equals(await page.screenshot())).toBe(true);
   // It still follows the scroll, and is still again after it.
   await scrollTo(page, '#skills');
   await expect.poll(() => moves(page)).toBe(false);

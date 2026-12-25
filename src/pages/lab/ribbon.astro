@@ -306,6 +306,10 @@ const stillUrls = Object.entries(stills)
     display: grid;
     gap: var(--spacing-3);
     width: max-content;
+    /* On a phone held sideways the panel is taller than the screen, so it scrolls by itself. */
+    max-height: calc(100svh - var(--target-min) - 3 * var(--spacing-4));
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: var(--spacing-4);
     border: var(--border-width) solid var(--color-rule);
     border-radius: var(--radius-control);

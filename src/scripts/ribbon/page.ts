@@ -17,8 +17,7 @@ const form = lab.querySelector('form')!;
 const asked = new URLSearchParams(location.search);
 for (const input of form.querySelectorAll('input'))
   if (input.type === 'checkbox') input.checked = asked.has(input.name);
-  else if (asked.has(input.name))
-    input.checked = asked.get(input.name) === input.value;
+  else if (asked.get(input.name) === input.value) input.checked = true;
 const look = (): Look => {
   const chosen = new FormData(form);
   const name = (chosen.get('style') ?? 'mix') as StyleName;
