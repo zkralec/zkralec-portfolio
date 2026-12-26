@@ -1,0 +1,71 @@
+---
+/**
+ * The last slab: how to reach me. A letter goes into a slit in the front and comes out on the back, where
+ * it ends in the only box there is. The code is this page's own: the link on the front, and the address
+ * it gets from src/content/profile.yaml. A test keeps both the same as their files.
+ */
+import type { Profile } from '../../lib/content';
+import { letter } from '../../lib/two-sided-code';
+import { INVITATION } from '../../lib/two-sided-content';
+
+type Link = Profile['contactLinks'][number];
+interface Props {
+  mail: Link;
+  links: Link[];
+  resume?: string | null;
+}
+const { mail, links, resume } = Astro.props;
+---
+
+<div class="face front contact" data-face="front">
+  <h2>
+    Write <br class="wide" />
+    to me
+  </h2>
+  <p class="lead">{INVITATION}</p>
+  <p class="mail">
+    <a href={mail.href}>{mail.value}</a>
+  </p>
+  <ul class="links">
+    {links.map(({ label, href }) => (
+      <li>
+        <a href={href}>{label}</a>
+      </li>
+    ))}
+    {resume && (
+      <li>
+        <a href={resume} download="Zachary-Kralec-Resume.pdf">
+          Resume
+        </a>
+      </li>
+    )}
+  </ul>
+</div>
+
+<div class="face back post" data-face="back">
+  <h2>
+    One message, <br />
+    one person
+  </h2>
+  <p class="how">
+    There is no form here and no server. The link on the other side opens your
+    own mail app, and what you send comes straight to me.
+  </p>
+  <div class="parts">
+    {letter.map(({ name, file, href, code }, index) => (
+      <div data-group aria-current={index ? undefined : 'step'}>
+        <h3>{name}</h3>
+        <a href={href} aria-label={`${file} on GitHub`}>
+          {file}
+        </a>
+        <pre><code>{code}</code></pre>
+      </div>
+    ))}
+  </div>
+  <p class="address" data-label="letter" data-moves aria-hidden="true">
+    <span>{mail.value}</span>
+  </p>
+  <p class="box" data-label="box" data-moves>
+    Zachary Kralec
+  </p>
+</div>

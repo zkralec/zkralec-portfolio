@@ -22,6 +22,7 @@ const e2eFixtures = {
 };
 
 const lab = './src/assets/lab/direction/fonts';
+const twoSided = './src/assets/lab/two-sided/fonts';
 
 export default defineConfig({
   site: 'https://www.zkralec.dev',
@@ -126,6 +127,49 @@ export default defineConfig({
       options: {
         variants: [
           { src: [`${lab}/ysabeau-text.woff2`], weight: 450, style: 'normal' },
+        ],
+      },
+    },
+    // The two-sided page at /lab/two-sided, and no other page: subsets of Besley, Libre Franklin and
+    // Monaspace Xenon (renamed, as its license asks of a changed copy), under the same license.
+    {
+      provider: fontProviders.local(),
+      name: 'Two Sided Slab',
+      cssVariable: '--font-two-sided-slab',
+      fallbacks: ['serif'],
+      options: {
+        variants: [
+          {
+            src: [`${twoSided}/besley-800.woff2`],
+            weight: 800,
+            style: 'normal',
+          },
+        ],
+      },
+    },
+    {
+      provider: fontProviders.local(),
+      name: 'Two Sided Text',
+      cssVariable: '--font-two-sided-text',
+      fallbacks: ['sans-serif'],
+      options: {
+        variants: [
+          {
+            src: [`${twoSided}/franklin.woff2`],
+            weight: '400 700',
+            style: 'normal',
+          },
+        ],
+      },
+    },
+    {
+      provider: fontProviders.local(),
+      name: 'Two Sided Code',
+      cssVariable: '--font-two-sided-code',
+      fallbacks: ['monospace'],
+      options: {
+        variants: [
+          { src: [`${twoSided}/code-450.woff2`], weight: 450, style: 'normal' },
         ],
       },
     },

@@ -1,0 +1,229 @@
+---
+/**
+ * The second slab: Ticket Triage. The front says what it does and shows it: a ticket in a window, and a
+ * light at the team that gets it. Behind them the back sorts the same tickets with pins and slots, next
+ * to the lines of code that decide.
+ */
+import { decision, teams } from '../../lib/two-sided-code';
+import { tall, wide, type Design } from '../../lib/two-sided-lens';
+import {
+  planOf,
+  question,
+  tickets,
+  windowOf,
+} from '../../lib/two-sided-sorter';
+import type { Work } from '../../lib/content';
+import DateText from '../ui/DateText.astro';
+
+interface Props {
+  work: Work['data'];
+  href: string;
+}
+const { work, href } = Astro.props;
+const [repository, video] = work.links;
+
+/** Where things on the front are: from its left, and up or down from its middle. */
+const drawn = (
+  [
+    ['wide', wide],
+    ['tall', tall(590)],
+  ] as [string, Design][]
+).map(([name, design]) => {
+  const pane = windowOf(planOf(design), design);
+  const isWide = name === 'wide';
+  const lights = pane.lights.map(({ x, y }) => {
+    const [dx, dy] = [x - pane.x, y - pane.y];
+    const path = isWide
+      ? { from: pane.size[1] / 2, to: dy - pane.radius }
+      : { from: -pane.size[0] / 2, to: dx + pane.radius };
+    const bend = (path.to - path.from) * 0.55;
+    return {
+      x,
+      y: y - design.height / 2,
+      line: isWide
+        ? `M0 ${path.from}C0 ${path.from + bend} ${dx} ${path.to - bend} ${dx} ${path.to}`
+        : `M${path.from} 0C${path.from + bend} 0 ${path.to - bend} ${dy} ${path.to} ${dy}`,
+    };
+  });
+  return {
+    name,
+    lights,
+    pane: { ...pane, y: pane.y - design.height / 2 },
+  };
+});
+const [onWide, onTall] = drawn;
+const spot = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+  `--wx:${a.x};--wy:${a.y};--tx:${b.x};--ty:${b.y}`;
+
+const results = tickets.map(({ rules }) =>
+  rules.length > 1
+    ? `Two rules match, ${rules.map((rule) => teams[rule].rule).join(' and ')}, so no team gets it. It asks: ${question}`
+    : `One rule matches, ${teams[rules[0]].rule}, so ${teams[rules[0]].name} gets it.`,
+);
+/** A team's name breaks before its "&", not after it. */
+const kept = (name: string) => name.replace('& ', '&\u00a0');
+interface Line {
+  line: string;
+  /** How far in it goes on when it is too long. */
+  into: number;
+  only?: 'long' | 'short';
+}
+/** Code keeps its own spaces. Lines that have a short form come in both, and the CSS shows one. */
+const lines = (code: string) =>
+  code.split('\n').flatMap((line): Line[] => {
+    const text = line.trimStart();
+    const spaces = line.length - text.length;
+    const into = spaces + 2;
+    const short = Object.entries(decision.short).find(([start]) =>
+      text.startsWith(start),
+    );
+    return short
+      ? [
+          { line, into, only: 'long' },
+          { line: ' '.repeat(spaces) + short[1], into, only: 'short' },
+        ]
+      : [{ line, into }];
+  });
+---
+
+<div class="face front triage" data-face="front">
+  <h2>
+    Ticket <br class="wide" />
+    Triage
+  </h2>
+  <p class="lead">{work.outcome}</p>
+  <dl class="facts">
+    <div>
+      <dt>When</dt>
+      <dd>
+        <DateText value="2026-12" />, for Atlassian Codegeist
+      </dd>
+    </div>
+    <div>
+      <dt>Role</dt>
+      <dd>Solo, from the spec to the demo</dd>
+    </div>
+    <div>
+      <dt>Stack</dt>
+      <dd>JavaScript, Atlassian Forge, Jira REST API</dd>
+    </div>
+  </dl>
+  <ul class="links">
+    <li>
+      <a href={href}>Case study</a>
+    </li>
+    <li>
+      <a href={repository.href}>{repository.label}</a>
+    </li>
+    <li>
+      <a href={video.href}>{video.label}</a>
+    </li>
+  </ul>
+  <p class="made-up spot" style={spot(onWide.pane, onTall.pane)}>
+    A made-up ticket
+    <span class="sr-only">
+      goes through a window, and a light comes on at the team that should get
+      it: Network Operations, Endpoint Support or Identity &amp; Access. The
+      other side has every ticket with its result.
+    </span>
+  </p>
+  <div
+    class="window spot"
+    style={spot(onWide.pane, onTall.pane)}
+    data-pane
+    aria-hidden="true"
+  >
+    <ul class="reel" data-reel>
+      {tickets.map(({ words }) => (
+        <li class="card">
+          {words.map((line) => (
+            <span>{line} </span>
+          ))}
+        </li>
+      ))}
+    </ul>
+  </div>
+  {drawn.map(({ name, pane, lights }) => (
+    <svg
+      class:list={['ways', name]}
+      viewBox="-400 -400 800 800"
+      style={`--at-x:${pane.x};--at-y:${pane.y}`}
+      data-ways
+      aria-hidden="true"
+      focusable="false"
+    >
+      {lights.map(({ line }) => (
+        <path d={line} />
+      ))}
+    </svg>
+  ))}
+  <ul class="teams" aria-hidden="true">
+    {teams.map(({ name }, i) => (
+      <li class="spot" style={spot(onWide.lights[i], onTall.lights[i])}>
+        {kept(name)}
+      </li>
+    ))}
+  </ul>
+  <p
+    class="asked spot"
+    style={spot(onWide.pane, onTall.pane)}
+    data-asked
+    aria-hidden="true"
+  >
+    {question}
+  </p>
+</div>
+
+<div class="face back sorter" data-face="back">
+  <h2>One match, one team</h2>
+  <p class="how">
+    Each pin is a rule. Where it finds a hole, the rule matches and its team
+    gets the ticket. If two match, the ticket stays and a question comes out.
+    These tickets are made up.
+  </p>
+  <div class="code">
+    {decision.groups.map(({ answer, code }) => <pre
+      data-answer={answer}
+    ><code>{lines(code).map(({ line, into, only }) => (
+        <span class:list={['line', only]} style={`--into:${into}ch`}>{line}{'\n'}</span>
+      ))}</code></pre>)}
+  </div>
+  <div class="returned" aria-hidden="true">
+    {tickets.map(({ returned }) => (
+      <dl data-returned>
+        {returned.map(([key, ...values]) => (
+          <div>
+            <dt>{key}</dt>
+            {values.map((value) => (
+              <dd>{value}</dd>
+            ))}
+          </div>
+        ))}
+      </dl>
+    ))}
+  </div>
+  <a class="source" href={decision.href}>
+    issue-triage.js on GitHub
+  </a>
+  <ol class="tickets">
+    {tickets.map(({ words }, i) => (
+      <li class="card" data-label={`ticket-${i}`} data-moves>
+        {words.map((line) => (
+          <span>{line} </span>
+        ))}
+        <span class="sr-only">{results[i]}</span>
+      </li>
+    ))}
+  </ol>
+  <ul class="pockets">
+    {teams.map(({ rule, name }, i) => (
+      <li data-label={`team-${i}`} data-moves>
+        <code>{rule}</code>
+        <b>{kept(name)}</b>
+      </li>
+    ))}
+  </ul>
+  <p class="question" data-label="question" data-moves aria-hidden="true">
+    {question}
+  </p>
+</div>

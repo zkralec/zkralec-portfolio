@@ -1,0 +1,107 @@
+---
+/**
+ * A page that is a slab with two sides. The front says what I built, the back has the machinery that
+ * runs it, and the page turns over in place. Not linked from anywhere, not in sitemap.xml, and noindex.
+ *
+ * It has a document of its own rather than BaseLayout's: it brings its own fonts and colors, and three.js
+ * for this page only (src/scripts/two-sided/).
+ */
+import { Font } from 'astro:assets';
+import Contact from '../../components/two-sided/Contact.astro';
+import Hero from '../../components/two-sided/Hero.astro';
+import Poster from '../../components/two-sided/Poster.astro';
+import Triage from '../../components/two-sided/Triage.astro';
+import { getTwoSided } from '../../lib/two-sided-content';
+import '../../styles/two-sided.css';
+
+const { mail, github, linkedin, resume, dot, triage } = await getTwoSided();
+const slabs = ['top', 'ticket-triage', 'contact'];
+---
+
+<!doctype html>
+<html lang="en" data-side="front">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#11584a" />
+    <meta
+      name="description"
+      content="A portfolio with two sides. The front says what I built, the back shows how it works."
+    />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/images/favicon.svg" type="image/svg+xml" />
+    <Font cssVariable="--font-two-sided-slab" preload />
+    <Font cssVariable="--font-two-sided-text" preload />
+    <Font cssVariable="--font-two-sided-code" />
+    <script is:inline>
+      // Before the first paint: which side the address asks for, and whether the page may move.
+      {
+        const { dataset } = document.documentElement;
+        dataset.js = '';
+        if (new URLSearchParams(location.search).get('side') === 'back')
+          dataset.side = 'back';
+        if (
+          window.WebGL2RenderingContext &&
+          !matchMedia('(prefers-reduced-motion: reduce)').matches
+        )
+          dataset.live = '';
+      }
+    </script>
+    <title>Two sides | Zachary Kralec</title>
+  </head>
+  <body>
+    <a class="skip" href="#top">
+      Skip to content
+    </a>
+    <main data-wall>
+      <div class="layer posters" aria-hidden="true">
+        {slabs.map(() => (
+          <div class="track">
+            <div class="peek">
+              <div class="stage">
+                <Poster />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div class="layer film" aria-hidden="true">
+        <div class="track" data-film>
+          <div class="peek">
+            <div class="stage">
+              <canvas></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="layer pages">
+        {slabs.map((id, index) => (
+          <section class="track" id={id} data-slab={id}>
+            <div class="peek">
+              <div class="stage">
+                {index === 0 && <Hero resume={resume} dot={dot} />}
+                {index === 1 && (
+                  <Triage work={triage.data} href={triage.href} />
+                )}
+                {index === 2 && (
+                  <Contact
+                    mail={mail}
+                    links={[github, linkedin]}
+                    resume={resume}
+                  />
+                )}
+                <button class="tab" type="button" data-turn>
+                  Turn over
+                </button>
+              </div>
+            </div>
+          </section>
+        ))}
+      </div>
+    </main>
+    <p class="sr-only" role="status" data-status></p>
+    <script>
+      import '../../scripts/two-sided/page';
+    </script>
+  </body>
+</html>

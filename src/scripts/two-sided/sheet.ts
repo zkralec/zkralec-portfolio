@@ -1,0 +1,46 @@
+import { cssMatrix, type Matrix } from '../../lib/two-sided-lens';
+
+/** Writes styles only when they change: most frames move only a few of the page's elements. */
+const written = new WeakMap<HTMLElement, Map<string, string>>();
+
+export function style(element: HTMLElement, name: string, value: string) {
+  let known = written.get(element);
+  if (!known) written.set(element, (known = new Map()));
+  if (known.get(name) === value) return;
+  known.set(name, value);
+  element.style.setProperty(name, value);
+}
+
+export const put = (element: HTMLElement, matrix: Matrix) =>
+  style(element, 'transform', cssMatrix(matrix));
+
+export const hide = (element: HTMLElement, hidden: boolean) =>
+  style(element, 'visibility', hidden ? 'hidden' : 'visible');
+
+/** Cuts away what other parts cover, in px from the top, the right, the bottom and the left. */
+export const cut = (
+  element: HTMLElement,
+  [top, right, bottom, left = 0]: [number, number, number, number?],
+) =>
+  style(
+    element,
+    'clip-path',
+    top + right + bottom + left > 0.05
+      ? `inset(${[top, right, bottom, left].map((part) => `${part.toFixed(1)}px`).join(' ')})`
+      : 'none',
+  );
+
+/** Everything as the stylesheet has it. */
+export function clear(element: HTMLElement) {
+  written.delete(element);
+  for (const name of ['transform', 'visibility', 'clip-path'])
+    element.style.removeProperty(name);
+}
+
+/** Marks the item of a list the machine is at. */
+export function mark(items: HTMLElement[], current: number) {
+  items.forEach((item, index) => {
+    if (index !== current) item.removeAttribute('aria-current');
+    else item.setAttribute('aria-current', 'step');
+  });
+}
