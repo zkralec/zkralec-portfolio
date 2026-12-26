@@ -9,9 +9,9 @@
 import { Font } from 'astro:assets';
 import Contact from '../../components/two-sided/Contact.astro';
 import Hero from '../../components/two-sided/Hero.astro';
-import Poster from '../../components/two-sided/Poster.astro';
 import Triage from '../../components/two-sided/Triage.astro';
 import { getTwoSided } from '../../lib/two-sided-content';
+import { drawnStyles } from '../../lib/two-sided-drawn';
 import '../../styles/two-sided.css';
 
 const { mail, github, linkedin, resume, dot, triage } = await getTwoSided();
@@ -47,6 +47,7 @@ const slabs = ['top', 'ticket-triage', 'contact'];
           dataset.live = '';
       }
     </script>
+    <style is:inline set:html={drawnStyles()}></style>
     <title>Two sides | Zachary Kralec</title>
   </head>
   <body>
@@ -54,17 +55,6 @@ const slabs = ['top', 'ticket-triage', 'contact'];
       Skip to content
     </a>
     <main data-wall>
-      <div class="layer posters" aria-hidden="true">
-        {slabs.map(() => (
-          <div class="track">
-            <div class="peek">
-              <div class="stage">
-                <Poster />
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
       <div class="layer film" aria-hidden="true">
         <div class="track" data-film>
           <div class="peek">
@@ -79,6 +69,9 @@ const slabs = ['top', 'ticket-triage', 'contact'];
           <section class="track" id={id} data-slab={id}>
             <div class="peek">
               <div class="stage">
+                <button class="tab" type="button" data-turn>
+                  Turn over
+                </button>
                 {index === 0 && <Hero resume={resume} dot={dot} />}
                 {index === 1 && (
                   <Triage work={triage.data} href={triage.href} />
@@ -90,9 +83,6 @@ const slabs = ['top', 'ticket-triage', 'contact'];
                     resume={resume}
                   />
                 )}
-                <button class="tab" type="button" data-turn>
-                  Turn over
-                </button>
               </div>
             </div>
           </section>

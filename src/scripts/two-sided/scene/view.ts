@@ -81,7 +81,7 @@ export class View {
 
   constructor(
     canvas: HTMLCanvasElement,
-    private readonly design: Design,
+    readonly design: Design,
     private readonly palette: Palette,
     private readonly fonts: { slab: string },
   ) {
@@ -297,8 +297,13 @@ export class View {
     this.words[index].visible = rear && words;
   }
 
+  get lost() {
+    return this.renderer.getContext().isContextLost();
+  }
+
+  /** The canvas goes away as well, so its context does, with every buffer and texture in it. */
   dispose() {
-    this.renderer.setAnimationLoop(null);
     this.renderer.dispose();
+    this.renderer.forceContextLoss();
   }
 }

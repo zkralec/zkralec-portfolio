@@ -7,6 +7,9 @@
 import type { Profile } from '../../lib/content';
 import { letter } from '../../lib/two-sided-code';
 import { INVITATION } from '../../lib/two-sided-content';
+import { onPart } from '../../lib/two-sided-drawn';
+import { still } from '../../lib/two-sided-still';
+import Poster from './Poster.astro';
 
 type Link = Profile['contactLinks'][number];
 interface Props {
@@ -18,6 +21,7 @@ const { mail, links, resume } = Astro.props;
 ---
 
 <div class="face front contact" data-face="front">
+  <Poster machine="post" side="front" />
   <h2>
     Write <br class="wide" />
     to me
@@ -43,29 +47,41 @@ const { mail, links, resume } = Astro.props;
 </div>
 
 <div class="face back post" data-face="back">
-  <h2>
-    One message, <br />
-    one person
-  </h2>
-  <p class="how">
-    There is no form here and no server. The link on the other side opens your
-    own mail app, and what you send comes straight to me.
-  </p>
-  <div class="parts">
-    {letter.map(({ name, file, href, code }, index) => (
-      <div data-group aria-current={index ? undefined : 'step'}>
-        <h3>{name}</h3>
-        <a href={href} aria-label={`${file} on GitHub`}>
-          {file}
-        </a>
-        <pre><code>{code}</code></pre>
-      </div>
-    ))}
+  <Poster machine="post" side="back" />
+  <div class="words" data-words>
+    <h2>
+      One message, <br />
+      one person
+    </h2>
+    <p class="how">
+      There is no form here and no server. The link on the other side opens your
+      own mail app, and what you send comes straight to me.
+    </p>
+    <div class="parts">
+      {letter.map(({ name, file, href, code }, index) => (
+        <div
+          data-group
+          aria-current={index === still.code ? 'step' : undefined}
+        >
+          <h3>{name}</h3>
+          <a href={href} aria-label={`${file} on GitHub`}>
+            {file}
+          </a>
+          <pre><code>{code}</code></pre>
+        </div>
+      ))}
+    </div>
   </div>
-  <p class="address" data-label="letter" data-moves aria-hidden="true">
+  <p
+    class="address"
+    data-label="letter"
+    data-moves
+    {...onPart('letter')}
+    aria-hidden="true"
+  >
     <span>{mail.value}</span>
   </p>
-  <p class="box" data-label="box" data-moves>
+  <p class="box" data-label="box" data-moves {...onPart('box')}>
     Zachary Kralec
   </p>
 </div>

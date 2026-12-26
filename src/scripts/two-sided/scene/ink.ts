@@ -5,7 +5,10 @@ import {
   type Texture,
 } from 'three';
 
-/** A sheet of printing: white on black, of which only one channel is kept. */
+/**
+ * A sheet of printing, black on white like the page, and in the page while it is drawn on: only there does
+ * a canvas smooth its letters the way the page does, so the print weighs as much as the text.
+ */
 function sheet(
   width: number,
   height: number,
@@ -16,9 +19,13 @@ function sheet(
   canvas.width = Math.round(width * scale);
   canvas.height = Math.round(height * scale);
   const context = canvas.getContext('2d', { alpha: false })!;
-  context.scale(scale, scale);
   context.fillStyle = '#fff';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.scale(scale, scale);
+  context.fillStyle = '#000';
+  document.body.append(canvas);
   draw(context);
+  canvas.remove();
   const texture = new CanvasTexture(canvas);
   texture.format = RedFormat;
   texture.minFilter = LinearMipmapLinearFilter;
@@ -48,12 +55,7 @@ export function print(face: HTMLElement, scale: number): Texture {
     while (texts.nextNode()) {
       const text = texts.currentNode as Text;
       const style = getComputedStyle(text.parentElement!);
-      if (
-        Number(
-          getComputedStyle(text.parentElement!.closest('li') ?? face).opacity,
-        ) === 0
-      )
-        continue;
+      if (style.getPropertyValue('--shown').trim() === '0') continue;
       context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
       context.letterSpacing =
         style.letterSpacing === 'normal' ? '0px' : style.letterSpacing;

@@ -5,6 +5,7 @@
  * to the lines of code that decide.
  */
 import { decision, teams } from '../../lib/two-sided-code';
+import { inWindow, onPart } from '../../lib/two-sided-drawn';
 import { tall, wide, type Design } from '../../lib/two-sided-lens';
 import {
   planOf,
@@ -13,7 +14,9 @@ import {
   windowOf,
 } from '../../lib/two-sided-sorter';
 import type { Work } from '../../lib/content';
+import { still } from '../../lib/two-sided-still';
 import DateText from '../ui/DateText.astro';
+import Poster from './Poster.astro';
 
 interface Props {
   work: Work['data'];
@@ -87,6 +90,7 @@ const lines = (code: string) =>
 ---
 
 <div class="face front triage" data-face="front">
+  <Poster machine="sorter" side="front" />
   <h2>
     Ticket <br class="wide" />
     Triage
@@ -133,7 +137,7 @@ const lines = (code: string) =>
     data-pane
     aria-hidden="true"
   >
-    <ul class="reel" data-reel>
+    <ul class="reel" style={inWindow()} data-reel>
       {tickets.map(({ words }) => (
         <li class="card">
           {words.map((line) => (
@@ -175,39 +179,51 @@ const lines = (code: string) =>
 </div>
 
 <div class="face back sorter" data-face="back">
-  <h2>One match, one team</h2>
-  <p class="how">
-    Each pin is a rule. Where it finds a hole, the rule matches and its team
-    gets the ticket. If two match, the ticket stays and a question comes out.
-    These tickets are made up.
-  </p>
-  <div class="code">
-    {decision.groups.map(({ answer, code }) => <pre
-      data-answer={answer}
-    ><code>{lines(code).map(({ line, into, only }) => (
+  <Poster machine="sorter" side="back" />
+  <div class="words" data-words>
+    <h2>One match, one team</h2>
+    <p class="how">
+      Each pin is a rule. Where it finds a hole, the rule matches and its team
+      gets the ticket. If two match, the ticket stays and a question comes out.
+      These tickets are made up.
+    </p>
+    <div class="code">
+      {decision.groups.map(({ answer, code }) => <pre
+        data-answer={answer}
+        aria-current={answer === still.answer ? 'step' : undefined}
+      ><code>{lines(code).map(({ line, into, only }) => (
         <span class:list={['line', only]} style={`--into:${into}ch`}>{line}{'\n'}</span>
       ))}</code></pre>)}
+    </div>
+    <div class="returned" aria-hidden="true">
+      {tickets.map(({ returned }, i) => (
+        <dl
+          data-returned
+          aria-current={i === still.ticket ? 'step' : undefined}
+        >
+          {returned.map(([key, ...values]) => (
+            <div>
+              <dt>{key}</dt>
+              {values.map((value) => (
+                <dd>{value}</dd>
+              ))}
+            </div>
+          ))}
+        </dl>
+      ))}
+    </div>
+    <a class="source" href={decision.href}>
+      issue-triage.js on GitHub
+    </a>
   </div>
-  <div class="returned" aria-hidden="true">
-    {tickets.map(({ returned }) => (
-      <dl data-returned>
-        {returned.map(([key, ...values]) => (
-          <div>
-            <dt>{key}</dt>
-            {values.map((value) => (
-              <dd>{value}</dd>
-            ))}
-          </div>
-        ))}
-      </dl>
-    ))}
-  </div>
-  <a class="source" href={decision.href}>
-    issue-triage.js on GitHub
-  </a>
   <ol class="tickets">
     {tickets.map(({ words }, i) => (
-      <li class="card" data-label={`ticket-${i}`} data-moves>
+      <li
+        class="card"
+        data-label={`ticket-${i}`}
+        data-moves
+        {...onPart(`ticket-${i}`)}
+      >
         {words.map((line) => (
           <span>{line} </span>
         ))}
@@ -217,13 +233,19 @@ const lines = (code: string) =>
   </ol>
   <ul class="pockets">
     {teams.map(({ rule, name }, i) => (
-      <li data-label={`team-${i}`} data-moves>
+      <li data-label={`team-${i}`} data-moves {...onPart(`team-${i}`)}>
         <code>{rule}</code>
         <b>{kept(name)}</b>
       </li>
     ))}
   </ul>
-  <p class="question" data-label="question" data-moves aria-hidden="true">
+  <p
+    class="question"
+    data-label="question"
+    data-moves
+    {...onPart('question')}
+    aria-hidden="true"
+  >
     {question}
   </p>
 </div>

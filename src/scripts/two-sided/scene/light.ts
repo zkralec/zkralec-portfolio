@@ -13,6 +13,7 @@ import {
   type IUniform,
   type Texture,
 } from 'three';
+import { lampAt, SOFT } from '../../../lib/two-sided-lens';
 
 /**
  * One lamp over the reader's shoulder. A side is a stack of flat parts, so every part knows how far any
@@ -20,8 +21,7 @@ import {
  * to its height, the shade where it stands on something, and the color it throws there. No shadow maps:
  * nothing is drawn twice and nothing has a resolution.
  */
-export const lamp = new Vector3(320, 1750, 2750);
-const SOFT = 0.17;
+export const lamp = new Vector3(lampAt.x, lampAt.y, lampAt.z);
 /** Something this many times its own height away does nothing to a point, and costs one distance. */
 const FAR = 4;
 
@@ -322,7 +322,7 @@ export function inkMaterial(ink: Color) {
       uniform sampler2D uWords;
       varying vec2 vUv;
       void main() {
-        gl_FragColor = vec4(uInk, texture(uWords, vUv).r);
+        gl_FragColor = vec4(uInk, 1. - texture(uWords, vUv).r);
         #include <colorspace_fragment>
       }`,
   });

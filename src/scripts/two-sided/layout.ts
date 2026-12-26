@@ -8,6 +8,8 @@ export interface Layout extends Stops {
   design: Design;
   /** px per design unit. */
   unit: number;
+  /** How much wall there is above the first slab, in px. */
+  above: number;
   /** The middle of the place where slabs are held, in px from the page's left and the screen's top. */
   x: number;
   y: number;
@@ -31,6 +33,7 @@ export function measure(main: HTMLElement, canvas: HTMLElement): Layout {
   return {
     design: isWide ? wide : tall(Math.round(slab.height / unit)),
     unit,
+    above,
     x: slab.left + slab.width / 2,
     y: held + slab.height / 2,
     width: main.clientWidth,

@@ -32,10 +32,12 @@ import {
   sortTime,
   type Sorting,
 } from '../../lib/two-sided-sorter';
-import { listen } from './hand';
+import { still } from '../../lib/two-sided-still';
+import { listen, type Hold } from './hand';
 import { measure, SPARE, type Layout } from './layout';
+import { readPalette } from './palette';
 import type { View } from './scene/view';
-import { clear, cut, hide, mark, put } from './sheet';
+import { clear, cut, fade, hide, mark, put, style } from './sheet';
 import { Strip } from './strip';
 import { TicketWindow } from './window';
 
@@ -50,8 +52,11 @@ let canvas = film.querySelector('canvas')!;
 
 const slabs = all('[data-slab]').map((track) => ({
   track,
+  stage: track.querySelector<HTMLElement>('.stage')!,
   front: track.querySelector<HTMLElement>('[data-face=front]')!,
   back: track.querySelector<HTMLElement>('[data-face=back]')!,
+  /** What is on the back and does not move. */
+  words: track.querySelector<HTMLElement>('[data-words]')!,
   tab: track.querySelector<HTMLButtonElement>('[data-turn]')!,
   /** Words on moving parts, with their sizes in design units. */
   labels: all('[data-label]', track).map((element) => ({
@@ -85,16 +90,22 @@ let place: Place = placeAt(layout, scrollY);
 let side: Side = root.dataset.side as Side;
 
 /** 0 is the front, 1 the back; and the edge that comes toward the reader on the way. */
-const turn = new Heavy(side === 'back' ? 1 : 0, 0.35);
+const turn = new Heavy(side === 'back' ? 1 : 0, 0.4, 1e-4);
 let lead = 1;
 let held = false;
 /** A small turn that comes back: once when the scene is there, and at a corner under the mouse. */
-const tilt = new Follower(0, 0.5);
-const HELLO = { waits: 0.7, lasts: 1.2, far: 0.062 };
+const tilt = new Follower(0, 0.5, 1e-4);
+const HELLO = { waits: 700, lasts: 1, far: 0.034 };
 let hello = 0;
+let greeting = 0;
 let hint = 0;
 /** Scrolling pushes the slab a little, so it shows more of its edge until the page stands still. */
-const sway = new Follower(0, 0.7);
+const sway = new Follower(0, 0.7, 1e-4);
+/**
+ * Between these a back shows its print and not the page's own text, because its parts can stand in front
+ * of the words. No tilt or sway gets there from either side.
+ */
+const PRINTED = { from: 0.08, to: 0.95 };
 
 let loop = startLoop();
 const driver = new Follower(0, 0.16);
@@ -122,14 +133,34 @@ function show(next: Side, say = true) {
         : 'Turned over. This is the front.';
 }
 
-function turnOver() {
+/** Nobody has to be shown that the slab turns when they are turning it. */
+function noHello() {
+  hello = 0;
+  clearTimeout(greeting);
+}
+
+function turnOver(from: HTMLElement) {
   const next = side === 'back' ? 'front' : 'back';
   lead = 1;
-  hello = 0;
+  noHello();
   turn.target = next === 'back' ? 1 : 0;
-  if (!view) turn.jump(turn.target);
+  if (view) {
+    show(next);
+    wake();
+    return;
+  }
+  // Nothing turns, and a side can be longer than the other: the slab stays where it is, or starts in view.
+  const { stage } = slabs.find(({ track }) => track.contains(from))!;
+  const before = stage.getBoundingClientRect();
+  turn.jump(turn.target);
   show(next);
-  wake();
+  const after = stage.getBoundingClientRect();
+  const top =
+    after.height === before.height
+      ? before.top
+      : Math.max(before.top, layout.above);
+  if (after.top !== top)
+    scrollBy({ top: after.top - top, behavior: 'instant' });
 }
 
 // ---- time ----
@@ -141,27 +172,31 @@ let slow = 0;
 let ratio = Math.min(devicePixelRatio, 1.5);
 
 function wake() {
-  frame ||= requestAnimationFrame(tick);
+  if (view) frame ||= requestAnimationFrame(tick);
 }
 
 function tick(now: number) {
   frame = 0;
+  if (!view) return;
   const running = last > 0;
-  const seconds = running ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
-  const speed = running ? Math.abs(scrollY - lastY) / seconds : 0;
+  if (!running) lastY = scrollY;
+  const seconds = running ? clamp((now - last) / 1000, 0, 0.05) : 1 / 60;
+  // Two frames can have the same time: browsers round it.
+  const speed = seconds > 0 ? Math.abs(scrollY - lastY) / seconds : 0;
   last = now;
   lastY = scrollY;
   place = placeAt(layout, scrollY);
 
   if (!held) turn.step(seconds);
   hello = Math.max(0, hello - seconds);
-  tilt.target = hello > 0 && hello < HELLO.lasts ? HELLO.far : hint;
+  tilt.target = hello > 0 ? HELLO.far : hint;
   tilt.step(seconds);
   sway.target = 0.014 * smooth(0, 1800, speed);
   sway.step(seconds);
 
   const next = runLoop(loop, place.held[0], seconds);
   loop = next.loop;
+  tellApproved();
   driver.target = next.halfTurns;
   driver.step(seconds);
   pulled.target = loop.approved ? 30 : catchOut(stepsAt(driver.value));
@@ -170,7 +205,7 @@ function tick(now: number) {
   sorter.follow(sortTime(place.arrived[1], place.held[1]), seconds);
   poster.follow(postTime(place.held[2]), seconds);
 
-  if (view) paint(view, seconds);
+  paint(view, seconds);
   const busy =
     held ||
     hello > 0 ||
@@ -187,9 +222,35 @@ function tick(now: number) {
       letter,
       ...slabs.flatMap(({ lag, out }) => [lag, out]),
     ].some(({ settled }) => !settled);
-  if (busy && view) wake();
-  else last = 0;
-  if (running && view) pace(seconds);
+  if (busy) wake();
+  else {
+    last = 0;
+    ahead();
+  }
+  if (running) pace(seconds);
+}
+
+/** Prints the backs while nothing moves, one at a time, so that a turn starts without a wait. */
+let printing = 0;
+const idle = window.requestIdleCallback ?? ((run) => setTimeout(run, 80));
+function ahead() {
+  if (!view || !slabs.some(({ stale }) => stale)) return;
+  printing ||= idle(() => {
+    printing = 0;
+    if (frame || !view) return;
+    const near = slabs
+      .map(({ stale }, index) => ({ stale, index }))
+      .filter(({ stale }) => stale)
+      .sort((a, b) => Math.abs(a.index - hung) - Math.abs(b.index - hung));
+    print(view, near[0].index);
+    ahead();
+  });
+}
+function print(shot: View, index: number) {
+  const slab = slabs[index];
+  slab.stale = false;
+  style(slab.words, 'transform', 'none');
+  shot.print(index, slab.words, ratio);
 }
 
 /** Fewer pixels when frames come late, and the drawing instead of the scene if that does not help. */
@@ -201,6 +262,13 @@ function pace(seconds: number) {
     ratio = Math.max(0.8, ratio * 0.82);
     size();
   } else if (seconds > 1 / 20) stop();
+}
+
+/** The machine takes the reader's word back when they scroll to its start. */
+function tellApproved() {
+  const now = String(loop.approved);
+  if (approveButton.getAttribute('aria-pressed') !== now)
+    approveButton.setAttribute('aria-pressed', now);
 }
 
 let step = -1;
@@ -266,10 +334,11 @@ function paint(shot: View, seconds: number) {
     contact.stale = true;
   letter.step(seconds);
 
-  slabs.forEach((slab, index) => {
-    if (!slab.stale || poses[index].own === 1) return;
-    slab.stale = false;
-    shot.print(index, slab.back, ratio);
+  const printed = poses.map(
+    ({ own }) => own > PRINTED.from && own < PRINTED.to,
+  );
+  slabs.forEach(({ stale }, index) => {
+    if (stale && printed[index] && poses[index].near) print(shot, index);
   });
   shot.draw(
     {
@@ -286,13 +355,13 @@ function paint(shot: View, seconds: number) {
       sorter: { time: sorter.value, strip: decision.value },
       post: { time: poster.value, strip: letter.value },
     },
-    poses.map(({ own }) => own !== 1),
+    printed,
   );
   // From here on the page's words are on the parts, and no longer where the stylesheet has them.
   root.dataset.canvas ??= '';
 
   const pull = tabOf(design);
-  slabs.forEach(({ front, back, tab, labels }, index) => {
+  slabs.forEach(({ front, words, tab, labels }, index) => {
     const { matrix, drop, own, near, tab: out } = poses[index];
     if (!near) return;
     const lay = (
@@ -314,7 +383,9 @@ function paint(shot: View, seconds: number) {
     const rear = sees(matrix, eye, 'back', thickness);
     lay(front, 'front', 0);
     hide(front, !sees(matrix, eye, 'front', thickness));
-    hide(back, own !== 1);
+    const legible = own >= PRINTED.to;
+    if (legible) lay(words, 'back', design.reading);
+    hide(words, !legible);
     // The tab is thinner than the board, so its other face comes into view a little earlier.
     const face = sees(matrix, eye, 'back', pull.thickness) ? 'back' : 'front';
     const inside = (1 - out) * pull.pulled;
@@ -329,7 +400,7 @@ function paint(shot: View, seconds: number) {
       const at = places[name];
       const gone = at?.hidden ?? [0, 0, 0];
       if (!at || gone[0] >= h || gone[1] >= w || gone[2] >= h) {
-        hide(element, true);
+        fade(element, true);
         continue;
       }
       const [c, s] = [Math.cos(at.turn ?? 0), Math.sin(at.turn ?? 0)];
@@ -339,7 +410,7 @@ function paint(shot: View, seconds: number) {
         turn: at.turn,
       });
       cut(element, gone.map((part) => part * unit) as typeof gone);
-      hide(element, false);
+      fade(element, false);
     }
     if (index === 1 && !rear) tickets.show(sorting, plan, layout, matrix, eye);
   });
@@ -386,16 +457,36 @@ function look() {
   letter.look(contact.back, unit);
 }
 
+/** The machines are where the page is scrolled to. They do not go there first. */
+function settle() {
+  place = placeAt(layout, scrollY);
+  driver.jump(runLoop(loop, place.held[0], 0).halfTurns);
+  pulled.jump(loop.approved ? 30 : catchOut(stepsAt(driver.value)));
+  sorter.jump(sortTime(place.arrived[1], place.held[1]));
+  poster.jump(postTime(place.held[2]));
+}
+
 /** Lays the page down as the stylesheet has it. */
 function flat() {
   view = undefined;
   held = false;
   delete root.dataset.canvas;
-  for (const { front, back, tab, labels } of slabs)
-    for (const element of [front, back, tab, ...labels.map((l) => l.element)])
+  for (const { front, words, tab, labels } of slabs)
+    for (const element of [front, words, tab, ...labels.map((l) => l.element)])
       clear(element);
   tickets.clear();
   turn.jump(side === 'back' ? 1 : 0);
+}
+
+/** The machines stand still, at the moment that the drawing has of them. */
+function rest() {
+  loop = startLoop();
+  tellApproved();
+  approveButton.disabled = true;
+  tellStep(still.loop.steps);
+  mark(returned, (told = still.ticket));
+  decision.rest(answers.indexOf(still.answer));
+  letter.rest(still.code);
 }
 
 /** Counts scenes: one that is still being built when the next one starts is not used. */
@@ -404,72 +495,90 @@ function clearAway() {
   count++;
   flat();
   if (!scene) return;
-  scene.dispose();
+  const old = scene;
   scene = undefined;
+  old.dispose();
   // A canvas keeps its context, so the next scene gets a new one.
   const fresh = canvas.cloneNode() as HTMLCanvasElement;
   canvas.replaceWith(fresh);
   canvas = fresh;
 }
 
-/** Without a scene no slab is held still, so the page gets shorter: the reader stays at the same slab. */
-function stop() {
-  const at = Math.max(0, hung);
-  clearAway();
-  if (!('live' in root.dataset)) return;
-  delete root.dataset.live;
+/** With a scene slabs are held still, so the page is longer. The reader stays at the same slab. */
+function live(on: boolean) {
+  if (on === 'live' in root.dataset) return;
+  const away = slabs.map(({ stage }) => {
+    const { top, bottom } = stage.getBoundingClientRect();
+    return Math.abs(top + bottom - innerHeight);
+  });
+  if (on) root.dataset.live = '';
+  else {
+    delete root.dataset.live;
+    rest();
+  }
   look();
   if (scrollY > 0)
-    slabs[at].track.scrollIntoView({ block: 'start', behavior: 'instant' });
+    slabs[away.indexOf(Math.min(...away))].track.scrollIntoView({
+      block: 'start',
+      behavior: 'instant',
+    });
+}
+function stop() {
+  clearAway();
+  live(false);
+}
+
+const fits = ({ design }: View) =>
+  design.width === layout.design.width &&
+  design.height === layout.design.height;
+
+/** Puts the scene on the page, if it is still the page's. It can come back after others have been here. */
+function draw(mine: View) {
+  if (scene !== mine || mine.lost) return;
+  live(true);
+  if (!fits(mine)) {
+    clearAway();
+    look();
+    void start();
+    return;
+  }
+  view = mine;
+  approveButton.disabled = false;
+  settle();
+  size();
 }
 
 async function start() {
   const own = ++count;
-  const style = getComputedStyle(root);
-  const color = (name: string) => {
-    const hex = style.getPropertyValue(`--paper-${name}`).trim();
-    return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [
-      number,
-      number,
-      number,
-    ];
-  };
+  let mine: View;
   try {
     const { View } = await import('./scene/view');
     if (own !== count) return;
-    scene = new View(
-      canvas,
-      layout.design,
-      {
-        cotton: color('cotton'),
-        plaster: color('plaster'),
-        signal: color('signal'),
-        mustard: color('mustard'),
-        ochre: color('ochre'),
-        clay: color('clay'),
-        pine: color('pine'),
-        mark: color('mark'),
-        ink: color('ink'),
-        wall: color('wall'),
-        edge: color('wall-edge'),
-      },
-      { slab: getComputedStyle(main.querySelector('h1')!).fontFamily },
-    );
-    await scene.build();
+    scene = mine = new View(canvas, layout.design, readPalette(), {
+      slab: getComputedStyle(main.querySelector('h1')!).fontFamily,
+    });
+    await mine.build();
   } catch (error) {
     console.warn('No scene, so the page stays as it is drawn.', error);
     if (own === count) stop();
     return;
   }
   if (own !== count) return;
-  const { domElement } = scene.renderer;
-  domElement.addEventListener('webglcontextlost', flat);
-  domElement.addEventListener('webglcontextrestored', () => {
-    view = scene;
-    size();
+  const { domElement } = mine.renderer;
+  let gone = 0;
+  domElement.addEventListener('webglcontextlost', () => {
+    if (scene !== mine) return;
+    flat();
+    // It mostly comes back at once. Until it does the page has to do without.
+    gone = window.setTimeout(() => {
+      if (scene === mine) live(false);
+    }, 1500);
   });
-  view = scene;
-  size();
+  domElement.addEventListener('webglcontextrestored', () => {
+    clearTimeout(gone);
+    draw(mine);
+  });
+  draw(mine);
 }
 
 /** The scene waits for the page: first its pictures, then two frames, then its fonts. */
@@ -485,20 +594,20 @@ async function begin() {
   await document.fonts.ready;
   look();
   await start();
-  hello = HELLO.waits + HELLO.lasts;
+  greeting = window.setTimeout(() => {
+    hello = HELLO.lasts;
+    wake();
+  }, HELLO.waits);
 }
 
 show(side, false);
 look();
-sorter.jump(sortTime(place.arrived[1], place.held[1]));
-poster.jump(postTime(place.held[2]));
 addEventListener('scroll', wake, { passive: true });
-main.addEventListener('click', (event) => {
-  const target = event.target as Element;
-  if (target.closest('[data-turn]')) turnOver();
-  if (target.closest('[data-approve]')) {
+main.addEventListener('click', ({ target }) => {
+  const tab = (target as Element).closest<HTMLElement>('[data-turn]');
+  if (tab) turnOver(tab);
+  if ((target as Element).closest('[data-approve]')) {
     loop = approve(loop, place.held[0], driver.value);
-    approveButton.setAttribute('aria-pressed', String(loop.approved));
     wake();
   }
 });
@@ -525,31 +634,25 @@ listen(main, {
   take({ from }) {
     if (!view) return;
     held = true;
-    hint = hello = 0;
+    hint = 0;
+    noHello();
     lead = Math.sign(from) * (side === 'back' ? -1 : 1);
   },
-  move({ from, at: to }) {
+  move(hold) {
     if (!held) return;
-    const { design, unit } = layout;
-    const point = ((side === 'back' ? -1 : 1) * from) / unit;
-    const reach = design.width / 2;
-    const corner = Math.sign(point) * Math.max(Math.abs(point), reach * 0.5);
-    const was = turn.value;
-    const now = turnedTo(
-      design,
-      corner,
-      (to / unit) * (corner / point || 1),
-      lead,
-    );
-    turn.hold(now, (now - was) * 60);
+    turn.jump(underHand(hold));
     wake();
   },
-  drop(_hold, speed) {
+  drop(hold, speed) {
     if (!held) return;
     held = false;
+    const [now, then] = [0, 0.01].map((seconds) =>
+      underHand({ ...hold, at: hold.at + speed * seconds }),
+    );
+    turn.hold(now, (then - now) / 0.01);
     const way = speed / layout.slab.width;
     const target =
-      Math.abs(way) > 0.45 ? Number(-way * lead > 0) : Number(turn.value > 0.5);
+      Math.abs(way) > 0.45 ? Number(-way * lead > 0) : Number(now > 0.5);
     turn.target = target;
     const next = target ? 'back' : 'front';
     if (next !== side) show(next);
@@ -557,13 +660,19 @@ listen(main, {
   },
 });
 
-const sameSize = (a: Layout, b: Layout) =>
-  a.design.width === b.design.width && a.design.height === b.design.height;
+/** How far the slab has turned when the hand that took it is where it is now. */
+function underHand({ from, at: to }: Hold) {
+  const { design, unit } = layout;
+  const point = ((side === 'back' ? -1 : 1) * from) / unit;
+  const reach = design.width / 2;
+  const corner = Math.sign(point) * Math.max(Math.abs(point), reach * 0.5);
+  return turnedTo(design, corner, (to / unit) * (corner / point || 1), lead);
+}
+
 let later = 0;
 new ResizeObserver(() => {
-  const before = layout;
   look();
-  if (!scene || sameSize(before, layout)) {
+  if (!scene || !('live' in root.dataset) || fits(scene)) {
     size();
     return;
   }
@@ -582,8 +691,7 @@ matchMedia('(prefers-reduced-motion: reduce)').addEventListener(
   ({ matches }) => {
     if (matches) stop();
     else if ('WebGL2RenderingContext' in window) {
-      root.dataset.live = '';
-      look();
+      live(true);
       void start();
     }
   },

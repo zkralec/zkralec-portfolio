@@ -4,7 +4,12 @@ import {
   type Eye,
   type Matrix,
 } from '../../lib/two-sided-lens';
-import { windowOf, type Plan, type Sorting } from '../../lib/two-sided-sorter';
+import {
+  underWindow,
+  windowOf,
+  type Plan,
+  type Sorting,
+} from '../../lib/two-sided-sorter';
 import { clear, cut, style } from './sheet';
 
 /**
@@ -32,12 +37,9 @@ export class TicketWindow {
     slab: Matrix,
     seenBy: Eye,
   ) {
-    const { width, height, thickness } = design;
     const opening = windowOf(plan, design);
-    const eye = eyeOn(slab, seenBy, 'front', thickness);
-    const scale = eye.distance / (eye.distance + opening.deep);
-    const across = (eye.x + width / 2 - opening.x) * (1 - scale);
-    const down = (height / 2 - opening.y - eye.y) * (1 - scale);
+    const eye = eyeOn(slab, seenBy, 'front', design.thickness);
+    const { scale, across, down } = underWindow(plan, design, eye);
     const [spareX, spareY] = opening.size.map(
       (length) => (length * (1 - scale)) / 2,
     );

@@ -1,4 +1,4 @@
-import { clamp, smooth, type Design } from './two-sided-lens.ts';
+import { clamp, smooth, type Design, type Eye } from './two-sided-lens.ts';
 
 /**
  * The machine behind Ticket Triage at /lab/two-sided. The real code asks three rules about a ticket and
@@ -184,6 +184,20 @@ export function windowOf(plan: Plan, { width }: Design) {
       return { x: width - plan.x - x, y: plan.y + y };
     }),
     radius: plan.wide ? 23 : 12,
+  };
+}
+
+/**
+ * What the eye sees of something under the front's window, laid out as if it were on the surface: how much
+ * smaller it looks, and how far to the right and down.
+ */
+export function underWindow(plan: Plan, design: Design, eye: Eye) {
+  const { x, y, deep } = windowOf(plan, design);
+  const scale = eye.distance / (eye.distance + deep);
+  return {
+    scale,
+    across: (eye.x + design.width / 2 - x) * (1 - scale),
+    down: (design.height / 2 - y - eye.y) * (1 - scale),
   };
 }
 

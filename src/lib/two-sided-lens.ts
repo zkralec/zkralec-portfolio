@@ -49,6 +49,11 @@ export const wide: Design = {
   reading: 9,
 };
 
+/** The one lamp, over the reader's shoulder. Light makes the same shadows on every size of slab. */
+export const lampAt = { x: 320, y: 1750, z: 2750 };
+/** How wide the soft edge of a shadow is, as a share of the way from what throws it. */
+export const SOFT = 0.17;
+
 /** A phone's slab is as wide as this and as tall as its screen. */
 export const tall = (height: number): Design => ({
   width: 358,

@@ -7,10 +7,13 @@ export class Follower {
   speed = 0;
   /** How long it takes to do most of the way, in seconds. */
   readonly lag: number;
+  /** So near its target it is there. */
+  private readonly near: number;
 
-  constructor(value: number, lag: number) {
+  constructor(value: number, lag: number, near = 2e-5) {
     this.value = this.target = value;
     this.lag = lag;
+    this.near = near;
   }
 
   jump(value: number) {
@@ -30,7 +33,8 @@ export class Follower {
 
   get settled() {
     return (
-      Math.abs(this.value - this.target) < 2e-5 && Math.abs(this.speed) < 2e-4
+      Math.abs(this.value - this.target) < this.near &&
+      Math.abs(this.speed) < 10 * this.near
     );
   }
 }
@@ -68,9 +72,9 @@ export class Heavy {
   private readonly lead: Follower;
   private readonly body: Follower;
 
-  constructor(value: number, lag: number) {
-    this.lead = new Follower(value, lag);
-    this.body = new Follower(value, lag);
+  constructor(value: number, lag: number, near?: number) {
+    this.lead = new Follower(value, lag, near);
+    this.body = new Follower(value, lag, near);
   }
 
   get value() {

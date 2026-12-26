@@ -39,6 +39,12 @@ export class Strip {
     return true;
   }
 
+  /** Only marks the group: where nothing moves the stylesheet draws the strip. */
+  rest(group: number) {
+    this.at = -1;
+    mark(this.groups, group);
+  }
+
   step(seconds: number) {
     this.middle.step(seconds);
     this.half.step(seconds);

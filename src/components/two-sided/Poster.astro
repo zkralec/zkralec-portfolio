@@ -1,14 +1,64 @@
 ---
 /**
- * A slab drawn with CSS: what the page shows before its 3D scene is there, and all it shows without
- * WebGL. It has the size, the edges and the colors of the solid one, so the scene can take its place.
+ * One side of a slab, drawn with CSS, with a picture of its machine: what the page shows before its 3D
+ * scene is there, and where there is none. It has the size, the edges, the shadow and the colors of the
+ * solid one, so the scene can take its place.
  */
+import type { ImageMetadata } from 'astro';
+import { getImage } from 'astro:assets';
+import { pictureOf, WIDE } from '../../lib/two-sided-drawn';
+import type { Side } from '../../lib/two-sided-lens';
+
+interface Props {
+  machine: 'loop' | 'sorter' | 'post';
+  side: Side;
+  /** The first thing one sees. The scene is only fetched when it is there. */
+  first?: boolean;
+}
+const { machine, side, first } = Astro.props;
+const { style, tall, wide } = pictureOf(`${machine}-${side}`);
+const webp = async (src: ImageMetadata) =>
+  (await getImage({ src, format: 'webp', quality: 72 })).src;
+const sources = [
+  { image: wide, media: WIDE, webp: await webp(wide) },
+  { image: tall, media: undefined, webp: await webp(tall) },
+];
 ---
 
-<div class="poster">
+<div class="poster" aria-hidden="true">
   <div class="cast"></div>
+  <div class="tongue"></div>
   <div class="edge right"></div>
   <div class="edge bottom"></div>
-  <div class="tongue"></div>
   <div class="sheet"></div>
+  <picture style={style}>
+    {sources.map(({ image, media, webp }) => (
+      <>
+        <source
+          type="image/avif"
+          media={media}
+          srcset={image.src}
+          width={image.width}
+          height={image.height}
+        />
+        <source
+          type="image/webp"
+          media={media}
+          srcset={webp}
+          width={image.width}
+          height={image.height}
+        />
+      </>
+    ))}
+    <img
+      src={sources[1].webp}
+      width={tall.width}
+      height={tall.height}
+      alt=""
+      decoding="async"
+      loading={first ? undefined : 'lazy'}
+      fetchpriority={first ? 'high' : undefined}
+      data-first={first ? '' : undefined}
+    />
+  </picture>
 </div>

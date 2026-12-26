@@ -17,6 +17,10 @@ export const put = (element: HTMLElement, matrix: Matrix) =>
 export const hide = (element: HTMLElement, hidden: boolean) =>
   style(element, 'visibility', hidden ? 'hidden' : 'visible');
 
+/** Like hide(), but it can still be read out. */
+export const fade = (element: HTMLElement, hidden: boolean) =>
+  style(element, 'opacity', hidden ? '0' : '1');
+
 /** Cuts away what other parts cover, in px from the top, the right, the bottom and the left. */
 export const cut = (
   element: HTMLElement,
@@ -33,7 +37,7 @@ export const cut = (
 /** Everything as the stylesheet has it. */
 export function clear(element: HTMLElement) {
   written.delete(element);
-  for (const name of ['transform', 'visibility', 'clip-path'])
+  for (const name of ['transform', 'visibility', 'opacity', 'clip-path'])
     element.style.removeProperty(name);
 }
 

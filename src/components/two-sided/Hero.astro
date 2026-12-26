@@ -6,7 +6,9 @@
  */
 import { steps } from '../../lib/two-sided-code';
 import { LEAD } from '../../lib/two-sided-content';
+import { onPart } from '../../lib/two-sided-drawn';
 import { WAITING } from '../../lib/two-sided-loop';
+import Poster from './Poster.astro';
 
 interface Props {
   resume?: string | null;
@@ -16,6 +18,7 @@ const { resume, dot } = Astro.props;
 ---
 
 <div class="face front hero" data-face="front">
+  <Poster machine="loop" side="front" first />
   <div class="bar">
     <p class="name">Zachary Kralec</p>
     <nav aria-label="Page">
@@ -47,35 +50,39 @@ const { resume, dot } = Astro.props;
   </p>
 </div>
 <div class="face back loop" data-face="back">
-  <h2>One task, six steps</h2>
-  <p class="how">
-    Scrolling turns the wheel. Read-only tools run by themselves. Anything that
-    writes stops at step 3 and waits for a person to say yes.
-  </p>
-  <ol class="steps" data-steps>
-    {steps.map(({ name, code, file, line, href }, index) => (
-      <li aria-current={index === WAITING ? 'step' : undefined}>
-        <b>{index + 1}</b>
-        <span>{name}</span>
-        <a href={href} aria-label={`${file} line ${line} on GitHub`}>
-          {file} {line}
-        </a>
-        <code>
-          {code.startsWith('task') ? (
-            <>
-              <i>task.status = </i>
-              {code.slice(14)}
-            </>
-          ) : (
-            code
-          )}
-        </code>
-      </li>
-    ))}
-  </ol>
-  <a class="source" href={dot}>
-    personal-dot on GitHub
-  </a>
+  <Poster machine="loop" side="back" />
+  <div class="words" data-words>
+    <h2>One task, six steps</h2>
+    <p class="how">
+      <span class="if-live">Scrolling turns the wheel.</span> Read-only tools
+      run by themselves. Anything that writes stops at step 3 and waits for a
+      person to say yes.
+    </p>
+    <ol class="steps" data-steps>
+      {steps.map(({ name, code, file, line, href }, index) => (
+        <li aria-current={index === WAITING ? 'step' : undefined}>
+          <b>{index + 1}</b>
+          <span>{name}</span>
+          <a href={href} aria-label={`${file} line ${line} on GitHub`}>
+            {file} {line}
+          </a>
+          <code>
+            {code.startsWith('task') ? (
+              <>
+                <i>task.status = </i>
+                {code.slice(14)}
+              </>
+            ) : (
+              code
+            )}
+          </code>
+        </li>
+      ))}
+    </ol>
+    <a class="source" href={dot}>
+      personal-dot on GitHub
+    </a>
+  </div>
   <button
     class="approve"
     type="button"
@@ -83,6 +90,8 @@ const { resume, dot } = Astro.props;
     data-label="approve"
     data-moves
     aria-pressed="false"
+    disabled
+    {...onPart('approve')}
   >
     Approve
   </button>
@@ -91,6 +100,7 @@ const { resume, dot } = Astro.props;
     data-pointer
     data-label="pointer"
     data-moves
+    {...onPart('pointer')}
     aria-hidden="true"
   >
     {steps[WAITING].name}
