@@ -269,8 +269,9 @@ export function makeLoop({
     const eyelets = `box(vec2(q.x, abs(q.y - ${n((heights[0] + heights[1]) / 2)})), ${n((left + right) / 2, (heights[1] - heights[0]) / 2)}, ${n((right - left) / 2, 22)}, 11.)`;
     latch = `min(min(${arm}, ${post}), min(${grip}, ${eyelets}))`;
   } else {
-    const right = W / 2 + 10;
-    const grip = right - 88;
+    const right = W / 2 + 1;
+    const long = 78;
+    const grip = right - long;
     slide = corners([
       [nose, y - 3, 1.5],
       [nose + 14, y - 7],
@@ -288,8 +289,8 @@ export function makeLoop({
     const pinX = grip - 9;
     slots.push(slot([pinX - go, y], [pinX, y], 4));
     pins.pin(pinX, y, u(37), 6, 4);
-    Object.assign(handle, { x: right - 44, y, width: 88, height: 44 });
-    latch = `min(box(q, ${n((nose + grip) / 2 + 6, y)}, ${n((grip - nose) / 2, 11)}, 5.), box(q, ${n(right - 44, y)}, ${n(44, 22)}, 7.))`;
+    Object.assign(handle, { x: right - long / 2, y, width: long, height: 44 });
+    latch = `min(box(q, ${n((nose + grip) / 2 + 6, y)}, ${n((grip - nose) / 2, 11)}, 5.), box(q, ${n(right - long / 2, y)}, ${n(long / 2, 22)}, 7.))`;
   }
   const lever = new Pile().add({
     outline: slide,

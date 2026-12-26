@@ -3,9 +3,10 @@
  * Vertical swipes stay the browser's own, for scrolling (touch-action in the CSS).
  */
 export interface Hold {
-  /** px from the slab's middle to where it was taken, and to where the hand is. */
+  /** px from the slab's middle to where it was taken. */
   from: number;
-  at: number;
+  /** How far the hand has gone since then, in px to the right. */
+  moved: number;
 }
 
 interface Hand {
@@ -61,12 +62,16 @@ export function listen(main: HTMLElement, hand: Hand) {
         return;
       }
       if (Math.abs(dx) < SLOP) return;
+      // A swipe takes the slab by the side it pulls on, wherever the finger is.
       const from = start.x - hand.middle();
-      hold = { from, at: from };
+      hold = {
+        from: start.grip ? from : -Math.sign(dx) * Math.abs(from),
+        moved: 0,
+      };
       main.setPointerCapture(event.pointerId);
       hand.take(hold);
     }
-    hold.at = event.clientX - hand.middle();
+    hold.moved = event.clientX - start.x;
     trail.push({ x: event.clientX, time: event.timeStamp });
     if (trail.length > 6) trail.shift();
     hand.move(hold);

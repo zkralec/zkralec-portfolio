@@ -706,7 +706,12 @@ export function makePost({
     },
   ];
   /** The three things on a letter that throw a shadow. `place` is its middle, in GLSL. */
-  const stands = (name: string, place: string, base: number): Caster[] =>
+  const stands = (
+    name: string,
+    place: string,
+    base: number,
+    seam?: number,
+  ): Caster[] =>
     (
       [
         ['', 'lies', 0, sheetHigh, palette.cotton],
@@ -720,6 +725,7 @@ export function makePost({
       from: (base - front + from).toFixed(2),
       to: (base - front + to).toFixed(2),
       tint: linear(color),
+      seam: part ? undefined : seam,
     }));
   // The flap's edge runs from its point up to both of its corners.
   const slope = polar(
@@ -744,7 +750,8 @@ export function makePost({
     shown,
     over: {
       casters: [
-        ...stands('posted', 'letterAt', first),
+        // Its upper edge is on the next letter, in full light.
+        ...stands('posted', 'letterAt', first, 0.62),
         ...stands('next', `vec2(${f(...waits)})`, under),
       ],
       glsl: `

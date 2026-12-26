@@ -829,8 +829,8 @@ export function makeSorter({
       now.tickets.forEach(({ at: spot, turn }, i) => {
         const [x, y] = at(spot);
         const height = lying(i) + thick;
-        const seenAt = (point: number, from: number) =>
-          seenOn(point, from, eye.distance, level.pocket.to, height);
+        const seenAt = (point: number, from: number, over = level.pocket.to) =>
+          seenOn(point, from, eye.distance, over, height);
         // A pocket stands over the ticket in it, so its edge covers more than what is under it.
         const inside = wide
           ? seenAt(mouth[1], eye.y) - (y - highTicket / 2)
@@ -841,12 +841,38 @@ export function makeSorter({
         const buried =
           i <= index ? 0 : i > index + 1 ? highTicket * 2 : ticket[0] - left_;
         const hidden = [Math.max(0, inside), Math.max(0, buried)];
+        // On its way to a team it leaves under a corner of the next one.
+        const next = i === index ? now.tickets[i + 1] : undefined;
+        const [nextX, nextY] = next ? at(next.at) : [0, 0];
+        const near =
+          Math.abs(nextX - x) < wideTicket + 9 &&
+          Math.abs(nextY - y) < highTicket + 9;
         labels[`ticket-${i}`] = {
           x,
           y,
           height,
           turn: turned(-turn),
           hidden: wide ? [0, hidden[1], hidden[0]] : [0, hidden[0], hidden[1]],
+          under:
+            next && near && turn
+              ? [
+                  [-1, 1],
+                  [1, 1],
+                  [1, -1],
+                  [-1, -1],
+                ].map(([right, up]) => [
+                  seenAt(
+                    nextX + (right * wideTicket) / 2,
+                    eye.x,
+                    lying(i + 1) + thick,
+                  ),
+                  seenAt(
+                    nextY + (up * highTicket) / 2,
+                    eye.y,
+                    lying(i + 1) + thick,
+                  ),
+                ])
+              : undefined,
         };
       });
       [-1, 0, 1].forEach((team, i) => {

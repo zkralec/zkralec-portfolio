@@ -52,7 +52,8 @@ export interface Shown {
 
 /**
  * Where a word on a part is: the middle of its place on the back, how high over the plate, and how far
- * it is turned, clockwise. `hidden` is how much of it other parts cover, from its top, right and bottom.
+ * it is turned, clockwise. `hidden` is how much of it other parts cover, from its top, right and bottom,
+ * and `under` the corners of a part that lies over it at some angle, as the reader sees them on it.
  */
 export interface Label {
   x: number;
@@ -60,6 +61,7 @@ export interface Label {
   height: number;
   turn?: number;
   hidden?: [top: number, right: number, bottom: number];
+  under?: [x: number, y: number][];
 }
 
 export interface Machine<State> {

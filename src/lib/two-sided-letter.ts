@@ -52,7 +52,7 @@ export function postOf({ width, height }: Design): Post {
       sinks: 30,
       flag: { x: 34, y: 676, arm: 18, length: 72 },
     };
-  const down = 0.45 * (height - 590);
+  const down = 0.65 * (height - 590);
   return {
     wide: false,
     x: 185.5,

@@ -13,6 +13,7 @@ import Triage from '../../components/two-sided/Triage.astro';
 import { getTwoSided } from '../../lib/two-sided-content';
 import { drawnStyles } from '../../lib/two-sided-drawn';
 import '../../styles/two-sided.css';
+import '../../styles/two-sided-slab.css';
 
 const { mail, github, linkedin, resume, dot, triage } = await getTwoSided();
 const slabs = ['top', 'ticket-triage', 'contact'];
@@ -23,7 +24,7 @@ const slabs = ['top', 'ticket-triage', 'contact'];
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#11584a" />
+    <meta name="theme-color" content="#125949" />
     <meta
       name="description"
       content="A portfolio with two sides. The front says what I built, the back shows how it works."

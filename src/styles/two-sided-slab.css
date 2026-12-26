@@ -1,0 +1,1254 @@
+/*
+ * The slabs at /lab/two-sided and everything on them. The page is drawn at one size and scaled to the
+ * screen, so places and sizes here are coordinates of that drawing: --q is one unit of it. What they have
+ * in common is in two-sided.css.
+ */
+
+/* ---- the wall and what hangs on it ---- */
+
+body {
+  container-type: inline-size;
+}
+main {
+  /* A tall slab, for phones: 358 units wide and as tall as the screen leaves room for. */
+  --q: min(100cqw / 390, max(100svh / 664, 1.2px));
+  --w: calc(358 * var(--q));
+  --h: max(100svh - 74 * var(--q), 590 * var(--q));
+  --above: calc(16 * var(--q));
+  --below: calc(58 * var(--q));
+  --gap: calc(60 * var(--q));
+  /* Where a slab is held. One taller than the screen is held when its end is in view. */
+  --hold-at: min(var(--above), 100svh - var(--below) - var(--h));
+
+  position: relative;
+  display: grid;
+  overflow: clip;
+}
+@media (min-width: 962px) and (min-height: 622px) {
+  main {
+    /* A wide one: 1328 by 774 units. */
+    --w: min(100cqw - 112px, (100svh - 126px) * 1.7158);
+    --q: calc(var(--w) / 1328);
+    --h: calc(774 * var(--q));
+    --above: calc((100svh - var(--h) - 126px) / 2 + 36px);
+    --below: calc((100svh - var(--h) - 126px) / 2 + 90px);
+  }
+}
+
+.layer {
+  grid-area: 1 / 1;
+  padding-block: var(--above) var(--below);
+}
+.pages {
+  z-index: 1;
+}
+/* The scene holds each slab still for a while, and the next one waits below it. */
+.track {
+  --own: 0px;
+  --before: 0px;
+  height: calc(var(--before) + var(--h) + var(--own));
+  margin-top: calc(var(--gap) - var(--before));
+  pointer-events: none;
+}
+.track:first-child {
+  margin-top: 0;
+}
+/* Where nothing moves nothing is held, and each side is as long as what is on it. */
+html:not([data-live]) :is(.track, .peek, .stage) {
+  height: auto;
+}
+html[data-live] {
+  & .track:nth-child(1) {
+    --own: 70svh;
+  }
+  & .track:nth-child(2) {
+    --before: 70svh;
+    --own: 150svh;
+  }
+  & .track:nth-child(3) {
+    --before: 150svh;
+    --own: 70svh;
+  }
+}
+.peek {
+  position: sticky;
+  top: calc(var(--hold-at) + var(--h) + var(--gap));
+  height: calc(var(--h) + var(--own));
+}
+.stage {
+  position: sticky;
+  top: var(--hold-at);
+  width: var(--w);
+  height: var(--h);
+  margin-inline: auto;
+}
+section {
+  scroll-margin-top: calc(var(--above) - var(--before));
+}
+
+/* The scene, between the drawing and the text. The script hangs it where the nearest slab is. */
+.film {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+}
+.film .track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  margin: 0;
+}
+canvas {
+  position: absolute;
+  height: calc(100lvh + 192px); /* What layout.ts calls spare, twice. */
+  visibility: hidden;
+}
+[data-canvas] canvas {
+  visibility: visible;
+}
+
+/*
+ * ---- the slab as CSS draws it ----
+ * The numbers come from the scene's own eye and lamp (src/lib/two-sided-still.ts), and the pictures of the
+ * machines from the scene itself. `near` is the edge of the side that is read, `far` of the one behind it.
+ */
+
+.poster {
+  --down: 0px;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* The scene has taken its place. The drawing goes, over it. */
+[data-canvas] .poster {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--two-sided-arrive),
+    visibility 0s var(--two-sided-arrive);
+}
+.poster > * {
+  position: absolute;
+}
+.sheet {
+  inset: calc(var(--near-t) * var(--q)) calc(-1 * var(--near-r) * var(--q))
+    calc(-1 * var(--near-b) * var(--q)) calc(var(--near-l) * var(--q));
+  background: linear-gradient(
+    var(--lit-cotton),
+    var(--lit-cotton) 20%,
+    var(--lit-cotton-low)
+  );
+  border-radius: calc(2.5 * var(--q));
+}
+.back .sheet {
+  background: linear-gradient(
+    var(--lit-plaster),
+    var(--lit-plaster) 20%,
+    var(--lit-plaster-low)
+  );
+}
+/* Two units of each edge are under the sheet, so no wall shows between them. */
+.edge {
+  --side:
+    var(--lit-side) 30%, var(--lit-side-signal) 30% 70%, var(--lit-side) 70%;
+}
+.edge.right {
+  --out: calc((var(--far-r) - var(--near-r)) * var(--q));
+  top: calc(var(--near-t) * var(--q));
+  bottom: calc(-1 * var(--far-b) * var(--q));
+  left: calc(100% + var(--near-r) * var(--q));
+  width: var(--out);
+  margin-left: calc(-2 * var(--q));
+  padding-left: calc(2 * var(--q));
+  box-sizing: content-box;
+  background: linear-gradient(to right, var(--side)) content-box;
+  clip-path: polygon(
+    0 0,
+    calc(2 * var(--q)) 0,
+    100% calc((var(--far-t) - var(--near-t)) * var(--q)),
+    100% 100%,
+    0 calc(100% - (var(--far-b) - var(--near-b)) * var(--q))
+  );
+}
+.edge.bottom {
+  top: calc(100% + var(--near-b) * var(--q));
+  left: calc(var(--near-l) * var(--q));
+  right: calc(-1 * var(--far-r) * var(--q));
+  height: calc((var(--far-b) - var(--near-b)) * var(--q));
+  background: linear-gradient(var(--side));
+  clip-path: polygon(
+    0 0,
+    calc((var(--far-l) - var(--near-l)) * var(--q)) 100%,
+    100% 100%,
+    calc(100% - (var(--far-r) - var(--near-r)) * var(--q)) 0
+  );
+}
+.cast {
+  inset: calc(var(--cast-t) * var(--q)) calc(-1 * var(--cast-r) * var(--q))
+    calc(-1 * var(--cast-b) * var(--q)) calc(var(--cast-l) * var(--q));
+  background: var(--lit-shade);
+  filter: blur(calc(var(--soft) * var(--q)));
+}
+.tongue {
+  --x: calc((var(--under-r) - var(--tab-r)) * var(--q));
+  --y: calc((var(--under-b) - var(--tab-b)) * var(--q));
+  inset: calc(100% + var(--tab-t) * var(--q)) calc(-1 * var(--tab-r) * var(--q))
+    calc(-1 * var(--tab-b) * var(--q)) calc(var(--tab-l) * var(--q));
+  border-radius: 0 0 calc(7 * var(--q)) calc(7 * var(--q));
+  background: var(--lit-signal);
+  box-shadow:
+    calc(0.25 * var(--x)) calc(0.25 * var(--y)) var(--lit-side-signal),
+    calc(0.5 * var(--x)) calc(0.5 * var(--y)) var(--lit-side-signal),
+    calc(0.75 * var(--x)) calc(0.75 * var(--y)) var(--lit-side-signal),
+    var(--x) var(--y) var(--lit-side-signal);
+}
+html:not([data-js]) :is(.tongue, .tab) {
+  display: none; /* Both sides are there, one after the other. */
+}
+/* The machine. Its picture is of a slab 590 units high; on a taller one it is as far down as the scene's. */
+.poster picture {
+  left: calc(var(--tx) * var(--q));
+  top: calc(var(--ty) * var(--q) + var(--down));
+  width: calc(var(--tw) * var(--q));
+  height: calc(var(--th) * var(--q));
+}
+.poster img {
+  width: 100%;
+  height: 100%;
+}
+.hero .poster {
+  --down: calc(0.4 * (var(--h) - 590 * var(--q)));
+}
+.triage .poster {
+  --down: calc(0.5 * (var(--h) - 590 * var(--q)));
+}
+.contact .poster {
+  --down: calc(0.65 * (var(--h) - 590 * var(--q)));
+}
+/* As long as a scene is expected the machines on the back come with it, and so do the words on them. */
+html[data-live] .back picture {
+  display: none;
+}
+html[data-live]:not([data-canvas]) [data-moves] {
+  visibility: hidden;
+}
+@media (min-width: 962px) and (min-height: 622px) {
+  :is(.hero, .triage, .contact) .poster {
+    --down: 0px;
+  }
+  .poster picture {
+    left: calc(var(--wx) * var(--q));
+    top: calc(var(--wy) * var(--q));
+    width: calc(var(--ww) * var(--q));
+    height: calc(var(--wh) * var(--q));
+  }
+}
+
+/* ---- text on a slab ---- */
+
+.face {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  transform-origin: 0 0;
+}
+html:not([data-live]) .face {
+  position: relative;
+  inset: auto;
+  height: var(--h);
+}
+html:not([data-js]) .back {
+  margin-top: var(--gap);
+}
+/*
+ * One side for the other, where nothing turns: the back comes and goes over the front, which stays until it
+ * is covered.
+ */
+html[data-js]:not([data-canvas]) {
+  & .back {
+    transition: opacity var(--two-sided-fade);
+  }
+  &[data-side='front'] .back {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity var(--two-sided-fade),
+      visibility 0s var(--two-sided-fade);
+  }
+  &[data-side='back'] .front {
+    visibility: hidden;
+    transition: visibility 0s var(--two-sided-fade);
+  }
+}
+/* The side that is not there takes no room, so the page is as long as the one that is. */
+html[data-js]:not([data-live])[data-side='front'] .back,
+html[data-js]:not([data-live])[data-side='back'] .front {
+  position: absolute;
+  inset: 0 0 auto;
+}
+.if-live {
+  display: none;
+}
+html[data-live] .if-live {
+  display: inline;
+}
+/* What is on a back and does not move. The words on its parts go their own ways, so they are not in it. */
+.words {
+  inset: 0;
+  transform-origin: 0 0;
+}
+.face > *,
+.words > * {
+  position: absolute;
+}
+.face a {
+  text-decoration-thickness: max(1px, 0.075em);
+  text-underline-offset: 0.24em;
+}
+.wide {
+  display: none;
+}
+h1,
+h2 {
+  font-family: var(--two-sided-slab);
+  font-weight: 800;
+}
+.lead {
+  font-size: var(--type-lead);
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.lead a {
+  font-weight: 600;
+}
+.stop {
+  opacity: 0; /* The machine's axle is in its place. */
+}
+.bar {
+  inset: calc(18 * var(--q)) calc(16 * var(--q)) auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: var(--type-text);
+}
+.bar ul {
+  display: flex;
+  gap: 1.3em;
+  font-weight: 500;
+}
+.name {
+  font: 800 1.12em / 1.2 var(--two-sided-slab);
+  letter-spacing: -0.005em;
+}
+h1 {
+  left: calc(13 * var(--q));
+  /* The machine's axle is its full stop, so it goes down with the machine on a longer screen. */
+  top: calc(48 * var(--q) + 0.4 * (var(--h) - 590 * var(--q)));
+  font-size: calc(67 * var(--q));
+  line-height: 1.045;
+  letter-spacing: -0.014em;
+  white-space: nowrap;
+}
+.hero .lead {
+  left: calc(16 * var(--q));
+  bottom: calc(94 * var(--q));
+  width: 19em;
+}
+.hero .next {
+  bottom: calc(18 * var(--q));
+}
+
+.back h2 {
+  left: calc(16 * var(--q));
+  top: calc(16 * var(--q));
+  font-size: calc(29 * var(--q));
+  line-height: 1.1;
+  letter-spacing: -0.022em;
+  white-space: nowrap;
+}
+.back .how {
+  left: calc(16 * var(--q));
+  top: calc(56 * var(--q));
+  width: calc(328 * var(--q));
+  font-size: var(--type-text);
+  line-height: 1.42;
+  text-wrap: pretty;
+}
+.back .source {
+  font-size: var(--type-small);
+  font-weight: 500;
+}
+.loop .source {
+  left: calc(28 * var(--q));
+  bottom: calc(23 * var(--q));
+}
+
+@media (min-width: 962px) and (min-height: 622px) {
+  .wide {
+    display: initial;
+  }
+  .tall {
+    display: none;
+  }
+  .bar {
+    inset: calc(33 * var(--q)) calc(76 * var(--q)) auto;
+    font-size: var(--type-small);
+  }
+  .bar ul {
+    gap: calc(32 * var(--q));
+  }
+  .name {
+    font-size: max(16px, calc(20 * var(--q)));
+  }
+  h1 {
+    left: calc(71 * var(--q));
+    top: calc(62 * var(--q));
+    font-size: calc(156 * var(--q));
+    line-height: 1.11;
+  }
+  .lead {
+    text-wrap: balance;
+  }
+  .hero .lead {
+    left: calc(76 * var(--q));
+    bottom: calc(44 * var(--q));
+    width: 15.6em;
+  }
+  .hero .next {
+    left: calc(484 * var(--q));
+    width: 16.4em;
+  }
+  .loop h2,
+  .sorter h2 {
+    left: calc(50 * var(--q));
+    top: calc(48 * var(--q));
+    font-size: calc(59 * var(--q));
+    line-height: 1.04;
+  }
+  .loop .how {
+    left: calc(882 * var(--q));
+    top: calc(50 * var(--q));
+    width: calc(402 * var(--q));
+    line-height: 1.46;
+  }
+  .back .source {
+    font-size: var(--type-note);
+    font-weight: 400;
+  }
+  .loop .source {
+    left: calc(50 * var(--q));
+    bottom: calc(20 * var(--q));
+  }
+}
+
+/*
+ * Where there is room for one of several only, that is the one the machine is at. The print that a turning
+ * slab carries looks at --shown as well (scene/ink.ts).
+ */
+.steps li,
+.code pre,
+.parts > div,
+.returned dl {
+  opacity: var(--shown, 1);
+}
+.steps li:not([aria-current]),
+.code pre:not([aria-current]),
+.parts > div:not([aria-current]),
+.returned dl:not([aria-current]) {
+  --shown: 0;
+}
+@media (min-width: 962px) and (min-height: 622px) {
+  .steps li:not([aria-current]),
+  .code pre:not([aria-current]),
+  .parts > div:not([aria-current]) {
+    --shown: 1;
+  }
+}
+@media not ((min-width: 962px) and (min-height: 622px)) {
+  /* A keyboard that gets to the link of another one shows that one. */
+  html[data-live] :is(.steps, .parts):has(a:focus-visible) {
+    & > :not(:focus-within) {
+      --shown: 0;
+    }
+    & > :focus-within {
+      --shown: 1;
+    }
+  }
+}
+
+/* The six steps, on a card. */
+.steps {
+  left: calc(14 * var(--q));
+  right: calc(14 * var(--q));
+  bottom: calc(14 * var(--q));
+  height: calc(118 * var(--q));
+}
+.steps li {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: calc(4 * var(--q)) calc(9 * var(--q));
+  align-items: baseline;
+  align-content: start;
+  padding: calc(11 * var(--q)) calc(14 * var(--q));
+}
+.steps b {
+  font: 800 calc(22 * var(--q)) / 1 var(--two-sided-slab);
+}
+.steps span {
+  font-size: var(--type-text);
+  font-weight: 600;
+  letter-spacing: -0.008em;
+}
+.steps a,
+.parts a {
+  font: 450 var(--type-code) / 1 var(--two-sided-code);
+  color: var(--paper-ink-2);
+  text-decoration-color: transparent;
+}
+.steps a:hover,
+.parts a:hover {
+  text-decoration-color: currentColor;
+}
+.steps code {
+  grid-column: 1 / 4;
+  font: 450 var(--type-code) / 1.45 var(--two-sided-code);
+  font-variant-ligatures: none;
+}
+.steps i {
+  font-style: normal;
+}
+@media (min-width: 962px) and (min-height: 622px) {
+  .steps {
+    left: calc(814 * var(--q));
+    right: auto;
+    top: calc(225 * var(--q));
+    bottom: auto;
+    width: calc(470 * var(--q));
+    height: auto;
+  }
+  .steps li {
+    position: static;
+    height: calc(82 * var(--q));
+    grid-template-columns: calc(34 * var(--q)) 1fr auto;
+    gap: 0 calc(10 * var(--q));
+    align-content: center;
+    padding: 0 calc(24 * var(--q));
+  }
+  .steps b {
+    grid-row: 1 / 3;
+    align-self: center;
+    font-size: calc(27 * var(--q));
+  }
+  .steps span {
+    line-height: 1.46;
+  }
+  .steps code {
+    grid-column: 2 / 4;
+    line-height: 1.55;
+    white-space: nowrap;
+  }
+}
+
+/* ---- Ticket Triage ---- */
+
+.triage h2 {
+  left: calc(14 * var(--q));
+  top: calc(17 * var(--q));
+  font-size: calc(45 * var(--q));
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.triage .lead {
+  left: calc(16 * var(--q));
+  top: calc(74 * var(--q));
+  width: calc(328 * var(--q));
+  font-size: var(--type-text);
+  line-height: 1.36;
+}
+.facts {
+  left: calc(16 * var(--q));
+  bottom: calc(82 * var(--q));
+  font-size: var(--type-small);
+  line-height: 1.5;
+}
+.facts div {
+  display: grid;
+  grid-template-columns: 3.6em auto;
+}
+.facts dt {
+  font-weight: 700;
+}
+.links {
+  left: calc(16 * var(--q));
+  right: calc(16 * var(--q));
+  bottom: calc(14 * var(--q));
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em 1.4em;
+  font-size: var(--type-text);
+  font-weight: 600;
+  line-height: 1.6;
+}
+/* A place on the front: from its left, and up or down from its middle. */
+.spot {
+  --x: var(--tx);
+  --y: var(--ty);
+  left: calc(var(--x) * var(--q));
+  top: calc(var(--h) / 2 + var(--y) * var(--q));
+  translate: -50% -50%;
+}
+.window {
+  width: calc(136 * var(--q));
+  height: calc(86 * var(--q));
+  border-radius: calc(6 * var(--q));
+  overflow: hidden;
+}
+.reel {
+  position: absolute;
+  left: calc(50% - 63 * var(--q));
+  bottom: calc(50% - 38 * var(--q));
+  display: flex;
+  flex-direction: column-reverse;
+  gap: calc(20 * var(--q));
+  transform-origin: 50% calc(100% - 38 * var(--q));
+}
+.card {
+  flex: none;
+  width: calc(126 * var(--q));
+  height: calc(76 * var(--q));
+  padding: calc(9 * var(--q)) 0 0 calc(9 * var(--q));
+  font-size: max(12px, calc(12.2 * var(--q)));
+  font-weight: 500;
+  line-height: calc(15 * var(--q));
+  letter-spacing: -0.008em;
+  white-space: nowrap;
+}
+.card > span:not(.sr-only) {
+  display: block;
+}
+.made-up {
+  margin-top: calc(-56 * var(--q));
+  font-size: var(--type-note);
+  color: var(--paper-ink-2);
+  white-space: nowrap;
+}
+.ways {
+  left: calc((var(--at-x) - 400) * var(--q));
+  top: calc(var(--h) / 2 + (var(--at-y) - 400) * var(--q));
+  width: calc(800 * var(--q));
+  height: calc(800 * var(--q));
+  fill: none;
+  stroke: var(--paper-ink);
+  stroke-width: 1.6;
+  pointer-events: none;
+}
+.teams {
+  inset: 0;
+  pointer-events: none;
+}
+.teams li {
+  position: absolute;
+  left: calc(16 * var(--q));
+  width: min-content;
+  translate: 0 -50%;
+  font-size: var(--type-text);
+  font-weight: 700;
+  line-height: 1.16;
+  letter-spacing: -0.01em;
+}
+
+.code {
+  left: calc(28 * var(--q));
+  right: calc(28 * var(--q));
+  bottom: calc(14 * var(--q));
+  height: calc(136 * var(--q));
+  font: 450 var(--type-code) / calc(16.7 * var(--q)) var(--two-sided-code);
+}
+.code pre {
+  position: absolute;
+  inset: calc(9 * var(--q)) 0 auto;
+}
+
+.code code {
+  font: inherit;
+  font-variant-ligatures: none;
+}
+.line {
+  display: block;
+  padding-left: var(--into);
+  text-indent: calc(-1 * var(--into));
+  white-space: pre-wrap;
+}
+.line.long {
+  display: none;
+}
+/* What the code returned: there is room for it on a wide back only. */
+.returned {
+  display: none;
+}
+.sorter .source {
+  right: calc(28 * var(--q));
+  bottom: calc(22 * var(--q));
+}
+.tickets,
+.pockets {
+  inset: 0;
+  pointer-events: none;
+}
+.tickets li,
+.pockets li,
+.question {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: auto;
+}
+.pockets li {
+  width: calc(98 * var(--q));
+  height: calc(80 * var(--q));
+  padding: calc(10 * var(--q)) 0 0 calc(17 * var(--q));
+  font-size: calc(13.4 * var(--q));
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+}
+.pockets code {
+  display: block;
+  margin-bottom: calc(5 * var(--q));
+  font: 450 max(12px, calc(12 * var(--q))) / 1.2 var(--two-sided-code);
+}
+.pockets b {
+  display: block;
+  width: min-content;
+  font-weight: 700;
+}
+.asked {
+  margin-top: calc(93 * var(--q)); /* From the ticket's middle to the slip's. */
+}
+.question,
+.asked {
+  width: calc(112 * var(--q));
+  height: calc(100 * var(--q));
+  padding: calc(8 * var(--q)) 0 0 calc(9 * var(--q));
+  font-size: max(12px, calc(12.2 * var(--q)));
+  font-weight: 600;
+  line-height: calc(14.4 * var(--q));
+  letter-spacing: -0.008em;
+  text-wrap: balance;
+}
+@media (min-width: 962px) and (min-height: 622px) {
+  .spot {
+    --x: var(--wx);
+    --y: var(--wy);
+  }
+  .triage h2 {
+    left: calc(70 * var(--q));
+    top: calc(56 * var(--q));
+    font-size: calc(150 * var(--q));
+    line-height: 0.96;
+    letter-spacing: -0.022em;
+  }
+  .triage .lead {
+    left: calc(76 * var(--q));
+    top: calc(404 * var(--q));
+    width: calc(592 * var(--q));
+    font-size: var(--type-lead);
+    line-height: 1.42;
+  }
+  .facts {
+    left: calc(76 * var(--q));
+    bottom: calc(96 * var(--q));
+    line-height: 1.56;
+  }
+  .facts div {
+    grid-template-columns: 4.2em auto;
+  }
+  .links {
+    left: calc(76 * var(--q));
+    right: auto;
+    bottom: calc(44 * var(--q));
+    gap: calc(30 * var(--q));
+    font-size: var(--type-small);
+  }
+  .window {
+    width: calc(202 * var(--q));
+    height: calc(156 * var(--q));
+  }
+  .reel {
+    left: calc(50% - 94 * var(--q));
+    top: calc(50% - 71 * var(--q));
+    bottom: auto;
+    flex-direction: row;
+    gap: calc(30 * var(--q));
+    transform-origin: calc(94 * var(--q)) 50%;
+  }
+  .card {
+    width: calc(188 * var(--q));
+    height: calc(142 * var(--q));
+    padding: calc(27 * var(--q)) 0 0 calc(17 * var(--q));
+    font-size: calc(17.6 * var(--q));
+    line-height: calc(20.6 * var(--q));
+  }
+  .made-up {
+    margin-top: calc(-100 * var(--q));
+  }
+  .ways {
+    stroke-width: 2.4;
+  }
+  .teams li {
+    left: calc(var(--x) * var(--q));
+    margin-top: calc(60 * var(--q));
+    translate: -50% -50%;
+    font-size: var(--type-lead);
+    text-align: center;
+  }
+  .sorter .how {
+    left: calc(774 * var(--q));
+    top: calc(50 * var(--q));
+    width: calc(500 * var(--q));
+    line-height: 1.46;
+  }
+  .code {
+    left: calc(774 * var(--q));
+    right: auto;
+    top: calc(212 * var(--q));
+    bottom: auto;
+    width: calc(490 * var(--q));
+    height: auto;
+    padding-top: calc(24 * var(--q));
+    line-height: 1.54;
+  }
+  .code pre {
+    position: static;
+  }
+  .code pre + pre {
+    margin-top: calc(15 * var(--q));
+  }
+  .line.long {
+    display: block;
+  }
+  .line.short {
+    display: none;
+  }
+  .returned {
+    display: block;
+    left: calc(774 * var(--q));
+    bottom: calc(98 * var(--q));
+    width: calc(500 * var(--q));
+    font-size: var(--type-note);
+    line-height: 1.42;
+  }
+  .returned dl {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    transition: opacity var(--two-sided-fade);
+  }
+  .returned dl > div {
+    display: grid;
+    grid-template-columns: calc(144 * var(--q)) auto;
+    align-items: baseline;
+  }
+  .returned dt {
+    font: 450 var(--type-code) / 1.6 var(--two-sided-code);
+  }
+  .returned dd {
+    grid-column: 2;
+    text-wrap: balance;
+  }
+  .sorter .source {
+    left: calc(774 * var(--q));
+    right: auto;
+    bottom: calc(62 * var(--q));
+  }
+  .pockets li {
+    width: calc(194 * var(--q));
+    height: calc(194 * var(--q));
+    padding: calc(44 * var(--q)) 0 0 calc(22 * var(--q));
+    font-size: calc(22 * var(--q));
+    line-height: 1.14;
+  }
+  .pockets code {
+    margin-bottom: calc(9 * var(--q));
+    font-size: max(12px, calc(15 * var(--q)));
+  }
+  .asked {
+    margin-top: calc(137 * var(--q));
+  }
+  .question,
+  .asked {
+    width: calc(184 * var(--q));
+    height: calc(118 * var(--q));
+    padding: calc(12 * var(--q)) calc(10 * var(--q)) 0 calc(16 * var(--q));
+    font-size: calc(16.6 * var(--q));
+    line-height: calc(19.6 * var(--q));
+  }
+}
+
+/* A smaller window makes the cards smaller, but not their code: from 97% on it is the short one. */
+@media (min-width: 962px) and (min-height: 622px) and ((max-width: 1399px) or (max-height: 876px)) {
+  .steps i,
+  .line.long {
+    display: none;
+  }
+  .line.short {
+    display: block;
+  }
+}
+/* From 80% on what it returns has no room next to it. */
+@media (min-width: 962px) and (min-height: 622px) and ((max-width: 1173px) or (max-height: 744px)) {
+  .returned {
+    display: none;
+  }
+}
+
+/* ---- Contact ---- */
+
+.contact h2 {
+  left: calc(14 * var(--q));
+  top: calc(16 * var(--q));
+  font-size: calc(50 * var(--q));
+  line-height: 1;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.contact .lead {
+  left: calc(16 * var(--q));
+  bottom: calc(108 * var(--q));
+  width: calc(326 * var(--q));
+}
+.mail {
+  left: calc(15 * var(--q));
+  bottom: calc(58 * var(--q));
+  font: 800 calc(29 * var(--q)) / 1.1 var(--two-sided-slab);
+  letter-spacing: -0.022em;
+  white-space: nowrap;
+}
+.post .how {
+  top: calc(90 * var(--q));
+}
+.parts {
+  left: calc(28 * var(--q));
+  right: calc(28 * var(--q));
+  bottom: calc(14 * var(--q));
+  height: calc(98 * var(--q));
+}
+.parts > div {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  align-content: start;
+  gap: calc(3 * var(--q)) calc(10 * var(--q));
+  padding-top: calc(10 * var(--q));
+}
+.parts h3 {
+  font-size: var(--type-text);
+  font-weight: 600;
+  letter-spacing: -0.008em;
+}
+.parts pre {
+  grid-column: 1 / 3;
+  font: 450 var(--type-code) / calc(17.4 * var(--q)) var(--two-sided-code);
+}
+.parts code {
+  font: inherit;
+  font-variant-ligatures: none;
+}
+.address,
+.box {
+  left: 0;
+  top: 0;
+  display: grid;
+  transform-origin: 0 0;
+}
+.address {
+  width: calc(289 * var(--q));
+  height: calc(126 * var(--q));
+  padding: calc(66 * var(--q)) 0 0 calc(40 * var(--q));
+  font: 450 var(--type-text) / 1.2 var(--two-sided-code);
+  white-space: nowrap;
+}
+.box {
+  width: calc(303 * var(--q));
+  height: calc(116 * var(--q));
+  place-content: center;
+  font-size: calc(22 * var(--q));
+  font-weight: 700;
+  letter-spacing: -0.012em;
+}
+@media (min-width: 962px) and (min-height: 622px) {
+  .contact h2 {
+    left: calc(70 * var(--q));
+    top: calc(56 * var(--q));
+    font-size: calc(150 * var(--q));
+    line-height: 0.96;
+    letter-spacing: -0.022em;
+  }
+  .contact .lead {
+    left: calc(76 * var(--q));
+    top: calc(392 * var(--q));
+    bottom: auto;
+    width: calc(560 * var(--q));
+    line-height: 1.42;
+  }
+  .mail {
+    left: calc(72 * var(--q));
+    bottom: calc(104 * var(--q));
+    font-size: calc(88 * var(--q));
+  }
+  .back.post h2 {
+    left: calc(556 * var(--q));
+    top: calc(46 * var(--q));
+    font-size: calc(88 * var(--q));
+    line-height: 1;
+  }
+  .post .how {
+    left: calc(560 * var(--q));
+    top: calc(254 * var(--q));
+    width: calc(620 * var(--q));
+    line-height: 1.46;
+    text-wrap: balance;
+  }
+  .parts {
+    left: calc(584 * var(--q));
+    right: auto;
+    bottom: calc(44 * var(--q));
+    display: grid;
+    align-content: center;
+    gap: calc(28 * var(--q));
+    width: calc(676 * var(--q));
+    height: calc(258 * var(--q));
+  }
+  .parts > div {
+    position: static;
+    gap: calc(5 * var(--q)) calc(20 * var(--q));
+    padding: 0;
+  }
+  .parts pre {
+    font-size: var(--type-small);
+    line-height: calc(25 * var(--q));
+  }
+  .address {
+    width: calc(312 * var(--q));
+    height: calc(196 * var(--q));
+    padding: calc(106 * var(--q)) 0 0 calc(56 * var(--q));
+    font-size: var(--type-small);
+  }
+  .box {
+    width: calc(360 * var(--q));
+    height: calc(172 * var(--q));
+    font-size: calc(30 * var(--q));
+  }
+}
+
+/* ---- where it is, with a scene and without ---- */
+
+[data-grip] {
+  cursor: grab;
+}
+.stage {
+  touch-action: pan-y pinch-zoom;
+}
+
+/* What is printed on the parts. */
+.approve,
+.pointer,
+.tab {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  white-space: nowrap;
+  transform-origin: 0 0;
+}
+.approve {
+  color: var(--paper-cotton);
+}
+.approve:disabled {
+  cursor: default;
+}
+/* Around these is the dark wall, so their rings are inside. */
+.tab:focus-visible {
+  outline-offset: -7px;
+}
+.approve:focus-visible {
+  outline-color: var(--paper-cotton);
+  outline-offset: -7px;
+}
+/* A finger needs more room than the tab has. */
+.tab::after {
+  content: '';
+  position: absolute;
+  inset: calc(-4 * var(--q)) calc(-10 * var(--q)) calc(-12 * var(--q));
+}
+.tab {
+  z-index: 1; /* It comes before the sides it turns, and is drawn with them. */
+  width: calc(118 * var(--q));
+  height: calc(38 * var(--q));
+  font-size: calc(16 * var(--q));
+}
+.approve {
+  width: calc(78 * var(--q));
+  height: calc(44 * var(--q));
+  font-size: calc(16 * var(--q));
+}
+/* As wide as its plate, so that every name is in the middle of it. */
+.pointer {
+  width: calc(160 * var(--q));
+  font-size: calc(14.5 * var(--q));
+}
+@media (min-width: 962px) and (min-height: 622px) {
+  .tab {
+    width: calc(176 * var(--q));
+    height: calc(44 * var(--q));
+    font-size: calc(19 * var(--q));
+  }
+  .approve {
+    width: calc(124 * var(--q));
+    height: calc(48 * var(--q));
+    font-size: calc(19 * var(--q));
+  }
+  .pointer {
+    width: calc(200 * var(--q));
+    font-size: calc(18.5 * var(--q));
+  }
+}
+
+/*
+ * Over the scene the script puts each word where its part is. Without one it is where the picture has the
+ * part, or in the window on the front, a little under the surface.
+ */
+[data-moves],
+.reel {
+  --x: var(--tx);
+  --y: var(--ty);
+  --s: var(--ts);
+}
+html:not([data-canvas]) {
+  & :is([data-moves], .tab) {
+    transform: translate(calc(var(--x) * var(--q)), calc(var(--y) * var(--q)))
+      scale(var(--s)) translate(-50%, -50%);
+  }
+  & .tab {
+    top: 100%;
+  }
+  & .reel {
+    transform: translate(calc(var(--x) * var(--q)), calc(var(--y) * var(--q)))
+      scale(var(--s));
+  }
+  & [data-under] {
+    opacity: 0; /* It lies under others, and can still be read out. */
+  }
+}
+.asked {
+  visibility: hidden; /* The question only comes out when the machine asks it. */
+}
+
+/* ---- the code, where nothing moves ---- */
+
+/* The strip on the lines that the machine is at. The one for the six steps is in their picture. */
+html:not([data-live]) :is(.code pre, .parts > div)[aria-current] {
+  position: relative;
+  isolation: isolate;
+}
+html:not([data-live])
+  :is(.code pre, .parts > div, .steps li)[aria-current]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: calc(-5 * var(--q)) calc(-30 * var(--q)) calc(-5 * var(--q))
+    calc(-36 * var(--q));
+  background: var(--lit-mark);
+  box-shadow: 0 calc(1 * var(--q)) calc(1.5 * var(--q)) var(--lit-cast);
+}
+@media (min-width: 962px) and (min-height: 622px) {
+  html:not([data-live]) .steps li[aria-current]::before {
+    display: none;
+  }
+  [data-moves],
+  .reel {
+    --x: var(--wx);
+    --y: var(--wy);
+    --s: var(--ws);
+  }
+}
+@media not ((min-width: 962px) and (min-height: 622px)) {
+  /* On a phone the card is as long as the code, so all of it is there without a machine that goes through it. */
+  html:not([data-live]) {
+    & main {
+      --h: calc(590 * var(--q));
+    }
+    & .back {
+      height: auto;
+      padding: calc(var(--card) * var(--q)) calc(14 * var(--q))
+        calc(14 * var(--q));
+    }
+    & .words {
+      position: static;
+    }
+    & :is(.steps, .code, .parts) {
+      position: relative;
+      inset: auto;
+      height: auto;
+      border-radius: calc(3 * var(--q));
+      background: var(--lit-cotton);
+      box-shadow:
+        calc(0.5 * var(--q)) calc(1 * var(--q)) var(--lit-side),
+        calc(2 * var(--q)) calc(6 * var(--q)) calc(4 * var(--q))
+          calc(-1 * var(--q)) var(--lit-cast);
+    }
+    & :is(.steps li, .code pre, .parts > div) {
+      --shown: 1;
+      position: relative;
+      inset: auto;
+      isolation: isolate;
+    }
+    & :is(.code pre, .parts > div)[aria-current]::before {
+      inset: calc(-5 * var(--q)) calc(-20 * var(--q));
+    }
+    & .steps li[aria-current]::before {
+      inset: 0 calc(-6 * var(--q));
+    }
+    & .steps {
+      padding-bottom: calc(40 * var(--q));
+    }
+    & .code {
+      display: grid;
+      gap: calc(16 * var(--q));
+      padding: calc(14 * var(--q)) calc(14 * var(--q)) calc(48 * var(--q));
+    }
+    & .parts {
+      display: grid;
+      gap: calc(16 * var(--q));
+      padding: calc(12 * var(--q)) calc(14 * var(--q)) calc(16 * var(--q));
+    }
+  }
+  /* Where the cards start in the pictures. scripts/two-sided/stills.ts leaves them out from there. */
+  .loop {
+    --card: 458;
+  }
+  .sorter {
+    --card: 440;
+  }
+  .post {
+    --card: 478;
+  }
+}
+@media (forced-colors: active) {
+  /* The words lie on pictures of paper, which keep their colors. */
+  main {
+    forced-color-adjust: none;
+  }
+}

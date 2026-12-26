@@ -21,18 +21,29 @@ export const hide = (element: HTMLElement, hidden: boolean) =>
 export const fade = (element: HTMLElement, hidden: boolean) =>
   style(element, 'opacity', hidden ? '0' : '1');
 
-/** Cuts away what other parts cover, in px from the top, the right, the bottom and the left. */
-export const cut = (
+const px = (value: number) => `${value.toFixed(1)}px`;
+/**
+ * Cuts away what other parts cover, in px from the top, the right, the bottom and the left, and the shape
+ * with these corners, in px from the element's top left one.
+ */
+export function cut(
   element: HTMLElement,
   [top, right, bottom, left = 0]: [number, number, number, number?],
-) =>
-  style(
-    element,
-    'clip-path',
-    top + right + bottom + left > 0.05
-      ? `inset(${[top, right, bottom, left].map((part) => `${part.toFixed(1)}px`).join(' ')})`
-      : 'none',
-  );
+  shape?: [x: number, y: number][],
+) {
+  const sides = [top, right, bottom, left].map(px);
+  let clip = 'none';
+  if (shape) {
+    const [t, r, b, l] = sides;
+    const [far, low] = [`calc(100% - ${r})`, `calc(100% - ${b})`];
+    const box = [`${l} ${t}`, `${far} ${t}`, `${far} ${low}`, `${l} ${low}`];
+    const hole = shape.map(([x, y]) => `${px(x)} ${px(y)}`);
+    // Both outlines in one: what is inside the two of them is out.
+    clip = `polygon(evenodd, ${[...box, box[0], ...hole, hole[0]].join()})`;
+  } else if (top + right + bottom + left > 0.05)
+    clip = `inset(${sides.join(' ')})`;
+  style(element, 'clip-path', clip);
+}
 
 /** Everything as the stylesheet has it. */
 export function clear(element: HTMLElement) {

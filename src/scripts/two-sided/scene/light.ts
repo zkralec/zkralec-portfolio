@@ -36,6 +36,8 @@ export interface Caster {
   to: string;
   /** What it lends its surroundings. */
   tint: string;
+  /** How dark the gap along its edge is, 0 to 1: for white paper on white, which shows no shade there. */
+  seam?: number;
 }
 
 /** Numbers a shader takes from the layout, so the same program draws every size of slab. */
@@ -73,7 +75,7 @@ const shade = (casters: Caster[], first: number) => /* glsl */ `
     float h, t, w, e, o, k = 1. / max(dot(lean, lean), 1e-4);
     ${casters
       .map(
-        ({ name, middle, from, to, tint }, index) => /* glsl */ `
+        ({ name, middle, from, to, tint, seam }, index) => /* glsl */ `
     h = ${to} - p.z;
     if (h > .25 && abs(me - ${index + first}.) > .5) {
       e = ${name}(p.xy);
@@ -84,6 +86,7 @@ const shade = (casters: Caster[], first: number) => /* glsl */ `
         o = max(0., .5 - .5 * e / sqrt(e * e + h * h) - ${(0.5 - (0.5 * FAR) / Math.hypot(FAR, 1)).toFixed(5)});
         open *= 1. - .9 * o;
         near += o * ${tint};
+        ${seam ? `t = 1. - ${seam.toFixed(2)} * exp(-e * e * .07); sun *= t; open *= t;` : ''}
       }
     }`,
       )

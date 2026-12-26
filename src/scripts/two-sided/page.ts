@@ -93,6 +93,14 @@ let side: Side = root.dataset.side as Side;
 const turn = new Heavy(side === 'back' ? 1 : 0, 0.4, 1e-4);
 let lead = 1;
 let held = false;
+/** How far it was from where the hand would have it, when it was taken. */
+let slip = 0;
+/** How far it still has to go to lie flat, in turns. */
+const left = () => Math.abs(turn.value - Number(side === 'back'));
+/** Which edge comes first can only change while it is flat. */
+function leads(edge: number) {
+  if (left() < 0.004) lead = edge;
+}
 /** A small turn that comes back: once when the scene is there, and at a corner under the mouse. */
 const tilt = new Follower(0, 0.5, 1e-4);
 const HELLO = { waits: 700, lasts: 1, far: 0.034 };
@@ -141,7 +149,7 @@ function noHello() {
 
 function turnOver(from: HTMLElement) {
   const next = side === 'back' ? 'front' : 'back';
-  lead = 1;
+  leads(1);
   noHello();
   turn.target = next === 'back' ? 1 : 0;
   if (view) {
@@ -409,7 +417,17 @@ function paint(shot: View, seconds: number) {
         y: height / 2 - at.y - (s * w + c * h) / 2,
         turn: at.turn,
       });
-      cut(element, gone.map((part) => part * unit) as typeof gone);
+      cut(
+        element,
+        gone.map((part) => part * unit) as typeof gone,
+        at.under?.map(([x, y]) => {
+          const [across, down] = [x - at.x, at.y - y];
+          return [
+            (w / 2 + c * across + s * down) * unit,
+            (h / 2 - s * across + c * down) * unit,
+          ];
+        }),
+      );
       fade(element, false);
     }
     if (index === 1 && !rear) tickets.show(sorting, plan, layout, matrix, eye);
@@ -631,12 +649,15 @@ listen(main, {
     main.toggleAttribute('data-grip', near);
     wake();
   },
-  take({ from }) {
-    if (!view) return;
+  take(hold) {
+    // While it is still turning there is nothing to take, but a flick can send it back.
+    if (!view || left() > 0.06) return;
+    leads(Math.sign(hold.from) * (side === 'back' ? -1 : 1));
+    slip = 0;
+    slip = turn.value - underHand(hold);
     held = true;
     hint = 0;
     noHello();
-    lead = Math.sign(from) * (side === 'back' ? -1 : 1);
   },
   move(hold) {
     if (!held) return;
@@ -644,29 +665,42 @@ listen(main, {
     wake();
   },
   drop(hold, speed) {
-    if (!held) return;
+    const way = speed / layout.slab.width;
+    const flick = Math.abs(way) > 0.45;
+    if (!held) {
+      if (view && flick) turnOver(main);
+      return;
+    }
     held = false;
     const [now, then] = [0, 0.01].map((seconds) =>
-      underHand({ ...hold, at: hold.at + speed * seconds }),
+      underHand({ ...hold, moved: hold.moved + speed * seconds }),
     );
     turn.hold(now, (then - now) / 0.01);
-    const way = speed / layout.slab.width;
-    const target =
-      Math.abs(way) > 0.45 ? Number(-way * lead > 0) : Number(now > 0.5);
-    turn.target = target;
-    const next = target ? 'back' : 'front';
-    if (next !== side) show(next);
+    // A flick turns it over when it goes from the hand's edge toward the other one.
+    const over = flick
+      ? way * hold.from < 0
+      : Math.abs(now - Number(side === 'back')) > 0.5;
+    if (over) show(side === 'back' ? 'front' : 'back');
+    turn.target = Number(side === 'back');
     wake();
   },
 });
 
 /** How far the slab has turned when the hand that took it is where it is now. */
-function underHand({ from, at: to }: Hold) {
+function underHand({ from, moved }: Hold) {
   const { design, unit } = layout;
-  const point = ((side === 'back' ? -1 : 1) * from) / unit;
-  const reach = design.width / 2;
-  const corner = Math.sign(point) * Math.max(Math.abs(point), reach * 0.5);
-  return turnedTo(design, corner, (to / unit) * (corner / point || 1), lead);
+  // Near its middle the least move would turn it over, so it counts as taken farther out.
+  const grip =
+    (Math.sign(from) || 1) * Math.max(Math.abs(from) / unit, design.width / 4);
+  const turned = turnedTo(
+    design,
+    side === 'back' ? -grip : grip,
+    grip + moved / unit,
+    lead,
+  );
+  return clamp(
+    turned + slip * smooth(design.width / 5, 0, Math.abs(moved) / unit),
+  );
 }
 
 let later = 0;
