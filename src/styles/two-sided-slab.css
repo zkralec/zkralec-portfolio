@@ -306,6 +306,16 @@ html[data-live] .if-live {
   text-decoration-thickness: max(1px, 0.075em);
   text-underline-offset: 0.24em;
 }
+/* Under a mouse a link's line gets heavier, and a button gets one. A finger would leave it there. */
+@media (hover: hover) {
+  .face a:hover {
+    text-decoration-thickness: max(2px, 0.14em);
+  }
+  :is(.tab, .approve):hover:not(:disabled) {
+    text-decoration: underline max(2px, 0.1em);
+    text-underline-offset: 0.24em;
+  }
+}
 .wide {
   display: none;
 }
@@ -1067,6 +1077,9 @@ h1 {
 
 [data-grip] {
   cursor: grab;
+}
+[data-grip='held'] {
+  cursor: grabbing;
 }
 .stage {
   touch-action: pan-y pinch-zoom;

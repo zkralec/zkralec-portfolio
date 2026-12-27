@@ -64,10 +64,10 @@ const { mail, links, resume } = Astro.props;
           aria-current={index === still.code ? 'step' : undefined}
         >
           <h3>{name}</h3>
-          <a href={href} aria-label={`${file} on GitHub`}>
+          <a href={href} aria-label={`${file} on GitHub`} translate="no">
             {file}
           </a>
-          <pre><code>{code.split('\n').map((line) => (
+          <pre translate="no"><code>{code.split('\n').map((line) => (
             <span class="line" style="--into:2">{line}{'\n'}</span>
           ))}</code></pre>
         </div>
@@ -83,7 +83,7 @@ const { mail, links, resume } = Astro.props;
   >
     <span>{mail.value}</span>
   </p>
-  <p class="box" data-label="box" data-moves {...onPart('box')}>
+  <p class="box" data-label="box" data-moves {...onPart('box')} translate="no">
     Zachary Kralec
   </p>
 </div>

@@ -20,7 +20,9 @@ const { resume, dot } = Astro.props;
 <div class="face front hero" data-face="front">
   <Poster machine="loop" side="front" first />
   <div class="bar">
-    <p class="name">Zachary Kralec</p>
+    <p class="name" translate="no">
+      Zachary Kralec
+    </p>
     <nav aria-label="Page">
       <ul>
         <li>
@@ -63,10 +65,14 @@ const { resume, dot } = Astro.props;
         <li aria-current={index === WAITING ? 'step' : undefined}>
           <b>{index + 1}</b>
           <span>{name}</span>
-          <a href={href} aria-label={`${file} line ${line} on GitHub`}>
+          <a
+            href={href}
+            aria-label={`${file} line ${line} on GitHub`}
+            translate="no"
+          >
             {file} {line}
           </a>
-          <code>
+          <code translate="no">
             {code.startsWith('task') ? (
               <>
                 <i>task.status = </i>

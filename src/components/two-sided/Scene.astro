@@ -1,0 +1,11 @@
+---
+/**
+ * The scene's script, for inside a <template>: there it neither runs nor loads, and src/scripts/two-sided/page.ts
+ * takes its address once the page has painted. With import('./scene/view') instead, Vite would move the
+ * loader it adds to such imports into a file of its own, and the home page would have to fetch that as well.
+ */
+---
+
+<script>
+  export { View } from '../../scripts/two-sided/scene/view';
+</script>

@@ -550,7 +550,7 @@ async function expectDrawn(page: Page, side: Side) {
       .toBeGreaterThan(0);
   }
 }
-const scene = /\/_astro\/view\.[\w-]+\.js/;
+const scene = /\/_astro\/Scene\.astro_\w+\.[\w-]+\.js/;
 
 for (const viewport of [wide, phone])
   test.describe(`without a scene at ${viewport.width} px`, () => {
@@ -920,7 +920,11 @@ test('it draws nothing while nothing moves', async ({ page }) => {
     page.evaluate(() => (window as unknown as { frames: number }).frames);
   await page.waitForTimeout(800);
   expect(await frames()).toBe(0);
+  // Nor for a mouse, as long as there is nothing to take under it.
   await page.mouse.move(600, 300);
+  await page.mouse.move(700, 420, { steps: 5 });
+  await page.waitForTimeout(200);
+  expect(await frames()).toBe(0);
   await page.mouse.wheel(0, 120);
   await expect.poll(frames).toBeGreaterThan(3);
   await rest(page);

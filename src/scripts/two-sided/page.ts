@@ -49,6 +49,11 @@ const all = (selector: string, from: ParentNode = main) => [
   ...from.querySelectorAll<HTMLElement>(selector),
 ];
 let canvas = film.querySelector('canvas')!;
+/** Where the scene's script is: components/two-sided/Scene.astro says why not in an import(). */
+const sceneScript = document
+  .querySelector<HTMLTemplateElement>('template[data-scene]')!
+  .content.querySelector('script')!
+  .getAttribute('src')!;
 
 /** Less than this much of a turn moves nothing on a slab by a quarter of a pixel. */
 const FLAT = 5e-4;
@@ -509,6 +514,8 @@ function settle() {
 function flat() {
   view = undefined;
   held = false;
+  hint = 0;
+  delete main.dataset.grip;
   delete root.dataset.canvas;
   for (const { front, words, tab, labels } of slabs)
     for (const element of [front, words, tab, ...labels.map((l) => l.element)])
@@ -591,7 +598,9 @@ async function start() {
   const own = ++count;
   let mine: View;
   try {
-    const { View } = await import('./scene/view');
+    const { View }: typeof import('./scene/view') = await import(
+      /* @vite-ignore */ sceneScript
+    );
     if (own !== count) return;
     scene = mine = new View(canvas, layout.design, readPalette(), {
       slab: getComputedStyle(main.querySelector('h1')!).fontFamily,
@@ -665,7 +674,7 @@ listen(main, {
     return dx < reach && dy < reach;
   },
   hover(near) {
-    if (!view) return;
+    if (!view || near === 'grip' in main.dataset) return;
     hint = near ? 0.022 : 0;
     main.toggleAttribute('data-grip', near);
     wake();
@@ -678,6 +687,7 @@ listen(main, {
     slip = turn.value - underHand(hold);
     held = true;
     hint = 0;
+    main.dataset.grip = 'held';
     noHello();
   },
   move(hold) {
@@ -686,6 +696,7 @@ listen(main, {
     wake();
   },
   drop(hold, speed) {
+    delete main.dataset.grip;
     const way = speed / layout.slab.width;
     const flick = Math.abs(way) > 0.45;
     if (!held) {

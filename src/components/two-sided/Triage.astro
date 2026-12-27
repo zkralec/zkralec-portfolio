@@ -187,7 +187,7 @@ const lines = (code: string) =>
       gets the ticket. If two match, the ticket stays and a question comes out.
       These tickets are made up.
     </p>
-    <div class="code">
+    <div class="code" translate="no">
       {decision.groups.map(({ answer, code }) => <pre
         data-answer={answer}
         aria-current={answer === still.answer ? 'step' : undefined}
@@ -203,7 +203,7 @@ const lines = (code: string) =>
         >
           {returned.map(([key, ...values]) => (
             <div>
-              <dt>{key}</dt>
+              <dt translate="no">{key}</dt>
               {values.map((value) => (
                 <dd>{value}</dd>
               ))}
@@ -234,7 +234,7 @@ const lines = (code: string) =>
   <ul class="pockets">
     {teams.map(({ rule, name }, i) => (
       <li data-label={`team-${i}`} data-moves {...onPart(`team-${i}`)}>
-        <code>{rule}</code>
+        <code translate="no">{rule}</code>
         <b>{kept(name)}</b>
       </li>
     ))}

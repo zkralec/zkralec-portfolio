@@ -9,6 +9,7 @@
 import { Font } from 'astro:assets';
 import Contact from '../../components/two-sided/Contact.astro';
 import Hero from '../../components/two-sided/Hero.astro';
+import Scene from '../../components/two-sided/Scene.astro';
 import Triage from '../../components/two-sided/Triage.astro';
 import { getTwoSided } from '../../lib/two-sided-content';
 import { drawnStyles } from '../../lib/two-sided-drawn';
@@ -94,5 +95,8 @@ const slabs = ['top', 'ticket-triage', 'contact'];
     <script>
       import '../../scripts/two-sided/page';
     </script>
+    <template data-scene>
+      <Scene />
+    </template>
   </body>
 </html>
