@@ -6,6 +6,7 @@
  */
 import studyCss from '../styles/direction.css?raw';
 import tokensCss from '../styles/tokens.css?raw';
+import twoSidedCss from '../styles/two-sided.css?raw';
 import Arrow from '../components/ui/Arrow.astro';
 import DateText from '../components/ui/DateText.astro';
 import SectionHeading from '../components/ui/SectionHeading.astro';
@@ -17,6 +18,7 @@ import {
   mixLinear,
   readTokens,
   studyPairs,
+  twoSidedPairs,
 } from '../lib/color';
 import ArchitectureDiagram from '../components/work/ArchitectureDiagram.astro';
 import PosterSlot from '../components/work/PosterSlot.astro';
@@ -209,34 +211,60 @@ const declared = (prefix: string) => {
   return [...seen].map(([name, value]) => ({ name, value }));
 };
 
-// ------------------------------------------------------------------- Art direction study
-/** What /lab/direction adds, from its own stylesheet. A comment after a token says what it is for. */
-const study = [
-  ['colossal', 'Colossal: Anybody'],
-  ['instrument', 'Instrument: B612'],
-  ['exposure', 'Long exposure: Kalnia and Ysabeau'],
-  ['direction', 'All three'],
-].map(([prefix, title]) => ({
-  title,
-  tokens: [
-    ...studyCss.matchAll(
-      new RegExp(
-        `^\\s*(--${prefix}-[\\w-]+):\\s*([^;]+);(?:\\s*/\\*([^*]+)\\*/)?`,
-        'gm',
+// ----------------------------------------------------------------------------- Studies
+/** What a study adds, from its own stylesheet. A comment after a token says what it is for. */
+const studyTokens = (css: string, groups: [prefix: string, title: string][]) =>
+  groups.map(([prefix, title]) => ({
+    title,
+    tokens: [
+      ...css.matchAll(
+        new RegExp(
+          `^\\s*(--${prefix}-[\\w-]+):\\s*([^;]+);(?:[^\\S\\n]*/\\*([^*]+)\\*/)?`,
+          'gm',
+        ),
       ),
-    ),
-  ].map(([, name, value, note = '']) => ({
-    name,
-    value: value.replace(/\s+/g, ' ').replace(/\( | \)/g, (gap) => gap.trim()),
-    use: value.includes('rem')
-      ? pixels(value.trim())
-      : note.replace(/\s+/g, ' ').trim(),
-  })),
-}));
-const studyChecked = checkPairs(
-  { ...tokens, ...readTokens(studyCss) },
-  studyPairs,
-);
+    ].map(([, name, value, note = '']) => ({
+      name,
+      value: value
+        .replace(/\s+/g, ' ')
+        .replace(/\( | \)/g, (gap) => gap.trim()),
+      use: value.includes('rem')
+        ? pixels(value.trim())
+        : note.replace(/\s+/g, ' ').trim(),
+    })),
+  }));
+const studies = [
+  {
+    id: 'study',
+    title: 'Art direction study',
+    description:
+      'Tokens that only the study at /lab/direction uses. Each direction has its own type and sizes; what carries light is the same ramp in all three.',
+    file: 'src/styles/direction.css',
+    fonts: 'src/assets/lab/direction/fonts',
+    groups: studyTokens(studyCss, [
+      ['colossal', 'Colossal: Anybody'],
+      ['instrument', 'Instrument: B612'],
+      ['exposure', 'Long exposure: Kalnia and Ysabeau'],
+      ['direction', 'All three'],
+    ]),
+    pairs: checkPairs({ ...tokens, ...readTokens(studyCss) }, studyPairs),
+  },
+  {
+    id: 'two-sided',
+    title: 'The page with two sides',
+    description:
+      'Tokens that only /lab/two-sided uses. The page is drawn at one size and scaled to the screen: --q is one unit of the drawing, and exactly a pixel on a screen of 1440 by 900. Each size for reading is there twice, for a tall slab and for a wide one.',
+    file: 'src/styles/two-sided.css',
+    fonts: 'src/assets/lab/two-sided/fonts',
+    groups: studyTokens(twoSidedCss, [
+      ['paper', 'Paper, board and ink'],
+      ['lit', 'The same in the scene’s light'],
+      ['type', 'Sizes for reading'],
+      ['two-sided', 'Faces and time'],
+    ]),
+    pairs: checkPairs({ ...tokens, ...readTokens(twoSidedCss) }, twoSidedPairs),
+  },
+];
 
 const scaleRoles: Record<string, { use: string; class: string }> = {
   '--text-label': {
@@ -1263,54 +1291,56 @@ const typesetExamples = [
       </div>
     </section>
 
-    {/* -------------------------------------------------------- Art direction study */}
-    <section
-      id="study"
-      class="container sg-section"
-      aria-labelledby="study-title"
-      tabindex="-1"
-    >
-      <SectionHeading
-        id="study-title"
-        title="Art direction study"
-        description="Tokens that only the study at /lab/direction uses. Each direction has its own type and sizes; what carries light is the same ramp in all three."
-      />
-      <p class="sg-note">
-        From <code>src/styles/direction.css</code>. The fonts are under the SIL
-        Open Font License 1.1, with their license texts next to them in{' '}
-        <code>src/assets/lab/direction/fonts</code>.
-      </p>
-      <div class="sg-columns">
-        {study.map((group) => (
-          <div>
-            <h3 class="sg-h3">{group.title}</h3>
-            <ul class="sg-token-list">
-              {group.tokens.map((token) => (
-                <li>
-                  <code>{token.name}</code>{' '}
-                  <span class="sg-value">{token.value}</span>
-                  {token.use && (
-                    <span class="sg-swatch-use">{typeset(token.use)}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </div>
-      <h3 class="sg-h3">Contrast</h3>
-      <ul class="sg-token-list">
-        {studyChecked.map((pair) => (
-          <li>
-            <code>{pair.text}</code> on <code>{pair.background}</code>
-            <span class="sg-value">
-              {ratio(pair.ratio)}, needs {pair.minimum}:1
-            </span>
-            <span class="sg-swatch-use">{pair.use}</span>
-          </li>
-        ))}
-      </ul>
-    </section>
+    {/* -------------------------------------------------------------------- Studies */}
+    {studies.map(({ id, title, description, file, fonts, groups, pairs }) => (
+      <section
+        id={id}
+        class="container sg-section"
+        aria-labelledby={`${id}-title`}
+        tabindex="-1"
+      >
+        <SectionHeading
+          id={`${id}-title`}
+          title={title}
+          description={description}
+        />
+        <p class="sg-note">
+          From <code>{file}</code>. The fonts are under the SIL Open Font
+          License 1.1, with their license texts next to them in{' '}
+          <code>{fonts}</code>.
+        </p>
+        <div class="sg-columns">
+          {groups.map((group) => (
+            <div>
+              <h3 class="sg-h3">{group.title}</h3>
+              <ul class="sg-token-list">
+                {group.tokens.map((token) => (
+                  <li>
+                    <code>{token.name}</code>{' '}
+                    <span class="sg-value">{token.value}</span>
+                    {token.use && (
+                      <span class="sg-swatch-use">{typeset(token.use)}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <h3 class="sg-h3">Contrast</h3>
+        <ul class="sg-token-list">
+          {pairs.map((pair) => (
+            <li>
+              <code>{pair.text}</code> on <code>{pair.background}</code>
+              <span class="sg-value">
+                {ratio(pair.ratio)}, needs {pair.minimum}:1
+              </span>
+              <span class="sg-swatch-use">{pair.use}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
   </main>
 
   <footer class="container sg-footer">

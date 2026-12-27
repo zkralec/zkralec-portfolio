@@ -5,6 +5,7 @@ import {
   composite,
   readTokens,
   studyPairs,
+  twoSidedPairs,
 } from '../src/lib/color';
 import { caseStudies } from './work';
 
@@ -21,15 +22,21 @@ const pages = [
   '/lab/direction/',
   '/lab/direction/instrument/',
   '/lab/direction/long-exposure/',
+  '/lab/two-sided/',
 ];
 const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
 // Only /lab/direction uses these.
 const studyCss = readFileSync('src/styles/direction.css', 'utf8');
+// And only /lab/two-sided uses these.
+const twoSidedCss = readFileSync('src/styles/two-sided.css', 'utf8');
 const tokens = readTokens(tokensCss);
 
 test('every allowed text and background pair meets WCAG AA', () => {
-  const study = { ...tokens, ...readTokens(studyCss) };
-  const failures = [...checkPairs(tokens), ...checkPairs(study, studyPairs)]
+  const failures = [
+    ...checkPairs(tokens),
+    ...checkPairs({ ...tokens, ...readTokens(studyCss) }, studyPairs),
+    ...checkPairs({ ...tokens, ...readTokens(twoSidedCss) }, twoSidedPairs),
+  ]
     .filter((pair) => !pair.passes)
     .map(
       (pair) =>
@@ -55,7 +62,11 @@ test('line particles are each ramp stop at the line alpha over graphite', () => 
 
 test('the styleguide shows every token', async ({ page }) => {
   const declared = new Set(
-    [...`${tokensCss}\n${studyCss}`.matchAll(/^\s*(--[\w-]+)\s*:/gm)]
+    [
+      ...`${tokensCss}\n${studyCss}\n${twoSidedCss}`.matchAll(
+        /^\s*(--[\w-]+)\s*:/gm,
+      ),
+    ]
       .map(([, name]) => name)
       // Skip Tailwind's resets and plumbing, and --text-*--line-height sub-properties.
       .filter(

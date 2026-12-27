@@ -169,6 +169,22 @@ export const studyPairs: Pair[] = [
   pair('--color-text-3', '--direction-night', 'Labels there'),
 ];
 
+/**
+ * What the page with two sides at /lab/two-sided adds. Its own tokens are in src/styles/two-sided.css. The
+ * scene lights its paper, so these are the lit colors where there is one, at their darker end.
+ */
+export const twoSidedPairs: Pair[] = [
+  pair('--paper-ink', '--lit-cotton-low', 'Text on a front and on a card'),
+  pair('--paper-ink-2', '--lit-cotton-low', 'File names and notes there'),
+  pair('--paper-ink', '--lit-plaster-low', 'Text on a back'),
+  pair('--paper-ink', '--lit-mark', 'The line the machine is at'),
+  pair('--paper-ink-2', '--lit-mark', 'File names on that line'),
+  pair('--paper-ink', '--paper-clay', 'Names on the pockets and the box'),
+  pair('--paper-ink', '--lit-signal', '“Turn over”, and the ring in it'),
+  pair('--paper-cotton', '--paper-pine', '“Approve”, and the ring in it'),
+  pair('--paper-cotton', '--paper-ink', 'Selected text'),
+];
+
 export interface CheckedPair extends Pair {
   textHex: string;
   backgroundHex: string;

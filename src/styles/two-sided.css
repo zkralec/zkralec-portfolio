@@ -29,11 +29,11 @@
   --lit-plaster-low: #e8d4cb;
   --lit-signal: #ec4a26;
   --lit-mark: #fadf9b;
-  --lit-side: #9b9c9d; /* The board's edge, which is turned away from the lamp, */
-  --lit-side-signal: #912913; /* and the red layer in it. */
+  --lit-side: #9b9c9d; /* The board's edge: it is turned away from the lamp. */
+  --lit-side-signal: #912913; /* The red layer in that edge. */
   --lit-wall: #125949;
-  --lit-shade: #063127; /* A slab's shadow on the wall, */
-  --lit-cast: rgb(23 23 28 / 0.3); /* and a card's on a slab. */
+  --lit-shade: #063127; /* A slab's shadow on the wall. */
+  --lit-cast: rgb(23 23 28 / 0.3); /* A card's shadow on a slab. */
 
   --two-sided-slab: var(--font-two-sided-slab);
   --two-sided-text: var(--font-two-sided-text);
