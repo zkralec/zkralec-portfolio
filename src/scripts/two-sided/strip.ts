@@ -3,8 +3,8 @@ import { mark } from './sheet';
 
 /** The strip on a card of code: it lies on the lines that the machine has got to. */
 export class Strip {
-  private readonly middle = new Follower(0, 0.2);
-  private readonly half = new Follower(1, 0.2);
+  private readonly middle = new Follower(0, 0.2, 0.1);
+  private readonly half = new Follower(1, 0.2, 0.1);
   /** Each group's middle, up from its side's, and half its height, in design units. */
   private lines: [middle: number, half: number][] = [];
   private at = -1;

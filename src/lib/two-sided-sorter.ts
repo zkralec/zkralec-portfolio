@@ -143,7 +143,7 @@ export function planOf({ width, height }: Design): Plan {
         pitch: 90,
         ticket: [76, 126],
         pocket: [80, 98],
-        slip: [112, 100],
+        slip: [126, 104],
         far: 208,
         hang: [-32, -8],
         reach: 51,

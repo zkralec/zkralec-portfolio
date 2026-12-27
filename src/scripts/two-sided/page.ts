@@ -50,6 +50,8 @@ const all = (selector: string, from: ParentNode = main) => [
 ];
 let canvas = film.querySelector('canvas')!;
 
+/** Less than this much of a turn moves nothing on a slab by a quarter of a pixel. */
+const FLAT = 5e-4;
 const slabs = all('[data-slab]').map((track) => ({
   track,
   stage: track.querySelector<HTMLElement>('.stage')!,
@@ -66,8 +68,8 @@ const slabs = all('[data-slab]').map((track) => ({
     height: 0,
   })),
   /** The slabs around the one in the middle turn a little after it, and pull their tabs in. */
-  lag: new Follower(0, 0.24),
-  out: new Follower(1, 0.3),
+  lag: new Follower(0, 0.24, FLAT),
+  out: new Follower(1, 0.3, 2e-3),
   /** Its back has other words on it than its print. */
   stale: true,
 }));
@@ -90,7 +92,7 @@ let place: Place = placeAt(layout, scrollY);
 let side: Side = root.dataset.side as Side;
 
 /** 0 is the front, 1 the back; and the edge that comes toward the reader on the way. */
-const turn = new Heavy(side === 'back' ? 1 : 0, 0.4, 1e-4);
+const turn = new Heavy(side === 'back' ? 1 : 0, 0.4, FLAT);
 let lead = 1;
 let held = false;
 /** How far it was from where the hand would have it, when it was taken. */
@@ -102,13 +104,13 @@ function leads(edge: number) {
   if (left() < 0.004) lead = edge;
 }
 /** A small turn that comes back: once when the scene is there, and at a corner under the mouse. */
-const tilt = new Follower(0, 0.5, 1e-4);
+const tilt = new Follower(0, 0.5, FLAT);
 const HELLO = { waits: 700, lasts: 1, far: 0.034 };
 let hello = 0;
 let greeting = 0;
 let hint = 0;
 /** Scrolling pushes the slab a little, so it shows more of its edge until the page stands still. */
-const sway = new Follower(0, 0.7, 1e-4);
+const sway = new Follower(0, 0.7, FLAT);
 /**
  * Between these a back shows its print and not the page's own text, because its parts can stand in front
  * of the words. No tilt or sway gets there from either side.
@@ -117,7 +119,7 @@ const PRINTED = { from: 0.08, to: 0.95 };
 
 let loop = startLoop();
 const driver = new Follower(0, 0.16);
-const pulled = new Follower(0, 0.14);
+const pulled = new Follower(0, 0.14, 0.1);
 const sorter = new Driven(0, 0.2, 1.15);
 const poster = new Driven(0, 0.2, 0.8);
 
@@ -176,7 +178,7 @@ function turnOver(from: HTMLElement) {
 let frame = 0;
 let last = 0;
 let lastY = 0;
-let slow = 0;
+/** Canvas pixels per CSS pixel. */
 let ratio = Math.min(devicePixelRatio, 1.5);
 
 function wake() {
@@ -188,7 +190,9 @@ function tick(now: number) {
   if (!view) return;
   const running = last > 0;
   if (!running) lastY = scrollY;
-  const seconds = running ? clamp((now - last) / 1000, 0, 0.05) : 1 / 60;
+  const passed = running ? (now - last) / 1000 : 1 / 60;
+  // However long a frame took, nothing jumps.
+  const seconds = clamp(passed, 0, 0.05);
   // Two frames can have the same time: browsers round it.
   const speed = seconds > 0 ? Math.abs(scrollY - lastY) / seconds : 0;
   last = now;
@@ -235,7 +239,7 @@ function tick(now: number) {
     last = 0;
     ahead();
   }
-  if (running) pace(seconds);
+  if (running) pace(passed);
 }
 
 /** Prints the backs while nothing moves, one at a time, so that a turn starts without a wait. */
@@ -261,15 +265,32 @@ function print(shot: View, index: number) {
   shot.print(index, slab.words, ratio);
 }
 
-/** Fewer pixels when frames come late, and the drawing instead of the scene if that does not help. */
-function pace(seconds: number) {
-  slow = seconds > 1 / 42 ? slow + 1 : Math.max(0, slow - 0.5);
+const LEAST = 0.8;
+let slow = 0;
+/** What a frame mostly takes, in seconds, and what it took when there were more pixels. */
+let usual = 1 / 60;
+let before = { usual: Infinity, ratio };
+/**
+ * Fewer pixels when frames come late, as long as that helps: a phone that saves power draws 30 frames a
+ * second whatever is in them. Below 20 with the fewest pixels the drawing takes the place of the scene.
+ */
+function pace(passed: number) {
+  usual += (Math.min(passed, 0.1) - usual) / 8;
+  slow = passed > 1 / 42 ? slow + 1 : Math.max(0, slow - 0.5);
   if (slow < 14) return;
   slow = 0;
-  if (ratio > 0.81) {
-    ratio = Math.max(0.8, ratio * 0.82);
+  const crawls = usual > 1 / 20;
+  if (ratio === LEAST) {
+    if (crawls) stop();
+  } else if (crawls || usual < 0.9 * before.usual) {
+    before = { usual, ratio };
+    ratio = Math.max(LEAST, ratio * 0.82);
     size();
-  } else if (seconds > 1 / 20) stop();
+  } else if (ratio !== before.ratio) {
+    ratio = before.ratio;
+    before.usual = 0;
+    size();
+  }
 }
 
 /** The machine takes the reader's word back when they scroll to its start. */
@@ -288,7 +309,7 @@ function tellStep(next: number) {
   hero.stale = true;
 }
 
-let told = -1;
+let told: number | undefined;
 function tellAnswer({ answer, about }: Sorting) {
   const result = answer === 'reading' ? -1 : about;
   if (result !== told) {

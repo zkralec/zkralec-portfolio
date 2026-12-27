@@ -69,9 +69,12 @@ export function runLoop(
     return { loop: startLoop(), halfTurns: heldBack(0) };
   const move = PACE * seconds;
   if (loop.approved) {
-    const ran = Math.min(LAST, (loop.ran ?? LAST) + move);
+    const ran = (loop.ran ?? LAST) + move;
     const scrolled = LAST * Math.min(1, held / loop.since);
-    return { loop: { ...loop, ran }, halfTurns: Math.min(ran, scrolled) };
+    return {
+      loop: { ...loop, ran: ran < LAST ? ran : undefined },
+      halfTurns: Math.min(ran, scrolled),
+    };
   }
   const back = heldBack(held);
   if (loop.ran === undefined) return { loop, halfTurns: back };

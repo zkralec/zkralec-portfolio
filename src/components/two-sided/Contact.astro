@@ -67,7 +67,9 @@ const { mail, links, resume } = Astro.props;
           <a href={href} aria-label={`${file} on GitHub`}>
             {file}
           </a>
-          <pre><code>{code}</code></pre>
+          <pre><code>{code.split('\n').map((line) => (
+            <span class="line" style="--into:2">{line}{'\n'}</span>
+          ))}</code></pre>
         </div>
       ))}
     </div>

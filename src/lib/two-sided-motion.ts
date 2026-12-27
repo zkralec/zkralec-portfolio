@@ -7,10 +7,13 @@ export class Follower {
   speed = 0;
   /** How long it takes to do most of the way, in seconds. */
   readonly lag: number;
-  /** So near its target it is there. */
+  /**
+   * So near its target it is there. The last bit of the way takes the longest and nobody can see it, and
+   * text is only sharp once its slab lies still: a quarter of a pixel is near enough.
+   */
   private readonly near: number;
 
-  constructor(value: number, lag: number, near = 2e-5) {
+  constructor(value: number, lag: number, near = 2e-4) {
     this.value = this.target = value;
     this.lag = lag;
     this.near = near;

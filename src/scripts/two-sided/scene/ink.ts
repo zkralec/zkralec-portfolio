@@ -35,7 +35,40 @@ function sheet(
 }
 
 /**
- * The words of a side as the page has them, in the same places: the browser lays them out, and each one
+ * What the browser has put on each line of a text, and where. Safari rounds the box of a part of a line,
+ * so a line is taken as a whole.
+ */
+function* linesOf(text: Text, asTyped: boolean) {
+  const range = document.createRange();
+  let from = 0;
+  while (from < text.length) {
+    range.setStart(text, from);
+    let to = from + 1;
+    for (let beyond = text.length + 1; beyond - to > 1;) {
+      const middle = (to + beyond) >> 1;
+      range.setEnd(text, middle);
+      if (range.getClientRects().length > 1) beyond = middle;
+      else to = middle;
+    }
+    range.setEnd(text, to);
+    const box = range.getClientRects()[0];
+    let words = text.data.slice(from, to).trimEnd();
+    if (box && words) {
+      if (!asTyped) {
+        // A space in front is only there if other words come before it.
+        range.setEnd(text, from + words.search(/\S/));
+        const spaced = range.getClientRects()[0]?.width > 0;
+        words = words.replace(/\s+/g, ' ');
+        if (!spaced) words = words.trimStart();
+      }
+      yield { words, box };
+    }
+    from = to;
+  }
+}
+
+/**
+ * The words of a side as the page has them, in the same places: the browser lays them out, and each line
  * is drawn where it is. The solid carries this print while it turns, where parts can stand in front of
  * it; the real text is there as soon as it is flat.
  */
@@ -51,7 +84,6 @@ export function print(face: HTMLElement, scale: number): Texture {
           ? NodeFilter.FILTER_REJECT
           : NodeFilter.FILTER_ACCEPT,
     );
-    const range = document.createRange();
     while (texts.nextNode()) {
       const text = texts.currentNode as Text;
       const style = getComputedStyle(text.parentElement!);
@@ -64,20 +96,20 @@ export function print(face: HTMLElement, scale: number): Texture {
       context.globalAlpha = red > 60 && red < 160 ? 0.74 : 1;
       const { fontBoundingBoxAscent, fontBoundingBoxDescent } =
         context.measureText('x');
-      for (const { index, 0: word } of text.data.matchAll(/\S+/g)) {
-        range.setStart(text, index);
-        range.setEnd(text, index + word.length);
-        const box = range.getClientRects()[0];
-        if (!box) continue;
-        const line =
+      const linked = red < 60 && text.parentElement!.closest('a');
+      const asTyped = style.whiteSpace.startsWith('pre');
+      for (const { words, box } of linesOf(text, asTyped)) {
+        const x = box.left - left;
+        const base =
+          box.top -
+          top +
           (box.height + fontBoundingBoxAscent - fontBoundingBoxDescent) / 2;
-        const base = box.top - top + line;
-        context.fillText(word, box.left - left, base);
-        if (text.parentElement!.closest('a') && red < 60)
+        context.fillText(words, x, base);
+        if (linked)
           context.fillRect(
-            box.left - left,
+            x,
             base + 0.2 * parseFloat(style.fontSize),
-            box.width + (text.data[index + word.length] === ' ' ? 4 : 0),
+            box.width,
             1,
           );
       }

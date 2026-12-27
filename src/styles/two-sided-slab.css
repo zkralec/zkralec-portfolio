@@ -582,6 +582,15 @@ h1 {
 .facts dt {
   font-weight: 700;
 }
+/* On the narrowest phones each fact stays on its line. */
+@media (max-width: 349px) {
+  .facts {
+    font-size: var(--type-note);
+  }
+  .facts div {
+    grid-template-columns: 3.3em auto;
+  }
+}
 .links {
   left: calc(16 * var(--q));
   right: calc(16 * var(--q));
@@ -667,20 +676,24 @@ h1 {
   bottom: calc(14 * var(--q));
   height: calc(136 * var(--q));
   font: 450 var(--type-code) / calc(16.7 * var(--q)) var(--two-sided-code);
+  /* A little closer than the font has it, so the longest line fits the card. */
+  letter-spacing: -0.02em;
+  --letter: calc(1ch - 0.02em);
 }
 .code pre {
   position: absolute;
   inset: calc(9 * var(--q)) 0 auto;
 }
-
+.code pre,
 .code code {
   font: inherit;
   font-variant-ligatures: none;
 }
+/* A line that goes on below starts there under its own words, a few letters in. */
 .line {
   display: block;
-  padding-left: var(--into);
-  text-indent: calc(-1 * var(--into));
+  padding-left: calc(var(--into) * var(--letter, 1ch));
+  text-indent: calc(-1 * var(--into) * var(--letter, 1ch));
   white-space: pre-wrap;
 }
 .line.long {
@@ -727,16 +740,18 @@ h1 {
   font-weight: 700;
 }
 .asked {
-  margin-top: calc(93 * var(--q)); /* From the ticket's middle to the slip's. */
+  margin-top: calc(95 * var(--q)); /* From the ticket's middle to the slip's. */
 }
 .question,
 .asked {
-  width: calc(112 * var(--q));
-  height: calc(100 * var(--q));
-  padding: calc(8 * var(--q)) 0 0 calc(9 * var(--q));
+  display: grid;
+  align-content: center;
+  width: calc(126 * var(--q));
+  height: calc(104 * var(--q));
+  padding-left: calc(9 * var(--q));
   font-size: max(12px, calc(12.2 * var(--q)));
   font-weight: 600;
-  line-height: calc(14.4 * var(--q));
+  line-height: max(13px, calc(14.8 * var(--q)));
   letter-spacing: -0.008em;
   text-wrap: balance;
 }
@@ -884,7 +899,7 @@ h1 {
   .asked {
     width: calc(184 * var(--q));
     height: calc(118 * var(--q));
-    padding: calc(12 * var(--q)) calc(10 * var(--q)) 0 calc(16 * var(--q));
+    padding: 0 calc(10 * var(--q)) 0 calc(16 * var(--q));
     font-size: calc(16.6 * var(--q));
     line-height: calc(19.6 * var(--q));
   }

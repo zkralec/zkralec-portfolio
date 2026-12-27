@@ -192,7 +192,7 @@ const lines = (code: string) =>
         data-answer={answer}
         aria-current={answer === still.answer ? 'step' : undefined}
       ><code>{lines(code).map(({ line, into, only }) => (
-        <span class:list={['line', only]} style={`--into:${into}ch`}>{line}{'\n'}</span>
+        <span class:list={['line', only]} style={`--into:${into}`}>{line}{'\n'}</span>
       ))}</code></pre>)}
     </div>
     <div class="returned" aria-hidden="true">

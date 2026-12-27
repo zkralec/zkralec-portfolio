@@ -185,6 +185,8 @@ test('approving runs the task to its end, and scrolling back runs it backwards',
     seconds += 1 / 60;
   }
   assert.ok(seconds > 2.5 && seconds < 4.5, `${seconds} s`);
+  // Then it only waits, and the page has nothing to draw.
+  assert.equal(runLoop(loop, 0.9, 1 / 60).loop.ran, undefined);
   near(runLoop(loop, 0.45, 0).halfTurns, 2.5);
   const start = runLoop(loop, 0, 0);
   assert.equal(start.loop.approved, false);
