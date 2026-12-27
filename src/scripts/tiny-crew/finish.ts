@@ -11,6 +11,7 @@ import {
   type IUniform,
   type MeshPhysicalMaterialParameters,
 } from 'three';
+import { noise } from './glsl';
 
 const white = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
 white.needsUpdate = true;
@@ -28,34 +29,6 @@ export const shared = {
 /** The blur of a point, in pixels, from its distance. */
 export const blurOf = /* glsl */ `
 float blurOf(float d) { return max(max((uFocus.x - d) / uFocus.x * uFocus.z, (d - uFocus.y) / d * uFocus.w), 0.); }
-`;
-
-export const noise = /* glsl */ `
-float hash1(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float hash1(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
-vec2 hash2(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
-// Turned, so that the cells never line up with an object's edges.
-const mat3 SPIN = mat3(.36, .48, -.8, -.8, .6, 0., .48, .64, .6);
-float vnoise(vec3 p){
-  p = SPIN * p;
-  vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
-  return mix(mix(mix(hash1(i), hash1(i + vec3(1,0,0)), f.x), mix(hash1(i + vec3(0,1,0)), hash1(i + vec3(1,1,0)), f.x), f.y),
-    mix(mix(hash1(i + vec3(0,0,1)), hash1(i + vec3(1,0,1)), f.x), mix(hash1(i + vec3(0,1,1)), hash1(i + vec3(1,1,1)), f.x), f.y), f.z);
-}
-float fbm(vec3 p){ float a = .5, s = 0.; for (int i = 0; i < 5; i++) { s += a * vnoise(p); p = SPIN * p * 2.03 + 17.1; a *= .5; } return s; }
-// Round grains: how deep a point is inside one, 0 outside. \`few\` leaves some cells empty.
-float grains(vec3 p, float few, float seed){
-  vec3 i = floor(p); float best = 0.;
-  for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) {
-    vec3 c = i + vec3(x, y, z); float k = hash1(c + seed);
-    if (k < few) continue;
-    vec3 m = c + .5 + .7 * (vec3(hash1(c + seed + 3.1), hash1(c + seed + 5.7), hash1(c + seed + 9.3)) - .5);
-    vec3 d = (p - m) * vec3(1., 1. + .5 * k, 1.); float r = mix(.16, .5, hash1(c + seed + 1.7));
-    best = max(best, 1. - length(d) / r);
-  }
-  return best;
-}
-vec3 viewDir(vec3 world){ return normalize((viewMatrix * vec4(world, 0.)).xyz); }
 `;
 
 export interface Finish extends MeshPhysicalMaterialParameters {

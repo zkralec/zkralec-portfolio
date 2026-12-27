@@ -16,6 +16,14 @@ export interface LensOptions {
   floor: number;
   /** CSS pixels per unit at z = 0. */
   unit: number;
+  /** The part of the page the picture covers: all of it, unless given. */
+  frame?: Frame;
+}
+export interface Frame {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 
 export class ShiftLens {
@@ -23,7 +31,7 @@ export class ShiftLens {
   readonly distance: number;
 
   constructor(private options: LensOptions) {
-    const { width, height, focal, axis, floor, unit } = options;
+    const { width, height, axis, focal, floor, unit } = options;
     this.distance = focal / unit;
     const { camera } = this;
     const near = this.distance * 0.12;
@@ -35,17 +43,24 @@ export class ShiftLens {
       (floor - axis[1]) / unit,
       this.distance,
     );
-    const k = near / focal;
+    this.crop(options.frame ?? { x: 0, y: 0, width, height });
+    camera.updateMatrixWorld();
+  }
+
+  /** Points the picture at another part of the page. Nothing in it moves. */
+  crop({ x, y, width, height }: Frame): void {
+    const { focal, axis } = this.options;
+    const { camera } = this;
+    const k = camera.near / focal;
     camera.projectionMatrix.makePerspective(
-      -axis[0] * k,
-      (width - axis[0]) * k,
-      axis[1] * k,
-      (axis[1] - height) * k,
-      near,
-      far,
+      (x - axis[0]) * k,
+      (x + width - axis[0]) * k,
+      (axis[1] - y) * k,
+      (axis[1] - y - height) * k,
+      camera.near,
+      camera.far,
     );
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-    camera.updateMatrixWorld();
   }
 
   /** CSS pixels per unit at depth z. */

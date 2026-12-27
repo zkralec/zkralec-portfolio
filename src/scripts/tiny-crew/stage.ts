@@ -148,6 +148,8 @@ export interface Look {
   /** Flat surfaces that mirror the scene. */
   mirrors?: Mirror[];
   occlusion: { radius: number; wide: number; power: number };
+  /** Where the page is in the picture, for the vignette: x, y from the bottom left, width and height, 0 to 1. */
+  page?: [number, number, number, number];
 }
 
 /** A flat surface that shows the scene: everything in front of it is drawn once more from behind it. */
@@ -270,6 +272,7 @@ export class Stage {
   draw(look: Look): void {
     const { renderer, size } = this;
     const { scene, camera, focus, grade, mirrors = [], occlusion } = look;
+    const { page = [0, 0, 1, 1] } = look;
     scene.updateMatrixWorld();
     const ghosts: Object3D[] = [];
     scene.traverse((object) => {
@@ -374,6 +377,7 @@ export class Stage {
     uniforms['uVignette']!.value = grade.vignette;
     uniforms['uGrain']!.value = grade.grain;
     uniforms['uBloom']!.value = grade.bloom;
+    uniforms['uPage']!.value = page;
     passes.develop.draw(renderer, null);
   }
 
@@ -639,6 +643,7 @@ const passes = {
     /* glsl */ `
     uniform sampler2D tColor; uniform sampler2D tBloom; uniform vec2 uSize;
     uniform float uExposure, uContrast, uSaturation, uVignette, uGrain, uBloom; uniform vec3 uLow, uHigh;
+    uniform vec4 uPage;
     // Khronos PBR Neutral: keeps hues, compresses only the brightest part.
     vec3 neutral(vec3 c) {
       const float start = .8 - .04, desat = .15;
@@ -652,7 +657,8 @@ const passes = {
     }
     void main() {
       vec3 c = mix(texture2D(tColor, vUv).rgb, texture2D(tBloom, vUv).rgb, uBloom) * uExposure;
-      vec2 q = (vUv - .5) * vec2(uSize.x / uSize.y, 1.) / max(uSize.x / uSize.y, 1.);
+      vec2 q = (vUv - uPage.xy) / uPage.zw - .5; float wide = uSize.x * uPage.z / (uSize.y * uPage.w);
+      q *= vec2(wide, 1.) / max(wide, 1.);
       c *= 1. - uVignette * smoothstep(.12, .62, length(q) );
       c = neutral(c);
       float l = dot(c, vec3(.2126, .7152, .0722));
@@ -676,6 +682,7 @@ const passes = {
       uVignette: { value: 0 },
       uGrain: { value: 0 },
       uBloom: { value: 0 },
+      uPage: { value: null },
     },
   ),
 };

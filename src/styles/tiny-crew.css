@@ -1,31 +1,22 @@
 /*
  * The tiny crew study at /lab/tiny-crew: its own tokens and base. They live here and not in tokens.css
- * because no other page may change with the study. Each look has its own type, colors and layout; the
- * scene script reads where the headline's letters are, so the page decides the composition.
+ * because no other page may change with the study.
+ *
+ * A set is laid out in the design pixels of src/scripts/tiny-crew/layouts.ts. --u is one of them; the
+ * scene's script works it out by the same rule, so the picture, the scene and the words always agree.
  */
 :root {
-  --crew-gutter: 64px;
-  --crew-small: 0.9375rem;
-  --crew-target: 44px;
-}
-
-[data-look='calibre'] {
-  --display: var(--font-calibre-display);
-  --text: var(--font-calibre-text);
-  --ink: #15181b;
-  --soft: #2b3034;
-  --ground: #cfd3d5;
-  --signal: #a50e2b;
-  --on-signal: #fff;
-}
-[data-look='night'] {
   --display: var(--font-night-display);
   --text: var(--font-night-text);
   --ink: #f3f6fa;
   --soft: #c6d2e2;
-  --ground: #30476a;
+  --dusk: #30476a;
+  --deep: #04142c;
+  --plate: #12233f;
+  --edge: rgb(198 210 226 / 0.24);
   --signal: #ffb765;
   --on-signal: #14202f;
+  --target: 44px;
 }
 
 *,
@@ -34,12 +25,10 @@
   box-sizing: border-box;
 }
 html {
-  background: var(--ground);
+  background: var(--deep);
+  color-scheme: dark;
   scrollbar-gutter: stable;
   text-size-adjust: 100%;
-}
-[data-still] {
-  scrollbar-gutter: auto;
 }
 body {
   margin: 0;
@@ -49,48 +38,58 @@ body {
 }
 h1,
 h2,
-p {
+p,
+dl,
+dd,
+fieldset {
   margin: 0;
+  padding: 0;
+  border: 0;
   font: inherit;
 }
 a {
   color: inherit;
   text-decoration: none;
 }
+button,
+summary {
+  font: inherit;
+  cursor: pointer;
+}
 :focus-visible {
   outline: 2px solid var(--signal);
   outline-offset: 4px;
 }
+main {
+  outline: none;
+}
 .skip {
   position: absolute;
-  z-index: 3;
+  z-index: 6;
   padding: 12px 16px;
-  color: var(--ink);
-  background: var(--ground);
+  background: var(--deep);
   transform: translateY(-120%);
 }
 .skip:focus {
   transform: none;
 }
 
-.set {
-  position: relative;
-  height: 100svh;
-  min-height: 640px;
-  overflow: clip;
-}
-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
+/* The header lies on the first set, in line with its words. */
 header {
+  --u: max(min(100vw / 1440, 100svh / 900), 100vw / 2040);
   position: absolute;
-  inset: 24px var(--crew-gutter) auto;
+  inset: 0 0 auto;
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  padding: max(12px, 24 * var(--u)) max(200px, (100% - 1312 * var(--u)) / 2) 0
+    calc((100% - 1312 * var(--u)) / 2);
+}
+header a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target);
 }
 .brand {
   font-weight: 700;
@@ -99,49 +98,103 @@ nav {
   display: flex;
   gap: 32px;
 }
-header a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--crew-target);
+
+/* A set */
+.set {
+  position: relative;
+  isolation: isolate;
+  container-type: size;
+  height: clamp(max(720px, 50vw), 100svh, 75vw);
+  overflow: clip;
+  /* The set's own colors, until its picture is there. */
+  background: linear-gradient(
+    #10305c,
+    #46597f 22%,
+    #5c5a6c 38%,
+    #4d5165 45%,
+    var(--deep) 46.5%
+  );
 }
-main {
+.set > * {
+  --u: max(min(100cqw / 1440, 100cqh / 900), 100cqw / 2040);
+  --x: calc((100cqw - 1440 * var(--u)) / 2);
   position: absolute;
-  inset: 0;
-  outline: none;
-  pointer-events: none;
 }
-main > * {
-  position: absolute;
-  pointer-events: auto;
-}
+/* The page's letters are behind their picture. Until it is there, or if it never comes, they are the headline. */
 h1 {
-  font: 400 var(--size) / var(--pitch) var(--display);
+  left: calc(var(--x) + 55 * var(--u));
+  top: calc(74 * var(--u));
+  font: 400 calc(330 * var(--u)) / 1 var(--display);
   font-kerning: normal;
   font-variant-ligatures: none;
   white-space: nowrap;
 }
-[data-headline='when'] h1 .work,
-[data-headline='work'] h1 .when {
-  display: none;
+.poster {
+  z-index: 1;
+  left: calc(var(--x) - 300 * var(--u));
+  top: calc(-60 * var(--u));
+  width: calc(2040 * var(--u));
+  height: calc(1140 * var(--u));
+}
+.poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.scene,
+.ghost {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.scene {
+  z-index: 2;
+  touch-action: pan-y;
+  transition: opacity 0.4s;
+}
+[data-live] .scene {
+  opacity: 1;
+}
+.ghost {
+  z-index: 3;
+  pointer-events: none;
+  transition: opacity 0.45s;
+}
+.ghost[data-shown] {
+  opacity: 1;
+  transition: none;
+}
+:is(.lead, .job, .word) {
+  z-index: 4;
+}
+
+.lead {
+  left: calc(var(--x) + 64 * var(--u));
+  top: calc(536 * var(--u));
+  font-size: max(1.125rem, 24 * var(--u));
+  line-height: 1.42;
 }
 .lead span {
   display: block;
 }
-/* Once the scene stands on them, the page's own letters only hold their place. */
-[data-drawn] h1 {
-  color: transparent;
+.job {
+  left: calc(var(--x) + 64 * var(--u));
+  top: calc(672 * var(--u));
+  width: calc(484 * var(--u));
+  font-size: max(0.9375rem, 18 * var(--u));
 }
 .job h2,
 .job time {
   font-weight: 700;
 }
-.job p {
-  margin-top: 6px;
+.job > p {
+  margin-top: calc(6 * var(--u));
   text-wrap: pretty;
 }
 .job .commit {
   color: var(--soft);
-  font-size: var(--crew-small);
+  font-size: max(0.8125rem, 15 * var(--u));
 }
 .commit a {
   text-decoration: underline;
@@ -151,122 +204,218 @@ h1 {
 .commit a:hover {
   text-decoration-color: currentcolor;
 }
-button {
+.answer {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: calc(18 * var(--u));
+}
+.approve {
   flex: none;
+  min-width: 12.6em;
   min-height: 48px;
-  padding: 0 28px;
+  padding: 0 24px;
   border: 0;
   border-radius: 4px;
   color: var(--on-signal);
   background: var(--signal);
-  font: 700 1.125rem/1 var(--text);
-  cursor: pointer;
+  font-weight: 700;
+  line-height: 1;
+  transition: background-color 0.15s;
 }
-
-/* The close-up is a picture of the gate alone. */
-[data-view='gate'] :is(header, main) {
+.approve:hover {
+  background: #ffc685;
+}
+.approve[aria-disabled='true'] {
+  color: var(--soft);
+  background: var(--plate);
+  cursor: default;
+}
+/* They do nothing without the script. */
+html:not([data-js]) :is(.answer, .tools) {
   visibility: hidden;
 }
 
-/*
- * "Say when." runs across the page. What the page says stands on the left, below it, and the crew has the
- * rest. "I put AI to work." takes two lines, so its sentence moves up beside the first.
- */
-:is(.lead, .job) {
-  left: var(--crew-gutter);
+/* The other headline takes two lines, so its sentence moves up beside the first. */
+[data-headline='when'] h1 .work,
+[data-headline='work'] h1 .when {
+  display: none;
 }
-.lead {
-  font-size: 1.5rem;
-  line-height: 1.42;
-}
-.job {
-  width: 456px;
-  & button {
-    margin-top: 20px;
+[data-headline='work'] {
+  & h1 {
+    left: calc(var(--x) + 52 * var(--u));
+    font-size: calc(290 * var(--u));
+  }
+  & .lead {
+    left: calc(var(--x) + 900 * var(--u));
+    top: calc(118 * var(--u));
+  }
+  & .job {
+    top: calc(690 * var(--u));
   }
 }
 
-[data-look='night'][data-headline='when'] {
-  --size: 330px;
-  --pitch: 330px;
-  & h1 {
-    left: calc(var(--crew-gutter) - 9px);
-    top: 74px;
-  }
-  & .lead {
-    top: 536px;
-  }
-  & .job {
-    top: 672px;
-  }
+/* What somebody says they are doing, next to them. */
+.word {
+  left: 0;
+  top: 0;
+  max-width: min(20rem, 80cqw);
+  padding: 7px 12px 8px;
+  border-radius: 4px;
+  color: var(--on-signal);
+  background: var(--ink);
+  font-size: 1rem;
+  line-height: 1.3;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
 }
-[data-look='night'][data-headline='work'] {
-  --size: 290px;
-  --pitch: 290px;
-  & h1 {
-    left: calc(var(--crew-gutter) - 12px);
-    top: 74px;
-  }
-  & .lead {
-    left: 900px;
-    top: 118px;
-  }
-  & .job {
-    top: 690px;
-  }
+.word[data-shown] {
+  opacity: 1;
 }
-[data-look='calibre'] {
-  --size: 296px;
-  --pitch: 300px;
-  & h1 {
-    left: calc(var(--crew-gutter) - 10px);
-    top: 60px;
-  }
-  & .lead {
-    top: 416px;
-  }
-  & .job {
-    top: 606px;
-    width: 470px;
-    font-size: 1.0625rem;
+
+/* The controls: beside the nav, where they cover nothing, and so does their panel. */
+.tools {
+  position: fixed;
+  right: 20px;
+  top: max(12px, 100vw * 24 / 1440);
+  z-index: 10;
+  display: flex;
+  gap: 8px;
+  font-size: 1rem;
+}
+html:not([data-live]) .tools {
+  visibility: hidden;
+}
+.tools :is(button, summary) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  min-height: var(--target);
+  padding: 0 14px;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  color: var(--ink);
+  background: var(--plate);
+  list-style: none;
+  transition: background-color 0.15s;
+}
+.tools summary::-webkit-details-marker {
+  display: none;
+}
+.tools :is(button, summary):hover,
+.lab[open] summary {
+  background: #1d3357;
+}
+.panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  display: grid;
+  gap: 8px;
+  width: 356px;
+  max-height: calc(100svh - 96px);
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--plate);
+}
+.rate {
+  display: flex;
+  gap: 16px;
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+}
+.rate strong {
+  color: var(--ink);
+}
+.panel fieldset {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.panel legend {
+  float: left;
+  width: 84px;
+  padding: 0;
+  color: var(--soft);
+}
+.choice {
+  display: flex;
+  flex: 1;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+}
+.choice label {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 8px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.choice input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.choice label:has(:checked) {
+  color: var(--on-signal);
+  background: var(--soft);
+  font-weight: 700;
+}
+.choice label:has(:focus-visible) {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+.acts {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+.tools .acts button {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 8px;
+  font-size: 0.9375rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .approve,
+  .tools :is(button, summary) {
+    transition: none;
   }
 }
 
 /* The set is built for a wide window. In a narrow one the page is its text (see main.ts). */
 @media (max-width: 1099px) {
-  :root {
-    --crew-gutter: 20px;
-  }
   .set {
+    container-type: normal;
     height: auto;
+    padding: 72px 20px 40px;
+    background: var(--deep);
   }
-  canvas {
-    display: none;
-  }
-  header,
-  main,
-  main > * {
+  .set > * {
     position: static;
   }
-  header {
-    flex-wrap: wrap;
-    padding: 2px var(--crew-gutter) 0;
+  .set > :is(.poster, .scene, .ghost, .word) {
+    display: none;
   }
-  nav {
-    flex-wrap: wrap;
-    gap: 0 24px;
-  }
-  main {
-    padding: 24px var(--crew-gutter) 40px;
-  }
-  main h1 {
+  h1 {
     font-size: min(27vw, 12rem);
-    line-height: 1;
   }
   .lead,
   .job {
-    max-width: 456px;
     width: auto;
+    max-width: 456px;
     margin-top: 24px;
   }
 }

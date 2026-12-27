@@ -29,7 +29,9 @@ import {
 import lettersUrl from '../../../assets/lab/tiny-crew/models/night-letters.bin?url';
 import crewUrl from '../../../assets/lab/tiny-crew/models/night.bin?url';
 import { finish, type Finish } from '../finish';
+import { dusk, interior, SKY } from '../glsl';
 import { Kit, type Paint } from '../kit';
+import { TAILS } from '../layouts';
 import { ShiftLens } from '../lens';
 import { facing, part, reach, wind } from '../pose';
 import { stand } from '../set';
@@ -39,25 +41,11 @@ import type { Page } from '../page';
 import type { Draw } from './look';
 
 const DEG = Math.PI / 180;
-/** What is left of the day: a wide soft light from the upper left. */
-const SKY: [number, number, number] = [-0.5, 0.74, 0.42];
-
-const room = studio({
-  above: [0.075, 0.125, 0.25],
-  horizon: [0.2, 0.27, 0.4],
-  below: [0.015, 0.022, 0.034],
-  front: [0.02, 0.028, 0.044],
-  panels: [
-    { at: [-0.35, 1, 0.3], size: [0.8, 0.45], color: [0.85, 1.15, 1.8], soft: 0.2 },
-    { at: [-1, 0.42, 0.45], size: [0.22, 0.4], color: [1.3, 1.6, 2.2], soft: 0.05 },
-    { at: [1, 0.3, 0.5], size: [0.12, 0.3], color: [0.7, 0.9, 1.3], soft: 0.05 },
-    { at: [0, 0.07, -1], size: [1.5, 0.12], color: [1.3, 0.86, 0.5], soft: 0.04 },
-  ],
-}); // prettier-ignore
+export const room = studio(dusk);
 
 /** Light from the headline's windows: every word is a glowing rectangle that lights what is before it. */
-const words = { value: Array.from({ length: 8 }, () => new Vector4()) };
-const rows = { value: new Array<number>(8).fill(99) };
+export const words = { value: Array.from({ length: 8 }, () => new Vector4()) };
+export const rows = { value: new Array<number>(8).fill(99) };
 const spill = /* glsl */ `
   uniform vec4 uWords[8]; uniform float uRows[8];
   float side(vec3 a, vec3 b, vec3 n) {
@@ -107,55 +95,6 @@ const worn = /* glsl */ `
     return mix(color, under, gWear);
   }`;
 
-// Storeys, in ems: four to the height of an x, five and a parapet to a capital. A stroke is one room wide.
-const interior = /* glsl */ `
-  const float TALL = .1525, SLAB = .0095, DEEP = .17, WIDE = .1374, FIRST = .0431;
-  vec3 gInside; float gBar;
-  vec2 crate(vec3 o, vec3 d, vec3 c, vec3 h) {
-    vec3 m = 1. / d, n = m * (o - c), k = abs(m) * h, a = -n - k, b = -n + k;
-    return vec2(max(a.x, max(a.y, a.z)), min(b.x, min(b.y, b.z)));
-  }
-  // Every room is the same: pale walls, a wooden floor, one line of light along the ceiling. A sheer
-  // curtain is drawn in some, a sideboard stands in a few, and here and there somebody has gone home.
-  vec3 roomAt(vec3 p, vec3 d, vec3 at) {
-    float storey = floor(p.y / TALL), cell = floor((p.x - FIRST) / WIDE);
-    vec3 id = vec3(cell, storey, floor(at.x * 7.3) + floor(at.y * 3.1 + .5) * 17.);
-    float a = hash1(id + .5), b = hash1(id + 7.7), c = hash1(id + 13.1);
-    vec3 lo = vec3(FIRST + cell * WIDE, storey * TALL, -.02 - DEEP), hi = lo + vec3(WIDE, TALL - SLAB * .5, DEEP);
-    vec3 t = (mix(lo, hi, step(0., d)) - p) / d;
-    float k = min(t.x, min(t.y, t.z));
-    vec3 n = k == t.x ? vec3(-sign(d.x), 0., 0.) : k == t.y ? vec3(0., -sign(d.y), 0.) : vec3(0., 0., 1.);
-    vec3 q = p + d * k;
-    vec3 albedo = n.y > .5 ? vec3(.36, .245, .16) : n.y < -.5 ? vec3(.84, .8, .74) : vec3(.78, .72, .63) * (n.z > .5 ? 1. : .84);
-    if (b > .7) {
-      vec3 h = vec3(.034, .011, .012), m = vec3(mix(lo.x + h.x, hi.x - h.x, step(.5, a)), lo.y + h.y, lo.z + .014);
-      vec2 hit = crate(p, d, m, h);
-      if (hit.x > 0. && hit.x < hit.y && hit.x < k) {
-        k = hit.x; q = p + d * k; vec3 l = (q - m) / h, g = abs(l);
-        n = g.y > max(g.x, g.z) ? vec3(0., sign(l.y), 0.) : g.z > g.x ? vec3(0., 0., sign(l.z)) : vec3(sign(l.x), 0., 0.);
-        albedo = vec3(.3, .2, .13);
-      }
-    }
-    vec3 lampAt = vec3(clamp(q.x, lo.x + .02, hi.x - .02), hi.y - .014, -.02 - DEEP * .62);
-    vec3 L = lampAt - q; float r2 = dot(L, L) + .0011;
-    float light = .0075 * max(dot(n, L), 0.) / (r2 * sqrt(r2)) + .3 + .5 * exp(-length(L) * 26.);
-    float level = c < .03 ? .05 : mix(.72, 1.06, vnoise(vec3(at.xy * .9 + vec2(cell * .55, storey * .5), 4.)));
-    vec3 tone = vec3(1., .665, .375);
-    vec3 col = albedo * light * tone * 1.42 * level + albedo * (c < .03 ? vec3(.04, .06, .1) : vec3(.018, .028, .05));
-    // Linen: it takes the light of the room and lets nothing else through.
-    if (a > .56) {
-      float fold = .5 + .5 * sin(p.x * 760. + 1.3 * sin(p.x * 190. + b * 6.));
-      vec3 sheer = tone * (.50 + .42 * smoothstep(lo.y, hi.y, p.y)) * (.9 + .1 * fold) * level;
-      col = mix(col, sheer, .8);
-    }
-    return col;
-  }
-  // A bar every so often, filtered to the width of a pixel.
-  float bars(float x, float every, float wide, float px) {
-    float d = abs(fract(x / every + .5) - .5) * every;
-    return clamp((max(wide, px) * .5 - d) / px + .5, 0., 1.) * min(1., wide / px);
-  }`;
-
 function facade(): Material {
   return outside({
     color: 0x000000,
@@ -195,7 +134,7 @@ function plates(): Finish {
   };
 }
 
-function paints(): Paint {
+export function paints(): Paint {
   const steel = { color: new Color(0.42, 0.44, 0.47), metalness: 1 };
   return {
     glass: facade(),
@@ -346,7 +285,11 @@ interface Sheets {
 }
 
 /** The sheets of stone, steel and water. */
-function ground({ water, quay, deck }: Sheets, level: number, skyline: number) {
+export function ground(
+  { water, quay, deck }: Sheets,
+  level: number,
+  skyline: number,
+) {
   // It has rained and everything is still damp, a little more in one place than in the next.
   const damp = /* glsl */ `
     gWet = (.42 + .5 * smoothstep(.2, .75, fbm(vWorld * vec3(.6, 1., .9) + 4.))) * step(.5, vObjN.y);
@@ -429,7 +372,7 @@ function ground({ water, quay, deck }: Sheets, level: number, skyline: number) {
   };
 }
 
-const grade: Grade = {
+export const grade: Grade = {
   exposure: 1.08,
   contrast: 0.2,
   saturation: 1.04,
@@ -441,7 +384,7 @@ const grade: Grade = {
 };
 
 /** A solid block over a footprint in x and z (front is +z), with softened edges. */
-function block(
+export function block(
   outline: [number, number][],
   bottom: number,
   top: number,
@@ -821,7 +764,7 @@ export const night: Draw = async (canvas, page) => {
   flood.target.position.copy(aboard(0, 0));
   scene.add(flood, flood.target);
 
-  scene.add(...dusk(stage, [0, 0, 1], 24));
+  scene.add(...evening(stage, [0, 0, 1], 24));
   if (view === 'gate') {
     const target = piece.position
       .clone()
@@ -854,13 +797,11 @@ export const night: Draw = async (canvas, page) => {
   });
 };
 
-/** The part of a letter that hangs below its line: left and right, in ems. */
-const TAILS: Record<string, [number, number]> = {
-  p: [0.022, 0.202],
-  y: [0.012, 0.345],
-};
-
-function dusk(stage: Stage, at: [number, number, number], span: number) {
+export function evening(
+  stage: Stage,
+  at: [number, number, number],
+  span: number,
+) {
   const key = stage.key({
     color: new Color(0.62, 0.78, 1),
     intensity: 0.95,

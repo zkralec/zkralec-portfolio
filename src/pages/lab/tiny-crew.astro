@@ -1,16 +1,14 @@
 ---
 /**
- * /lab/tiny-crew: a crew of small robots that builds and maintains the headline, in two looks.
- * Stills only: the scene is drawn once and nothing moves yet. Not linked from the nav, not in
- * sitemap.xml, and noindex.
+ * /lab/tiny-crew: a crew of small robots that looks after the headline and brings its full stop, once the
+ * visitor approves it. A study: not linked from the nav, not in sitemap.xml, and noindex.
  *
- * ?look=calibre|night, ?headline=when|work and ?view=hero|gate choose the picture; &still hides the
- * page's scrollbar gutter for a clean capture.
- *
- * All text is this page's own HTML and readable before anything is drawn. The canvas then puts each
- * letter of the headline exactly over its letter here, and the page's letters turn transparent.
+ * All text is this page's own HTML and readable before anything is drawn. A picture of the scene, with the
+ * same letters in the same places, covers the headline when it has loaded; the scene itself then covers the
+ * picture (src/scripts/tiny-crew/main.ts). Without JavaScript or WebGL 2 the picture stays.
  */
-import { Font } from 'astro:assets';
+import { Font, getImage } from 'astro:assets';
+import poster from '../../assets/lab/tiny-crew/posters/when-wide.webp';
 import dataset from '../../data/commits.json';
 import '../../styles/tiny-crew.css';
 
@@ -27,57 +25,101 @@ const date = day.toLocaleDateString('en-US', {
   year: 'numeric',
   timeZone: 'UTC',
 });
+
+const widths = [1280, 2040, 3060];
+const [avif, webp] = await Promise.all(
+  (['avif', 'webp'] as const).map(
+    (format) =>
+    getImage({ src: poster, format, widths, quality: format === 'avif' ? 62 : 82 }), // prettier-ignore
+  ),
+);
+// It is as wide as the set's margins make it: see .poster in tiny-crew.css.
+const sizes = 'max(100vw, min(142vw, 227vh))';
+
+const options = [
+  {
+    name: 'pace',
+    label: 'Pace',
+    values: [
+      ['calm', 'Calm'],
+      ['normal', 'Normal'],
+      ['lively', 'Lively'],
+    ],
+  },
+  {
+    name: 'crew',
+    label: 'Crew',
+    values: [
+      ['few', 'Few'],
+      ['more', 'More'],
+    ],
+  },
+  {
+    name: 'headline',
+    label: 'Headline',
+    values: [
+      ['when', 'Say when.'],
+      ['work', 'I put AI to work.'],
+    ],
+  },
+];
 ---
 
 <!doctype html>
-<html lang="en" data-look="night" data-headline="when" data-view="hero">
+<html lang="en" data-headline="when">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       name="description"
-      content="A headline built and maintained by a crew of small robots, in two looks."
+      content="A headline looked after by a crew of small robots. They bring its full stop and wait for your approval."
     />
     <meta name="robots" content="noindex" />
     <link rel="icon" href="/images/favicon.svg" type="image/svg+xml" />
     <script is:inline>
-      {
-        const asked = new URLSearchParams(location.search);
-        const { dataset } = document.documentElement;
-        const pick = (key, names) => {
-          if (names.includes(asked.get(key))) dataset[key] = asked.get(key);
-        };
-        pick('look', ['calibre', 'night']);
-        pick('headline', ['when', 'work']);
-        pick('view', ['hero', 'gate']);
-        if (asked.has('still')) dataset.still = '';
-      }
+      document.documentElement.dataset.js = '';
     </script>
-    <Font cssVariable="--font-calibre-display" />
-    <Font cssVariable="--font-calibre-text" />
-    <Font cssVariable="--font-night-display" />
-    <Font cssVariable="--font-night-text" />
+    <Font cssVariable="--font-night-display" preload />
+    <Font cssVariable="--font-night-text" preload />
     <title>Tiny crew | Lab | Zachary Kralec</title>
   </head>
   <body>
     <a class="skip" href="#main-content">
       Skip to content
     </a>
-    <div class="set">
-      <canvas aria-hidden="true"></canvas>
-      <header>
-        <a class="brand" href="/">
-          Zachary Kralec
-        </a>
-        <nav aria-label="Primary">
-          <a href="/#work">Work</a>
-          <a href="/#experience">Experience</a>
-          <a href="/#skills">Skills</a>
-          <a href="/#contact">Contact</a>
-        </nav>
-      </header>
-      <main id="main-content" tabindex="-1">
-        <h1>
+    <header>
+      <a class="brand" href="/">
+        Zachary Kralec
+      </a>
+      <nav aria-label="Primary">
+        <a href="/#work">Work</a>
+        <a href="/#experience">Experience</a>
+        <a href="/#skills">Skills</a>
+        <a href="/#contact">Contact</a>
+      </nav>
+    </header>
+    <main id="main-content" tabindex="-1">
+      <section class="set" data-set="hero" aria-labelledby="headline">
+        <picture class="poster">
+          <source
+            type="image/avif"
+            srcset={avif!.srcSet.attribute}
+            sizes={sizes}
+          />
+          <img
+            src={webp!.src}
+            srcset={webp!.srcSet.attribute}
+            sizes={sizes}
+            width={poster.width}
+            height={poster.height}
+            fetchpriority="high"
+            decoding="async"
+            alt="The headline stands on a quay at dusk like a row of lit buildings. Small orange robots look after it, and a crane sets a glass room down on a barge."
+          />
+        </picture>
+        <canvas class="scene" aria-hidden="true"></canvas>
+        <canvas class="ghost" aria-hidden="true"></canvas>
+        <h1 id="headline">
           <span class="when">Say when.</span>
           <span class="work">
             I put AI <br />
@@ -89,24 +131,81 @@ const date = day.toLocaleDateString('en-US', {
           <span>I build AI agents that do the work.</span>{' '}
           <span>Nothing ships until a person says so.</span>
         </p>
-        <section class="job" aria-labelledby="job">
-          <div>
-            <h2 id="job">
-              A replay of work I shipped in <time datetime={month}>{date}</time>
-            </h2>
-            <p>
-              It lets my personal AI agent draft additions to a project’s
-              documentation, and has a second AI review each draft.
-            </p>
-            <p class="commit">
-              <a href={`https://github.com/${repo.name}/commit/${job.id}`}>
-                {job.message}
-              </a>
+        <div class="job">
+          <h2>
+            A replay of work I shipped in <time datetime={month}>{date}</time>
+          </h2>
+          <p>
+            It lets my personal AI agent draft additions to a project’s
+            documentation, and has a second AI review each draft.
+          </p>
+          <p class="commit">
+            <a href={`https://github.com/${repo.name}/commit/${job.id}`}>
+              {job.message}
+            </a>
+          </p>
+          <div class="answer">
+            <button type="button" class="approve" data-approve>
+              Replay the approval
+            </button>
+            <p role="status" data-status>
+              The crew is checking it.
             </p>
           </div>
-          <button type="button">Replay the approval</button>
-        </section>
-      </main>
+        </div>
+        <p class="word" role="status"></p>
+      </section>
+    </main>
+
+    <div class="tools" role="group" aria-label="Scene controls">
+      <button type="button" data-pause>
+        Pause
+      </button>
+      <details class="lab">
+        <summary>Lab</summary>
+        <div class="panel">
+          <p class="rate">
+            <strong>
+              <span data-rate="fps">…</span> fps
+            </strong>
+            <span>
+              slowest <span data-rate="lowest">…</span>
+            </span>
+            <span>
+              drawn at <span data-rate="ratio">…</span>×
+            </span>
+          </p>
+          {options.map(({ name, label, values }) => (
+            <fieldset>
+              <legend>{label}</legend>
+              <div class="choice">
+                {values.map(([value, text], k) => (
+                  <label>
+                    <input
+                      type="radio"
+                      name={name}
+                      value={value}
+                      checked={k === (name === 'pace' ? 1 : 0)}
+                    />
+                    {text}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ))}
+          <div class="acts">
+            <button type="button" data-act="knock">
+              Knock one over
+            </button>
+            <button type="button" data-act="ask">
+              Ask a robot
+            </button>
+            <button type="button" data-act="reset">
+              Reset
+            </button>
+          </div>
+        </div>
+      </details>
     </div>
     <script>
       import '../../scripts/tiny-crew/main';
