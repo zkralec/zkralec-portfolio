@@ -223,7 +223,7 @@ export function makeLoop({
   let latch: string;
   const y = wheel[1];
   if (wide) {
-    const x = wheel[0] + 234;
+    const x = wheel[0] + 226;
     const top = H / 2 + 3;
     const pinX = x + 8;
     const heights = [wheel[1] + 166, H / 2 - 112];
@@ -350,8 +350,8 @@ export function makeLoop({
 
   // ---- the same six steps, as the lines of code that set them ----
   const card = wide
-    ? { left: 150, bottom: -H / 2 + 44, width: W / 2 - 194, height: 518 }
-    : { left: 14 - W / 2, bottom: 14 - H / 2, width: W - 28, height: 118 };
+    ? { left: 164, bottom: -H / 2 + 44, width: W / 2 - 208, height: 518 }
+    : { left: 14 - W / 2, bottom: 44 - H / 2, width: W - 28, height: 88 };
   const paper = new Pile().add({
     outline: rect(card.left, card.bottom, card.width, card.height, 3),
     from: 6.8,
@@ -369,7 +369,7 @@ export function makeLoop({
         [card.left + card.width + 10, -row / 2, 2],
         [card.left + card.width + 10, row / 2, 2],
         [card.left - 6, row / 2],
-        [card.left - 24, 0, 2],
+        [card.left - 20, 0, 2],
         [card.left - 6, -row / 2],
       ]),
       from: 7.6,

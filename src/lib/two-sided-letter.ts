@@ -58,7 +58,7 @@ export function postOf({ width, height }: Design): Post {
     x: 185.5,
     letter: { width: 289, height: 126 },
     pitch: 18,
-    window: { y: 149 + down, width: 313, height: 150 },
+    window: { y: 152 + down, width: 313, height: 142 },
     home: 388 + down,
     out: 229 + down,
     through: 12,

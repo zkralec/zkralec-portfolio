@@ -17,7 +17,11 @@ import '../../styles/two-sided.css';
 import '../../styles/two-sided-slab.css';
 
 const { mail, github, linkedin, resume, dot, triage } = await getTwoSided();
-const slabs = ['top', 'ticket-triage', 'contact'];
+const slabs = [
+  { id: 'top', name: 'Introduction' },
+  { id: 'ticket-triage', name: 'Ticket Triage' },
+  { id: 'contact', name: 'Contact' },
+];
 ---
 
 <!doctype html>
@@ -45,8 +49,11 @@ const slabs = ['top', 'ticket-triage', 'contact'];
         if (
           window.WebGL2RenderingContext &&
           !matchMedia('(prefers-reduced-motion: reduce)').matches
-        )
+        ) {
           dataset.live = '';
+          // The back is there before its scene is, so its machine comes as a drawing first.
+          if (dataset.side === 'back') dataset.early = '';
+        }
       }
     </script>
     <style is:inline set:html={drawnStyles()}></style>
@@ -67,8 +74,8 @@ const slabs = ['top', 'ticket-triage', 'contact'];
         </div>
       </div>
       <div class="layer pages">
-        {slabs.map((id, index) => (
-          <section class="track" id={id} data-slab={id}>
+        {slabs.map(({ id, name }, index) => (
+          <section class="track" id={id} aria-label={name} data-slab={id}>
             <div class="peek">
               <div class="stage">
                 <button class="tab" type="button" data-turn>

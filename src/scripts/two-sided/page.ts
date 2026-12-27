@@ -17,15 +17,19 @@ import {
 } from '../../lib/two-sided-lens';
 import { postingAt, postOf, postTime } from '../../lib/two-sided-letter';
 import {
-  approve,
   catchOut,
+  isApproved,
+  knock,
+  KNOCKED,
+  press,
   runLoop,
   startLoop,
   stepShown,
   stepsAt,
+  WAITING,
 } from '../../lib/two-sided-loop';
 import { Driven, Follower, Heavy } from '../../lib/two-sided-motion';
-import { placeAt, type Place } from '../../lib/two-sided-scroll';
+import { placeAt, scrollFor, type Place } from '../../lib/two-sided-scroll';
 import {
   planOf,
   sortingAt,
@@ -45,6 +49,7 @@ const root = document.documentElement;
 const main = document.querySelector<HTMLElement>('[data-wall]')!;
 const film = main.querySelector<HTMLElement>('[data-film]')!;
 const status = document.querySelector('[data-status]')!;
+const say = (words: string) => (status.textContent = words);
 const all = (selector: string, from: ParentNode = main) => [
   ...from.querySelectorAll<HTMLElement>(selector),
 ];
@@ -123,6 +128,8 @@ const sway = new Follower(0, 0.7, FLAT);
 const PRINTED = { from: 0.08, to: 0.95 };
 
 let loop = startLoop();
+/** For how long the task has waited for a person, in seconds. */
+let waited = 0;
 const driver = new Follower(0, 0.16);
 const pulled = new Follower(0, 0.14, 0.1);
 const sorter = new Driven(0, 0.2, 1.15);
@@ -130,9 +137,13 @@ const poster = new Driven(0, 0.2, 0.8);
 
 // ---- which side ----
 
-function show(next: Side, say = true) {
+function show(next: Side, aloud = true) {
   side = next;
   root.dataset.side = next;
+  // The front's headline is the page's title. While it is away the back's first heading stands in for it.
+  const title = hero.back.querySelector('h2')!;
+  if (next === 'back') title.setAttribute('aria-level', '1');
+  else title.removeAttribute('aria-level');
   for (const { front, back } of slabs) {
     front.toggleAttribute('inert', next === 'back');
     back.toggleAttribute('inert', next === 'front');
@@ -141,11 +152,19 @@ function show(next: Side, say = true) {
   if (next === 'back') url.searchParams.set('side', 'back');
   else url.searchParams.delete('side');
   if (url.href !== location.href) history.replaceState(history.state, '', url);
-  if (say)
-    status.textContent =
+  if (aloud)
+    say(
       next === 'back'
         ? 'Turned over. This is the back, where the machinery is.'
-        : 'Turned over. This is the front.';
+        : 'Turned over. This is the front.',
+    );
+}
+
+/** Until its scene is there, or there again, a back is the drawing with its machines where they start. */
+function early() {
+  if (side !== 'back' || !('live' in root.dataset)) return;
+  root.dataset.early = '';
+  tellStep(0);
 }
 
 /** Nobody has to be shown that the slab turns when they are turning it. */
@@ -169,6 +188,7 @@ function turnOver(from: HTMLElement) {
   const before = stage.getBoundingClientRect();
   turn.jump(turn.target);
   show(next);
+  early();
   const after = stage.getBoundingClientRect();
   const top =
     after.height === before.height
@@ -216,9 +236,12 @@ function tick(now: number) {
   tellApproved();
   driver.target = next.halfTurns;
   driver.step(seconds);
-  pulled.target = loop.approved ? 30 : catchOut(stepsAt(driver.value));
+  const steps = stepsAt(driver.value);
+  const waits = !isApproved(loop) && Math.abs(steps - WAITING) < 0.01;
+  waited = waits ? waited + seconds : 0;
+  pulled.target = isApproved(loop) ? 30 : catchOut(steps) + knock(waited);
   pulled.step(seconds);
-  tellStep(stepShown(stepsAt(driver.value)));
+  tellStep(stepShown(steps));
   sorter.follow(sortTime(place.arrived[1], place.held[1]), seconds);
   poster.follow(postTime(place.held[2]), seconds);
 
@@ -227,6 +250,7 @@ function tick(now: number) {
     held ||
     hello > 0 ||
     loop.ran !== undefined ||
+    (waits && waited < KNOCKED) ||
     [
       turn,
       tilt,
@@ -300,7 +324,7 @@ function pace(passed: number) {
 
 /** The machine takes the reader's word back when they scroll to its start. */
 function tellApproved() {
-  const now = String(loop.approved);
+  const now = String(isApproved(loop));
   if (approveButton.getAttribute('aria-pressed') !== now)
     approveButton.setAttribute('aria-pressed', now);
 }
@@ -505,7 +529,7 @@ function look() {
 function settle() {
   place = placeAt(layout, scrollY);
   driver.jump(runLoop(loop, place.held[0], 0).halfTurns);
-  pulled.jump(loop.approved ? 30 : catchOut(stepsAt(driver.value)));
+  pulled.jump(isApproved(loop) ? 30 : catchOut(stepsAt(driver.value)));
   sorter.jump(sortTime(place.arrived[1], place.held[1]));
   poster.jump(postTime(place.held[2]));
 }
@@ -522,13 +546,13 @@ function flat() {
       clear(element);
   tickets.clear();
   turn.jump(side === 'back' ? 1 : 0);
+  early();
 }
 
 /** The machines stand still, at the moment that the drawing has of them. */
 function rest() {
   loop = startLoop();
   tellApproved();
-  approveButton.disabled = true;
   tellStep(still.loop.steps);
   mark(returned, (told = still.ticket));
   decision.rest(answers.indexOf(still.answer));
@@ -557,9 +581,12 @@ function live(on: boolean) {
     const { top, bottom } = stage.getBoundingClientRect();
     return Math.abs(top + bottom - innerHeight);
   });
-  if (on) root.dataset.live = '';
-  else {
+  if (on) {
+    root.dataset.live = '';
+    early();
+  } else {
     delete root.dataset.live;
+    delete root.dataset.early;
     rest();
   }
   look();
@@ -589,9 +616,12 @@ function draw(mine: View) {
     return;
   }
   view = mine;
-  approveButton.disabled = false;
   settle();
   size();
+  // By then the scene has come in over the drawing.
+  setTimeout(() => {
+    if (view === mine) delete root.dataset.early;
+  }, 1000);
 }
 
 async function start() {
@@ -650,14 +680,59 @@ async function begin() {
 
 show(side, false);
 look();
+early();
+/** Without a scene a tab goes when its slab leaves over the top, where the scene would pull it in. */
+const leaving = new IntersectionObserver(
+  (tabs) => {
+    for (const { target, isIntersecting, boundingClientRect } of tabs)
+      target.toggleAttribute(
+        'data-gone',
+        !isIntersecting && boundingClientRect.top < innerHeight / 2,
+      );
+  },
+  { rootMargin: '-25% 0px 0px' },
+);
+for (const { tab } of slabs) leaving.observe(tab);
 addEventListener('scroll', wake, { passive: true });
 main.addEventListener('click', ({ target }) => {
   const tab = (target as Element).closest<HTMLElement>('[data-turn]');
   if (tab) turnOver(tab);
   if ((target as Element).closest('[data-approve]')) {
-    loop = approve(loop, place.held[0], driver.value);
+    const was = loop;
+    loop = press(loop, place.held[0], driver.value);
+    if (loop === was) return;
+    say(
+      isApproved(loop)
+        ? 'Approved. The task goes on to its last step.'
+        : isApproved(was)
+          ? 'Taken back. The task waits at step 3 again.'
+          : 'The task goes to step 3 and waits there. Press again to approve it.',
+    );
     wake();
   }
+});
+/**
+ * The browser brings what the keyboard gets to into view, but not past a slab that is held in between. So
+ * this goes on to where the slab itself is held, after the browser.
+ */
+main.addEventListener('focusin', ({ target }) => {
+  const element = target as HTMLElement;
+  if (!('live' in root.dataset) || !element.matches(':focus-visible')) return;
+  requestAnimationFrame(() => {
+    const index = slabs.findIndex(({ track }) => track.contains(element));
+    if (index < 0) return;
+    const box = element.getBoundingClientRect();
+    const down =
+      layout.y -
+      layout.slab.height / 2 -
+      slabs[index].stage.getBoundingClientRect().top;
+    const to = scrollFor(layout, index, scrollY, {
+      top: box.top + down,
+      bottom: box.bottom + down,
+      screen: innerHeight,
+    });
+    if (Math.abs(to - scrollY) > 1) scrollTo({ top: to });
+  });
 });
 listen(main, {
   middle: () => layout.x,

@@ -193,36 +193,41 @@ export function makePost({
       ...edge([l, t], [l, b], side(height)),
     ];
   };
-  const card = new Pile()
-    .add({
-      ...paper(1),
-      from: level.letter.from,
-      to: level.letter.to,
-      color: palette.cotton,
-      caster: 5,
-      chamfer: 0.4,
-    })
-    .add({
-      outline: torn(stamp),
-      from: level.letter.to - 0.2,
-      to: level.letter.to + 0.7,
-      color: palette.cotton,
-      caster: 5,
-      chamfer: 0.2,
-    })
-    .add({
-      outline: rect(
-        stamp.x - stamp.width / 2 + u(5),
-        stamp.y - stamp.height / 2 + u(5),
-        stamp.width - u(10),
-        stamp.height - u(10),
-      ),
-      from: level.letter.to + 0.4,
-      to: level.letter.to + 0.9,
-      color: palette.pine,
-      caster: 5,
-      chamfer: 0,
-    });
+  /** The side of a letter with its stamp on. */
+  const stamped = (
+    { from, to }: { from: number; to: number },
+    caster: number,
+  ) =>
+    new Pile()
+      .add({
+        ...paper(1),
+        from,
+        to,
+        color: palette.cotton,
+        caster,
+        chamfer: 0.4,
+      })
+      .add({
+        outline: torn(stamp),
+        from: to - 0.2,
+        to: to + 0.7,
+        color: palette.cotton,
+        caster,
+        chamfer: 0.2,
+      })
+      .add({
+        outline: rect(
+          stamp.x - stamp.width / 2 + u(5),
+          stamp.y - stamp.height / 2 + u(5),
+          stamp.width - u(10),
+          stamp.height - u(10),
+        ),
+        from: to + 0.4,
+        to: to + 0.9,
+        color: palette.pine,
+        caster,
+        chamfer: 0,
+      });
 
   // ---- where it comes out, and where it goes ----
   const [inner, outer] = [post.x - w / 2, post.x + w / 2];
@@ -257,28 +262,45 @@ export function makePost({
       color: palette.plaster,
       caster: 6,
     });
-  /** The place behind the window, where the letter comes from. A phone has no room to show it. */
-  const case_ = {
-    left: post.x - post.window.width / 2,
-    right: post.x + post.window.width / 2,
-    top: post.window.y - post.window.height / 2,
-    bottom: post.window.y + post.window.height / 2,
-  };
+  /**
+   * The window from behind, with the next letter in it: that lies under the first one, so from here it is
+   * the one to be seen. A phone has no room for it.
+   */
+  const inset = (by: number) => ({
+    left: post.x - post.window.width / 2 + by,
+    right: post.x + post.window.width / 2 - by,
+    top: post.window.y - post.window.height / 2 + by,
+    bottom: post.window.y + post.window.height / 2 - by,
+  });
+  const [frame, opening] = [inset(0), inset(21)];
+  const next = { x: post.x - W / 2, y: H / 2 - post.window.y };
+  const lies = { floor: 0.6, letter: { from: 0.6, to: 2.2 }, frame: 6 };
+  const filled = ({ left, right, top: t, bottom: b }: typeof frame) =>
+    rect(...at(left, b), right - left, b - t, 6);
   if (wide) {
-    slit.add({
-      outline: rect(
-        ...at(case_.left, case_.bottom),
-        case_.right - case_.left,
-        case_.bottom - case_.top,
-        6,
-      ),
-      from: 0,
-      to: 2.6,
-      color: palette.plaster,
-      caster: 12,
-    });
-    for (const x of [case_.left + 16, case_.right - 16])
-      slit.pin(...at(x, case_.top + 16), 2.6, 6, 4);
+    slit
+      .add({
+        outline: filled(inset(8)),
+        from: 0,
+        to: lies.floor,
+        color: palette.clay,
+        chamfer: 0,
+      })
+      .add({
+        outline: filled(frame),
+        holes: [filled(opening)],
+        from: 0,
+        to: lies.frame,
+        color: palette.plaster,
+        caster: 12,
+      });
+    for (const [x, y] of [
+      [frame.left + 10.5, frame.top + 10.5],
+      [frame.right - 10.5, frame.top + 10.5],
+      [frame.left + 10.5, frame.bottom - 10.5],
+      [frame.right - 10.5, frame.bottom - 10.5],
+    ])
+      slit.pin(...at(x, y), lies.frame, 5, 3.4);
   }
   for (const x of [lintel.left + u(12), lintel.right - u(12)])
     slit.pin(
@@ -546,12 +568,19 @@ export function makePost({
     ...(wide
       ? [
           {
-            name: 'compartment',
-            distance: `box(p, ${n(...middleOf(case_))}, ${n(...halfOf(case_))}, 6.)`,
-            middle: n(...middleOf(case_)),
+            name: 'frame_',
+            distance: `max(box(p, ${n(...middleOf(frame))}, ${n(...halfOf(frame))}, 6.), -box(p, ${n(...middleOf(opening))}, ${n(...halfOf(opening))}, 6.))`,
+            middle: nearestIn(frame),
             from: '0.',
-            to: '2.6',
+            to: lies.frame.toFixed(2),
             tint: linear(palette.plaster),
+          },
+          {
+            name: 'waiting',
+            distance: `box(p, ${n(next.x, next.y)}, ${n(w / 2, h / 2)}, 4.)`,
+            middle: n(next.x, next.y),
+            ...lit(lies.letter),
+            tint: linear(palette.cotton),
           },
         ]
       : []),
@@ -598,7 +627,8 @@ export function makePost({
     bin: put(bin, 'bin'),
     slit: put(slit, 'slit'),
     down: put(sets.down, 'pins-down'),
-    letter: put(card, 'letter', cut),
+    letter: put(stamped(level.letter, 5), 'letter', cut),
+    ...(wide && { waiting: put(stamped(lies.letter, 13), 'waiting') }),
     tray: put(tray, 'tray'),
     under: put(sets.under, 'pins-under'),
     up: put(sets.up, 'pins-up'),
@@ -616,6 +646,7 @@ export function makePost({
   parts.second.position.set(...lower, 0);
   parts.under.position.set(...lower, 0);
   parts.flag.position.set(...pivot, 0);
+  parts.waiting?.position.set(next.x, next.y, 0);
 
   // ---- the front: the letter's other side in a window, and the next letter under it ----
   const front = T / 2;

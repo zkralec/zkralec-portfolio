@@ -19,6 +19,7 @@ import {
   slabs,
   swipe,
   tab,
+  watchFrames,
   wide,
   type Side,
   type Slab,
@@ -27,7 +28,22 @@ import {
 // /lab/two-sided: a portfolio that is a slab with two sides. The front says what I built, the back has
 // the machinery that runs it, and the page turns over in place.
 const colors = readTokens(readFileSync('src/styles/two-sided.css', 'utf8'));
+const scene = /\/_astro\/Scene\.astro_\w+\.[\w-]+\.js/;
 const scrolled = (page: Page) => page.evaluate(() => Math.round(scrollY));
+/** The headings of the first level, as the browser hands them to a screen reader. */
+async function titles(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  const { nodes } = await cdp.send('Accessibility.getFullAXTree');
+  return nodes
+    .filter(
+      ({ ignored, role, properties }) =>
+        !ignored &&
+        role?.value === 'heading' &&
+        properties?.some((p) => p.name === 'level' && p.value.value === 1),
+    )
+    .map(({ name }) => String(name?.value).replace(/\s+/g, ' ').trim());
+}
+
 /** Expects this side to be up, for the eye, the keyboard and the address. */
 async function expectSide(page: Page, side: Side) {
   await expect(html(page)).toHaveAttribute('data-side', side);
@@ -183,20 +199,35 @@ test.describe('turning it over', () => {
     await rest(page);
     await expectSide(page, 'back');
     expect(await focused()).toBe('Turn over');
-    expect(await tabs(9)).toEqual([
+    expect(await tabs(11)).toEqual([
+      'Approve',
+      'personal-dot',
       'main.py 120',
       'jobs.py 266',
       'jobs.py 359',
       'tool_routes.py 160',
       'jobs.py 266',
       'jobs.py 380',
-      'personal-dot on GitHub',
-      'Approve',
+      'Contact',
+      'Resume',
       'Turn over',
     ]);
     await page.keyboard.press('Space');
     await rest(page);
     await expectSide(page, 'front');
+  });
+
+  test('each side has one title', async ({ page }) => {
+    await open(page);
+    for (const title of [
+      'I build and ship software with AI.',
+      'One task, six steps',
+      'I build and ship software with AI.',
+    ]) {
+      expect(await titles(page)).toEqual([title]);
+      await tab(page).click();
+      await rest(page);
+    }
   });
 
   test('the address keeps the side, and a reload the place too', async ({
@@ -248,7 +279,70 @@ test.describe('with a finger', () => {
     await expect(page).toHaveURL(/#ticket-triage$/);
     await expectSide(page, 'front');
   });
+
+  // Several cards lie in one place, and the one that a machine is at can be seen. (`trial` taps nothing,
+  // but fails when something else is on top.)
+  test('of cards that take turns, a tap gets to the one there is to see', async ({
+    page,
+  }) => {
+    test.slow();
+    await open(page, `${path}?side=back`);
+    for (const [slab, cards, shares] of [
+      ['top', '[data-steps] li', [0, 0.4, 1]],
+      ['contact', '[data-group]', [0, 1]],
+    ] as const)
+      for (const share of shares) {
+        await scrollTo(page, slab, share);
+        await page
+          .locator(`#${slab} ${cards}[aria-current] a`)
+          .tap({ trial: true, timeout: 2000 });
+      }
+  });
+
+  test('every link and button is large enough for a finger', async ({
+    page,
+  }) => {
+    test.slow();
+    await open(page);
+    for (const side of ['front', 'back'] as const) {
+      await expectSide(page, side);
+      for (const slab of slabs) {
+        await scrollTo(page, slab, 0.5);
+        const missed = await page.evaluate(narrow, slab);
+        expect(missed, `${side} of ${slab}`).toEqual([]);
+      }
+      await scrollTo(page, 'top', 0);
+      await tab(page).click();
+      await rest(page);
+    }
+  });
 });
+
+/**
+ * The links and buttons of a slab that a finger misses 12 px from their middle. WCAG asks for no less,
+ * except in the middle of a sentence.
+ */
+function narrow(slab: string) {
+  const missed: string[] = [];
+  for (const one of document.querySelectorAll(
+    `#${slab} :is([data-face]:not([inert]) :is(a, button), [data-turn])`,
+  )) {
+    const card = one.closest('[data-steps] li, [data-group]');
+    if (!one.checkVisibility() || one.closest('.lead, .how')) continue;
+    if (card?.matches(':not([aria-current])')) continue;
+    const { left, right, top, bottom } = one.getBoundingClientRect();
+    const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+    for (const [dx, dy] of [
+      [-11.5, 0],
+      [11.5, 0],
+      [0, -11.5],
+      [0, 11.5],
+    ])
+      if (!one.contains(document.elementFromPoint(x + dx, y + dy)))
+        missed.push(`${one.textContent!.trim()} at ${dx}, ${dy}`);
+  }
+  return missed;
+}
 
 /** Which step, lines and ticket a machine is at. */
 const machine = (page: Page, slab: Slab) =>
@@ -272,10 +366,11 @@ test.describe('the machines', () => {
     ['top', ['step 1', 'step 2', 'step 3']],
     [
       'ticket-triage',
-      // Read, sorted, three times; the last one matches two rules and is asked about.
+      // The first has its team when the slab is there. Then read, sorted, twice; the last one matches two
+      // rules and is asked about.
       [
-        'lines 1, ticket 0',
         'lines 3, ticket 1',
+        'lines 1, ticket 0',
         'lines 3, ticket 2',
         'lines 3, ticket 3',
         'lines 2, ticket 4',
@@ -329,6 +424,38 @@ test.describe('the machines', () => {
     await page.keyboard.press('Enter');
     await rest(page);
     expect(await machine(page, 'top')).toBe('step 6');
+  });
+
+  test('pressed too early, Approve sends the task to step 3 and asks again', async ({
+    page,
+  }) => {
+    test.slow();
+    await open(page, `${path}?side=back`);
+    const approve = page.getByRole('button', { name: 'Approve' });
+    const press = async () => {
+      await approve.click();
+      await rest(page);
+    };
+    // Nobody has scrolled, so all of it happens where the page starts.
+    await press();
+    await expect(page.getByRole('status')).toHaveText(
+      'The task goes to step 3 and waits there. Press again to approve it.',
+    );
+    await expect(approve).toHaveAttribute('aria-pressed', 'false');
+    expect(await machine(page, 'top')).toBe('step 3');
+    await press();
+    await expect(page.getByRole('status')).toHaveText(
+      'Approved. The task goes on to its last step.',
+    );
+    await expect(approve).toHaveAttribute('aria-pressed', 'true');
+    expect(await machine(page, 'top')).toBe('step 6');
+    await press();
+    await expect(page.getByRole('status')).toHaveText(
+      'Taken back. The task waits at step 3 again.',
+    );
+    await expect(approve).toHaveAttribute('aria-pressed', 'false');
+    expect(await machine(page, 'top')).toBe('step 3');
+    expect(await scrolled(page)).toBe(0);
   });
 
   test('the strip lies on the lines that the machine is at', async ({
@@ -448,6 +575,22 @@ for (const [width, height] of [
     });
   });
 
+/** What has the focus, and what is wrong with where it is: off the screen, or under something else. */
+function underFocus() {
+  const element = document.activeElement!;
+  const { left, right, top, bottom } = element.getBoundingClientRect();
+  const over = document.elementFromPoint(
+    (left + right) / 2,
+    (top + bottom) / 2,
+  );
+  const inside =
+    left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight;
+  return {
+    name: element.getAttribute('aria-label') ?? element.textContent!.trim(),
+    hidden: !inside ? 'off the screen' : element.contains(over) ? '' : 'under',
+  };
+}
+
 /**
  * What there is to see of words on a part, if that is a third of them or more. Where another part lies over
  * them they are cut: on up to three sides, or along its outline.
@@ -475,6 +618,35 @@ function visiblePart(element: Element) {
 for (const viewport of [wide, phone])
   test.describe(`at ${viewport.width} px`, () => {
     test.use({ viewport });
+
+    for (const side of ['front', 'back'] as const)
+      test(`what the keyboard gets to on the ${side} comes into view, there and back`, async ({
+        page,
+      }) => {
+        test.slow();
+        await open(page, side === 'back' ? `${path}?side=back` : path);
+        const stops = await page
+          .locator('a, button')
+          .evaluateAll(
+            (all) =>
+              all.filter(
+                (one) => !one.closest('[inert]') && one.checkVisibility(),
+              ).length,
+          );
+        const seen = [];
+        for (const [key, times] of [
+          ['Tab', stops],
+          ['Shift+Tab', stops - 1],
+        ] as const)
+          for (let i = 0; i < times; i++) {
+            await page.keyboard.press(key);
+            await rest(page);
+            seen.push(await page.evaluate(underFocus));
+          }
+        expect(seen.filter(({ hidden }) => hidden)).toEqual([]);
+        expect(seen.at(-1)!.name).toBe('Skip to content');
+        expect(new Set(seen.map(({ name }) => name)).size).toBeGreaterThan(10);
+      });
 
     test('words on moving parts stay on their parts', async ({ page }) => {
       test.slow();
@@ -527,21 +699,98 @@ for (const viewport of [wide, phone])
     });
   });
 
-// ---- without a scene ----
+// ---- before the scene, and without one ----
+
+for (const viewport of [wide, phone])
+  test.describe(`before the scene at ${viewport.width} px`, () => {
+    test.use({ viewport });
+
+    /** Expects the back as a drawing, with its first machine where it starts and its words on its parts. */
+    async function expectEarly(page: Page) {
+      await expect(html(page)).toHaveAttribute('data-early', '');
+      await expect(html(page)).not.toHaveAttribute('data-canvas');
+      expect(await machine(page, 'top')).toBe('step 1');
+      const back = face(page, 'back');
+      await expect(back.locator('picture img:visible')).toHaveCount(1);
+      for (const [label, words, color] of [
+        ['approve', 'Approve', '--paper-pine'],
+        ['pointer', 'Queued', '--lit-cotton'],
+      ] as const) {
+        const part = back.locator(`[data-label=${label}]`);
+        await expect(part).toHaveText(words);
+        await expect
+          .poll(async () =>
+            off(await ground(page, (await part.boundingBox())!), colors[color]),
+          )
+          .toBeLessThan(40);
+      }
+    }
+
+    test('the back is there at once, and its scene takes over', async ({
+      page,
+    }) => {
+      let start!: () => void;
+      const asked = new Promise<void>((resolve) => (start = resolve));
+      await watchFrames(page);
+      await page.route(scene, async (route) => {
+        await asked;
+        await route.continue();
+      });
+      await page.goto(`${path}?side=back`);
+      await expectSide(page, 'back');
+      await expectEarly(page);
+      // The same when somebody is faster than the scene.
+      await tab(page).click();
+      await expectSide(page, 'front');
+      await tab(page).click();
+      await expectSide(page, 'back');
+      await expectEarly(page);
+      const parts = async () => {
+        const places: Record<string, number[]> = {};
+        for (const [slab, names] of [
+          ['top', ['approve', 'pointer']],
+          ['ticket-triage', ['team-0', 'team-1', 'team-2']],
+          ['contact', ['box']],
+        ] as const) {
+          await scrollTo(page, slab, 0);
+          for (const name of names) {
+            const part = page.locator(`#${slab} [data-label=${name}]`);
+            const { x, y, width } = (await part.boundingBox())!;
+            places[name] = [x, y, width];
+          }
+        }
+        await scrollTo(page, 'top', 0);
+        return places;
+      };
+      const drawing = await parts();
+
+      start();
+      await drawn(page);
+      await expect(html(page)).not.toHaveAttribute('data-early');
+      await expectSide(page, 'back');
+      expect(await machine(page, 'top')).toBe('step 1');
+      // The scene has every part where the drawing had it.
+      await page.waitForTimeout(900);
+      const solid = await parts();
+      for (const [name, place] of Object.entries(drawing))
+        for (const [i, value] of place.entries())
+          expect(
+            Math.abs(value - solid[name][i]),
+            `${name}: ${place.map(Math.round)} and ${solid[name].map(Math.round)}`,
+          ).toBeLessThan(2);
+    });
+  });
 
 /** Expects the page as CSS draws it: whole, with its pictures, and with nothing that waits for a scene. */
 async function expectDrawn(page: Page, side: Side) {
   await expect(html(page)).not.toHaveAttribute('data-canvas');
   await expect(html(page)).not.toHaveAttribute('data-live');
+  expect(await titles(page)).toHaveLength(1);
   for (const slab of slabs) {
     const up = face(page, side, slab);
     await up.scrollIntoViewIfNeeded();
-    await expect(
-      up.getByRole('heading', {
-        level: slab === 'top' && side === 'front' ? 1 : 2,
-      }),
-    ).toBeVisible();
-    const picture = up.locator('picture img').first();
+    await expect(up.locator('h1, h2')).toBeVisible();
+    const picture = up.locator('picture img:visible').first();
     await expect(picture).toBeVisible();
     await expect
       .poll(() =>
@@ -550,8 +799,6 @@ async function expectDrawn(page: Page, side: Side) {
       .toBeGreaterThan(0);
   }
 }
-const scene = /\/_astro\/Scene\.astro_\w+\.[\w-]+\.js/;
-
 for (const viewport of [wide, phone])
   test.describe(`without a scene at ${viewport.width} px`, () => {
     test.use({ viewport });
@@ -567,11 +814,12 @@ for (const viewport of [wide, phone])
         await expectDrawn(page, side);
       // There is nothing to press that would do nothing.
       await expect(tab(page)).toBeHidden();
-      await expect(page.locator('[data-approve]')).toBeDisabled();
-      await expect(
-        page.getByText('Anything that writes stops at step 3'),
-      ).toBeVisible();
-      await expect(page.getByText('Scrolling turns the wheel')).toBeHidden();
+      await expect(page.locator('[data-approve]')).toBeHidden();
+      const text = face(page, 'back').locator('.how');
+      const says = (words: string | RegExp) =>
+        expect(text).toContainText(words, { useInnerText: true });
+      await says('stops at step 3 until a person approves it.');
+      await expect(text).not.toContainText('Scroll', { useInnerText: true });
       await context.close();
     });
 
@@ -960,7 +1208,11 @@ test('it draws nothing while nothing moves', async ({ page }) => {
   await page.mouse.wheel(0, 120);
   await expect.poll(frames).toBeGreaterThan(3);
   await rest(page);
-  const before = await frames();
-  await page.waitForTimeout(600);
-  expect(await frames()).toBe(before);
+  // At step 3 the catch knocks to be let out, but not for ever.
+  for (const share of [0.5, 1]) {
+    await scrollTo(page, 'top', share);
+    const before = await frames();
+    await page.waitForTimeout(900);
+    expect(await frames(), `${share}`).toBe(before);
+  }
 });

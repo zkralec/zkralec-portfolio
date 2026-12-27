@@ -6,6 +6,12 @@
 
 /* ---- the wall and what hangs on it ---- */
 
+/* A length of its own, so what it says about the page's width is not read again inside a slab. */
+@property --q {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 1px;
+}
 body {
   container-type: inline-size;
 }
@@ -17,8 +23,11 @@ main {
   --above: calc(16 * var(--q));
   --below: calc(58 * var(--q));
   --gap: calc(60 * var(--q));
-  /* Where a slab is held. One taller than the screen is held when its end is in view. */
-  --hold-at: min(var(--above), 100svh - var(--below) - var(--h));
+  /* Where a slab is held. One taller than the screen is held when its end is in view, or its machine. */
+  --hold-at: max(
+    min(var(--above), 100svh - var(--below) - var(--h)),
+    -146 * var(--q)
+  );
 
   position: relative;
   display: grid;
@@ -30,8 +39,11 @@ main {
     --w: min(100cqw - 112px, (100svh - 126px) * 1.7158);
     --q: calc(var(--w) / 1328);
     --h: calc(774 * var(--q));
-    --above: calc((100svh - var(--h) - 126px) / 2 + 36px);
-    --below: calc((100svh - var(--h) - 126px) / 2 + 90px);
+    /* What a higher window has left over goes above and below it, and between the slabs. */
+    --spare: calc(100svh - var(--h) - 126px);
+    --above: calc(36px + 0.4 * var(--spare));
+    --below: calc(90px + 0.6 * var(--spare));
+    --gap: calc(70 * var(--q) + 0.3 * var(--spare));
   }
 }
 
@@ -59,14 +71,14 @@ html:not([data-live]) :is(.track, .peek, .stage) {
 }
 html[data-live] {
   & .track:nth-child(1) {
-    --own: 70svh;
+    --own: 50svh;
   }
   & .track:nth-child(2) {
-    --before: 70svh;
-    --own: 150svh;
+    --before: 50svh;
+    --own: 130svh;
   }
   & .track:nth-child(3) {
-    --before: 150svh;
+    --before: 130svh;
     --own: 70svh;
   }
 }
@@ -119,7 +131,6 @@ canvas {
  */
 
 .poster {
-  --down: 0px;
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -221,24 +232,32 @@ html:not([data-js]) :is(.tongue, .tab) {
   width: 100%;
   height: 100%;
 }
-.hero .poster {
+.hero,
+.loop {
   --down: calc(0.4 * (var(--h) - 590 * var(--q)));
 }
-.triage .poster {
+.triage,
+.sorter {
   --down: calc(0.5 * (var(--h) - 590 * var(--q)));
 }
-.contact .poster {
+.contact,
+.post {
   --down: calc(0.65 * (var(--h) - 590 * var(--q)));
 }
-/* As long as a scene is expected the machines on the back come with it, and so do the words on them. */
-html[data-live] .back picture {
+/*
+ * As long as a scene is expected the machines on the back come with it, and so do the words on them. Whoever
+ * gets there before it sees them as they start.
+ */
+html[data-live]:not([data-early]) .back picture,
+html[data-early] .loop [data-moment='back'],
+html:not([data-early]) [data-moment='start'] {
   display: none;
 }
-html[data-live]:not([data-canvas]) [data-moves] {
+html[data-live]:not([data-canvas], [data-early]) [data-moves] {
   visibility: hidden;
 }
 @media (min-width: 962px) and (min-height: 622px) {
-  :is(.hero, .triage, .contact) .poster {
+  .face {
     --down: 0px;
   }
   .poster picture {
@@ -256,6 +275,9 @@ html[data-live]:not([data-canvas]) [data-moves] {
   inset: 0;
   pointer-events: auto;
   transform-origin: 0 0;
+}
+html[data-live] .face {
+  container: face / size;
 }
 html:not([data-live]) .face {
   position: relative;
@@ -291,11 +313,9 @@ html[data-js]:not([data-live])[data-side='back'] .front {
   position: absolute;
   inset: 0 0 auto;
 }
-.if-live {
+html:not([data-live]) .if-live,
+html[data-live] .if-still {
   display: none;
-}
-html[data-live] .if-live {
-  display: inline;
 }
 /* What is on a back and does not move. The words on its parts go their own ways, so they are not in it. */
 .words {
@@ -315,13 +335,17 @@ html[data-live] .if-live {
   .face a:hover {
     text-decoration-thickness: max(2px, 0.14em);
   }
-  :is(.tab, .approve):hover:not(:disabled) {
+  button:hover {
     text-decoration: underline max(2px, 0.1em);
     text-underline-offset: 0.24em;
   }
 }
-.wide {
+.wide,
+.long {
   display: none;
+}
+.whole {
+  white-space: nowrap;
 }
 h1,
 h2 {
@@ -341,6 +365,7 @@ h2 {
 }
 .bar {
   inset: calc(18 * var(--q)) calc(16 * var(--q)) auto;
+  z-index: 1; /* The headline's box comes up to its links. */
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -366,10 +391,13 @@ h1 {
 }
 .hero .lead {
   left: calc(16 * var(--q));
-  bottom: calc(94 * var(--q));
-  width: 19em;
+  bottom: calc(166 * var(--q));
+  width: 20em;
 }
 .hero .next {
+  bottom: calc(92 * var(--q));
+}
+.hero .other {
   bottom: calc(18 * var(--q));
 }
 
@@ -393,9 +421,8 @@ h1 {
   font-size: var(--type-small);
   font-weight: 500;
 }
-.loop .source {
-  left: calc(28 * var(--q));
-  bottom: calc(23 * var(--q));
+.loop .bar {
+  inset: auto calc(16 * var(--q)) calc(13 * var(--q));
 }
 
 @media (min-width: 962px) and (min-height: 622px) {
@@ -424,14 +451,19 @@ h1 {
   .lead {
     text-wrap: balance;
   }
+  /* Three columns of up to three lines, so all of them start where a third line from below does. */
   .hero .lead {
     left: calc(76 * var(--q));
-    bottom: calc(44 * var(--q));
+    top: calc(var(--h) - 44 * var(--q) - 4.2em);
+    bottom: auto;
     width: 15.6em;
   }
   .hero .next {
     left: calc(484 * var(--q));
     width: 16.4em;
+  }
+  .hero .other {
+    left: calc(892 * var(--q));
   }
   .loop h2,
   .sorter h2 {
@@ -441,18 +473,25 @@ h1 {
     line-height: 1.04;
   }
   .loop .how {
-    left: calc(882 * var(--q));
+    left: calc(896 * var(--q));
     top: calc(50 * var(--q));
-    width: calc(402 * var(--q));
+    width: calc(388 * var(--q));
     line-height: 1.46;
   }
   .back .source {
     font-size: var(--type-note);
     font-weight: 400;
   }
-  .loop .source {
-    left: calc(50 * var(--q));
-    bottom: calc(20 * var(--q));
+  /* Between the two wheels and the edge. In a small window its words are larger for it, and still fit. */
+  .loop .bar {
+    inset: auto auto calc(18 * var(--q)) calc(50 * var(--q));
+    gap: calc(24 * var(--q));
+    & ul {
+      gap: calc(24 * var(--q));
+    }
+    & .name {
+      font-size: max(14px, calc(20 * var(--q)));
+    }
   }
 }
 
@@ -480,6 +519,10 @@ h1 {
   }
 }
 @media not ((min-width: 962px) and (min-height: 622px)) {
+  /* They lie on each other. The one to be seen is on top, so a tap gets to its link and to no other. */
+  html[data-live] :is(.steps, .parts) > * {
+    z-index: var(--shown, 1);
+  }
   /* A keyboard that gets to the link of another one shows that one. */
   html[data-live] :is(.steps, .parts):has(a:focus-visible) {
     & > :not(:focus-within) {
@@ -495,8 +538,8 @@ h1 {
 .steps {
   left: calc(14 * var(--q));
   right: calc(14 * var(--q));
-  bottom: calc(14 * var(--q));
-  height: calc(118 * var(--q));
+  bottom: calc(44 * var(--q));
+  height: calc(88 * var(--q));
 }
 .steps li {
   position: absolute;
@@ -520,11 +563,6 @@ h1 {
 .parts a {
   font: 450 var(--type-code) / 1 var(--two-sided-code);
   color: var(--paper-ink-2);
-  text-decoration-color: transparent;
-}
-.steps a:hover,
-.parts a:hover {
-  text-decoration-color: currentColor;
 }
 .steps code {
   grid-column: 1 / 4;
@@ -536,11 +574,11 @@ h1 {
 }
 @media (min-width: 962px) and (min-height: 622px) {
   .steps {
-    left: calc(814 * var(--q));
+    left: calc(828 * var(--q));
     right: auto;
     top: calc(225 * var(--q));
     bottom: auto;
-    width: calc(470 * var(--q));
+    width: calc(456 * var(--q));
     height: auto;
   }
   .steps li {
@@ -669,6 +707,10 @@ h1 {
   stroke-width: 1.6;
   pointer-events: none;
 }
+.ways .point {
+  fill: var(--paper-ink);
+  stroke: none;
+}
 .teams {
   inset: 0;
   pointer-events: none;
@@ -762,7 +804,7 @@ h1 {
   align-content: center;
   width: calc(126 * var(--q));
   height: calc(104 * var(--q));
-  padding-left: calc(9 * var(--q));
+  padding: 0 calc(8 * var(--q)) 0 calc(9 * var(--q));
   font-size: max(12px, calc(12.2 * var(--q)));
   font-weight: 600;
   line-height: max(13px, calc(14.8 * var(--q)));
@@ -848,7 +890,7 @@ h1 {
     bottom: auto;
     width: calc(490 * var(--q));
     height: auto;
-    padding-top: calc(24 * var(--q));
+    padding-top: calc(17 * var(--q));
     line-height: 1.54;
   }
   .code pre {
@@ -866,21 +908,25 @@ h1 {
   .returned {
     display: block;
     left: calc(774 * var(--q));
-    bottom: calc(98 * var(--q));
+    top: calc(540 * var(--q));
     width: calc(500 * var(--q));
     font-size: var(--type-note);
-    line-height: 1.42;
+    line-height: 1.38;
+  }
+  .returned p {
+    font-weight: 700;
   }
   .returned dl {
     position: absolute;
     left: 0;
-    bottom: 0;
+    top: calc(100% + 1 * var(--q));
     width: 100%;
     transition: opacity var(--two-sided-fade);
   }
   .returned dl > div {
     display: grid;
     grid-template-columns: calc(144 * var(--q)) auto;
+    column-gap: calc(14 * var(--q));
     align-items: baseline;
   }
   .returned dt {
@@ -888,12 +934,12 @@ h1 {
   }
   .returned dd {
     grid-column: 2;
-    text-wrap: balance;
+    text-wrap: pretty;
   }
   .sorter .source {
     left: calc(774 * var(--q));
     right: auto;
-    bottom: calc(62 * var(--q));
+    bottom: calc(57 * var(--q));
   }
   .pockets li {
     width: calc(194 * var(--q));
@@ -946,10 +992,12 @@ h1 {
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
+/* Under the window, which is lower on a longer screen. */
 .contact .lead {
   left: calc(16 * var(--q));
-  bottom: calc(108 * var(--q));
+  top: calc(254 * var(--q) + 0.65 * (var(--h) - 590 * var(--q)));
   width: calc(326 * var(--q));
+  font-size: var(--type-call);
 }
 .mail {
   left: calc(15 * var(--q));
@@ -1023,25 +1071,25 @@ h1 {
   .contact .lead {
     left: calc(76 * var(--q));
     top: calc(392 * var(--q));
-    bottom: auto;
     width: calc(560 * var(--q));
     line-height: 1.42;
   }
   .mail {
     left: calc(72 * var(--q));
-    bottom: calc(104 * var(--q));
+    bottom: calc(118 * var(--q));
     font-size: calc(88 * var(--q));
   }
   .back.post h2 {
-    left: calc(556 * var(--q));
+    left: calc(555 * var(--q));
     top: calc(46 * var(--q));
-    font-size: calc(88 * var(--q));
+    font-size: calc(100 * var(--q));
     line-height: 1;
   }
   .post .how {
     left: calc(560 * var(--q));
-    top: calc(254 * var(--q));
-    width: calc(620 * var(--q));
+    top: calc(272 * var(--q));
+    width: calc(700 * var(--q));
+    font-size: var(--type-lead);
     line-height: 1.46;
     text-wrap: balance;
   }
@@ -1077,6 +1125,38 @@ h1 {
   }
 }
 
+/*
+ * ---- a long phone ----
+ * The machines are lower there, and the headings take the room above them: two lines, as large as fit.
+ */
+@container face (max-aspect-ratio: 358 / 690) {
+  .long {
+    display: initial;
+  }
+  .triage :is(h2, .lead) {
+    --size: min(67 * var(--q), 0.25 * (var(--h) - 500 * var(--q)));
+  }
+  .contact h2 {
+    --size: min(80 * var(--q), 0.325 * (var(--h) - 513 * var(--q)));
+  }
+  .back :is(h2, .how) {
+    --size: min(45 * var(--q), 0.189 * (var(--h) - 510 * var(--q)));
+  }
+  .face h2 {
+    font-size: var(--size);
+    line-height: 1;
+  }
+  .back h2 {
+    line-height: 1.06;
+  }
+  .triage .lead {
+    top: calc(28 * var(--q) + 2 * var(--size));
+  }
+  .back .how {
+    top: calc(25 * var(--q) + 2.12 * var(--size));
+  }
+}
+
 /* ---- where it is, with a scene and without ---- */
 
 [data-grip] {
@@ -1106,10 +1186,8 @@ h1 {
   transform-origin: 0 0;
 }
 .approve {
+  z-index: 1; /* It comes before the text that names it. */
   color: var(--paper-cotton);
-}
-.approve:disabled {
-  cursor: default;
 }
 /* Around these is the dark wall, so their rings are inside. */
 .tab:focus-visible {
@@ -1119,11 +1197,26 @@ h1 {
   outline-color: var(--paper-cotton);
   outline-offset: -7px;
 }
-/* A finger needs more room than the tab has. */
-.tab::after {
+/* A finger needs more room than the tab and the links have. */
+.tab::after,
+:is(.bar, .links, .mail, .steps, .parts) a::after,
+.source::after {
   content: '';
   position: absolute;
   inset: calc(-4 * var(--q)) calc(-10 * var(--q)) calc(-12 * var(--q));
+}
+:is(.bar, .links, .mail, .steps, .parts) a {
+  position: relative;
+}
+:is(.bar, .links, .mail, .steps, .parts) a::after,
+.source::after {
+  inset: calc(-10 * var(--q)) calc(-8 * var(--q));
+}
+@media not ((min-width: 962px) and (min-height: 622px)) {
+  /* Two rows of links, and each keeps to its own. */
+  .triage .links a::after {
+    inset-block: calc(-5 * var(--q));
+  }
 }
 .tab {
   z-index: 1; /* It comes before the sides it turns, and is drawn with them. */
@@ -1145,7 +1238,7 @@ h1 {
   .tab {
     width: calc(176 * var(--q));
     height: calc(44 * var(--q));
-    font-size: calc(19 * var(--q));
+    font-size: max(14px, calc(19 * var(--q)));
   }
   .approve {
     width: calc(124 * var(--q));
@@ -1170,7 +1263,10 @@ h1 {
 }
 html:not([data-canvas]) {
   & :is([data-moves], .tab) {
-    transform: translate(calc(var(--x) * var(--q)), calc(var(--y) * var(--q)))
+    transform: translate(
+        calc(var(--x) * var(--q)),
+        calc(var(--y) * var(--q) + var(--down, 0px))
+      )
       scale(var(--s)) translate(-50%, -50%);
   }
   & .tab {
@@ -1188,6 +1284,24 @@ html:not([data-canvas]) {
 html[data-live]:not([data-canvas]) .tab {
   top: 0;
   translate: 0 var(--h);
+}
+/* Before its first step the catch is this much further out than in its picture. */
+[data-early] .approve {
+  translate: calc(var(--out) * var(--u, 0.5) * var(--s) * var(--q)) 0;
+}
+[data-canvas] .approve {
+  translate: none;
+}
+/* A slab that leaves over the top takes its tab along. */
+html:not([data-canvas]) :is(.tab, .tongue) {
+  transition: opacity var(--two-sided-fade);
+}
+html:not([data-canvas]) .tab[data-gone]:not(:focus-visible) {
+  pointer-events: none;
+  &,
+  & ~ .face .tongue {
+    opacity: 0;
+  }
 }
 .asked {
   visibility: hidden; /* The question only comes out when the machine asks it. */
@@ -1219,10 +1333,42 @@ html:not([data-live])
     --x: var(--wx);
     --y: var(--wy);
     --s: var(--ws);
+    --u: 1;
   }
 }
 @media not ((min-width: 962px) and (min-height: 622px)) {
-  /* On a phone the card is as long as the code, so all of it is there without a machine that goes through it. */
+  /* The pictures leave out the cards from here on: scripts/two-sided/stills.ts has the same numbers. */
+  .loop {
+    --card: 458;
+  }
+  .sorter {
+    --card: 440;
+  }
+  .post {
+    --card: 478;
+  }
+  html:not([data-live]) :is(.steps, .code, .parts),
+  [data-early] :is(.steps, .code, .parts)::before {
+    border-radius: calc(3 * var(--q));
+    background: var(--lit-cotton);
+    box-shadow:
+      calc(0.5 * var(--q)) calc(1 * var(--q)) var(--lit-side),
+      calc(2 * var(--q)) calc(6 * var(--q)) calc(4 * var(--q))
+        calc(-1 * var(--q)) var(--lit-cast);
+  }
+  [data-early] :is(.steps, .code, .parts)::before {
+    content: '';
+    position: absolute;
+    inset: 0 calc(-14 * var(--q));
+    transition: opacity var(--two-sided-arrive);
+  }
+  [data-early] .steps::before {
+    inset: 0;
+  }
+  [data-canvas] :is(.steps, .code, .parts)::before {
+    opacity: 0;
+  }
+  /* Without a scene a card is as long as its code: all of it is there, and no machine goes through it. */
   html:not([data-live]) {
     & main {
       --h: calc(590 * var(--q));
@@ -1239,12 +1385,6 @@ html:not([data-live])
       position: relative;
       inset: auto;
       height: auto;
-      border-radius: calc(3 * var(--q));
-      background: var(--lit-cotton);
-      box-shadow:
-        calc(0.5 * var(--q)) calc(1 * var(--q)) var(--lit-side),
-        calc(2 * var(--q)) calc(6 * var(--q)) calc(4 * var(--q))
-          calc(-1 * var(--q)) var(--lit-cast);
     }
     & :is(.steps li, .code pre, .parts > div) {
       --shown: 1;
@@ -1258,8 +1398,8 @@ html:not([data-live])
     & .steps li[aria-current]::before {
       inset: 0 calc(-6 * var(--q));
     }
-    & .steps {
-      padding-bottom: calc(40 * var(--q));
+    & .loop {
+      padding-bottom: calc(44 * var(--q));
     }
     & .code {
       display: grid;
@@ -1271,16 +1411,6 @@ html:not([data-live])
       gap: calc(16 * var(--q));
       padding: calc(12 * var(--q)) calc(14 * var(--q)) calc(16 * var(--q));
     }
-  }
-  /* Where the cards start in the pictures. scripts/two-sided/stills.ts leaves them out from there. */
-  .loop {
-    --card: 458;
-  }
-  .sorter {
-    --card: 440;
-  }
-  .post {
-    --card: 478;
   }
 }
 @media (forced-colors: active) {

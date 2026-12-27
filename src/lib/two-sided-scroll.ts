@@ -50,3 +50,22 @@ export function placeAt(stops: Stops, y: number): Place {
     arrived: starts.map((start) => share(start - step, step, y)),
   };
 }
+
+/**
+ * Where to scroll to so that something on a slab can be seen. `top` and `bottom` are where it is on the
+ * screen while its slab is held. That is the place to go to, but a slab can be taller than the screen, and
+ * then what is over the screen comes before the hold and what is under it after.
+ */
+export function scrollFor(
+  stops: Stops,
+  index: number,
+  y: number,
+  { top, bottom, screen }: { top: number; bottom: number; screen: number },
+): number {
+  const from = startsOf(stops)[index];
+  const to = from + stops.holds[index];
+  if (top < 0) return from + top - MARGIN;
+  if (bottom > screen) return to + bottom - screen + MARGIN;
+  return Math.min(to, Math.max(from, y));
+}
+const MARGIN = 24;

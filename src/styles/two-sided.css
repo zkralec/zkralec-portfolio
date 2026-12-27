@@ -49,14 +49,16 @@
  */
 main {
   --type-lead: calc(16 * var(--q)); /* What a slab is about. */
+  --type-call: calc(20 * var(--q)); /* The last slab's invitation. */
   --type-text: max(13px, calc(15 * var(--q))); /* How it works. */
   --type-small: max(13px, calc(13.5 * var(--q))); /* Facts and links. */
-  --type-note: 12px; /* What a thing is. */
+  --type-note: max(12px, calc(12 * var(--q))); /* What a thing is. */
   --type-code: max(12px, calc(12.2 * var(--q)));
 }
 @media (min-width: 962px) and (min-height: 622px) {
   main {
     --type-lead: max(16px, calc(21 * var(--q)));
+    --type-call: var(--type-lead);
     --type-text: max(14px, calc(18.5 * var(--q)));
     --type-small: max(14px, calc(17 * var(--q)));
     --type-note: max(13px, calc(15 * var(--q)));
@@ -73,10 +75,12 @@ main {
   html {
     color-scheme: light;
     background: var(--lit-wall);
-    scroll-behavior: smooth;
     scrollbar-gutter: stable;
     -webkit-tap-highlight-color: transparent;
     text-size-adjust: 100%;
+    @media (prefers-reduced-motion: no-preference) {
+      scroll-behavior: smooth;
+    }
   }
   body {
     margin: 0;

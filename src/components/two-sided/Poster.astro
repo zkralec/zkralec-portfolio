@@ -14,51 +14,64 @@ interface Props {
   side: Side;
   /** The first thing one sees. The scene is only fetched when it is there. */
   first?: boolean;
+  /** Has a second picture, of the machine before anything has moved it: for while its scene is on its way. */
+  starts?: boolean;
 }
-const { machine, side, first } = Astro.props;
-const { style, tall, wide } = pictureOf(`${machine}-${side}`);
+const { machine, side, first, starts } = Astro.props;
 const webp = async (src: ImageMetadata) =>
   (await getImage({ src, format: 'webp', quality: 72 })).src;
-const sources = [
-  { image: wide, media: WIDE, webp: await webp(wide) },
-  { image: tall, media: undefined, webp: await webp(tall) },
-];
+const pictures = await Promise.all(
+  [side, ...(starts ? ['start'] : [])].map(async (moment) => {
+    const { style, tall, wide } = pictureOf(`${machine}-${moment}`);
+    return {
+      moment,
+      style,
+      tall,
+      sources: [
+        { image: wide, media: WIDE, webp: await webp(wide) },
+        { image: tall, media: undefined, webp: await webp(tall) },
+      ],
+    };
+  }),
+);
 ---
 
 <div class="poster" aria-hidden="true">
   <div class="cast"></div>
-  <div class="tongue"></div>
   <div class="edge right"></div>
   <div class="edge bottom"></div>
+  <div class="tongue"></div>
   <div class="sheet"></div>
-  <picture style={style}>
-    {sources.map(({ image, media, webp }) => (
-      <>
-        <source
-          type="image/avif"
-          media={media}
-          srcset={image.src}
-          width={image.width}
-          height={image.height}
-        />
-        <source
-          type="image/webp"
-          media={media}
-          srcset={webp}
-          width={image.width}
-          height={image.height}
-        />
-      </>
-    ))}
-    <img
-      src={sources[1].webp}
-      width={tall.width}
-      height={tall.height}
-      alt=""
-      decoding="async"
-      loading={first ? undefined : 'lazy'}
-      fetchpriority={first ? 'high' : undefined}
-      data-first={first ? '' : undefined}
-    />
-  </picture>
+  {pictures.map(({ moment, style, tall, sources }) => (
+    <picture style={style} data-moment={moment}>
+      {sources.map(({ image, media, webp }) => (
+        <>
+          <source
+            type="image/avif"
+            media={media}
+            srcset={image.src}
+            width={image.width}
+            height={image.height}
+          />
+          <source
+            type="image/webp"
+            media={media}
+            srcset={webp}
+            width={image.width}
+            height={image.height}
+          />
+        </>
+      ))}
+      <img
+        src={sources[1].webp}
+        width={tall.width}
+        height={tall.height}
+        alt=""
+        decoding="async"
+        loading={first ? undefined : 'lazy'}
+        fetchpriority={first ? 'high' : undefined}
+        data-first={first ? '' : undefined}
+      />
+    </picture>
+  ))}
 </div>

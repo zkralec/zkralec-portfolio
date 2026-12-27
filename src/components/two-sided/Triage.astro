@@ -15,7 +15,6 @@ import {
 } from '../../lib/two-sided-sorter';
 import type { Work } from '../../lib/content';
 import { still } from '../../lib/two-sided-still';
-import DateText from '../ui/DateText.astro';
 import Poster from './Poster.astro';
 
 interface Props {
@@ -24,6 +23,8 @@ interface Props {
 }
 const { work, href } = Astro.props;
 const [repository, video] = work.links;
+/** What it is built on. The case study has the rest. */
+const stack = work.stack.filter((name) => !/Kit$|^node/.test(name));
 
 /** Where things on the front are: from its left, and up or down from its middle. */
 const drawn = (
@@ -39,13 +40,20 @@ const drawn = (
     const path = isWide
       ? { from: pane.size[1] / 2, to: dy - pane.radius }
       : { from: -pane.size[0] / 2, to: dx + pane.radius };
-    const bend = (path.to - path.from) * 0.55;
+    const way = Math.sign(path.to - path.from);
+    const size = isWide ? 11 : 7;
+    // It ends in a point, so it is clear which way a ticket goes.
+    const end = path.to - way * size;
+    const bend = (end - path.from) * 0.55;
     return {
       x,
       y: y - design.height / 2,
       line: isWide
-        ? `M0 ${path.from}C0 ${path.from + bend} ${dx} ${path.to - bend} ${dx} ${path.to}`
-        : `M${path.from} 0C${path.from + bend} 0 ${path.to - bend} ${dy} ${path.to} ${dy}`,
+        ? `M0 ${path.from}C0 ${path.from + bend} ${dx} ${end - bend} ${dx} ${end}`
+        : `M${path.from} 0C${path.from + bend} 0 ${end - bend} ${dy} ${end} ${dy}`,
+      point: isWide
+        ? `M${dx} ${path.to}l${-size * 0.6} ${-size}h${size * 1.2}z`
+        : `M${path.to} ${dy}l${size} ${-size * 0.6}v${size * 1.2}z`,
     };
   });
   return {
@@ -92,24 +100,22 @@ const lines = (code: string) =>
 <div class="face front triage" data-face="front">
   <Poster machine="sorter" side="front" />
   <h2>
-    Ticket <br class="wide" />
+    Ticket <br class="wide long" />
     Triage
   </h2>
   <p class="lead">{work.outcome}</p>
   <dl class="facts">
     <div>
-      <dt>When</dt>
-      <dd>
-        <DateText value="2026-12" />, for Atlassian Codegeist
-      </dd>
+      <dt>For</dt>
+      <dd>{work.context}</dd>
     </div>
     <div>
       <dt>Role</dt>
-      <dd>Solo, from the spec to the demo</dd>
+      <dd>{work.role}, with a coding agent</dd>
     </div>
     <div>
       <dt>Stack</dt>
-      <dd>JavaScript, Atlassian Forge, Jira REST API</dd>
+      <dd>{stack.join(', ')}</dd>
     </div>
   </dl>
   <ul class="links">
@@ -156,8 +162,11 @@ const lines = (code: string) =>
       aria-hidden="true"
       focusable="false"
     >
-      {lights.map(({ line }) => (
-        <path d={line} />
+      {lights.map(({ line, point }) => (
+        <>
+          <path d={line} />
+          <path class="point" d={point} />
+        </>
       ))}
     </svg>
   ))}
@@ -181,11 +190,14 @@ const lines = (code: string) =>
 <div class="face back sorter" data-face="back">
   <Poster machine="sorter" side="back" />
   <div class="words" data-words>
-    <h2>One match, one team</h2>
+    <h2>
+      One match, <br class="long" />
+      one team
+    </h2>
     <p class="how">
-      Each pin is a rule. Where it finds a hole, the rule matches and its team
-      gets the ticket. If two match, the ticket stays and a question comes out.
-      These tickets are made up.
+      No AI model decides here: each pin is a rule. Where it finds a hole, its
+      team gets the ticket. If two do, a question comes out instead. These
+      tickets are made up.
     </p>
     <div class="code" translate="no">
       {decision.groups.map(({ answer, code }) => <pre
@@ -196,6 +208,7 @@ const lines = (code: string) =>
       ))}</code></pre>)}
     </div>
     <div class="returned" aria-hidden="true">
+      <p>What it returns</p>
       {tickets.map(({ returned }, i) => (
         <dl
           data-returned

@@ -22,17 +22,21 @@ import {
   wayOf,
 } from './two-sided-letter.ts';
 import {
-  approve,
   catchOut,
   heldBack,
+  isApproved,
+  knock,
+  KNOCKED,
+  press,
   runLoop,
   startLoop,
   stepsAt,
   stop,
   WAITING,
+  type Loop,
 } from './two-sided-loop.ts';
 import { Follower, Heavy } from './two-sided-motion.ts';
-import { placeAt, startsOf } from './two-sided-scroll.ts';
+import { placeAt, scrollFor, startsOf } from './two-sided-scroll.ts';
 import {
   parted,
   pinAt,
@@ -151,6 +155,24 @@ test('the wall moves with the page and waits while a slab is held', () => {
   assert.deepEqual(placeAt(stops, 1040).arrived, [1, 0.5, 0]);
 });
 
+test('what the keyboard gets to is on the screen, also on a slab taller than that', () => {
+  const stops = { lead: 0, step: 800, holds: [600, 900, 400] };
+  const screen = 700;
+  const seen = (index: number, y: number, top: number, bottom: number) => {
+    const to = scrollFor(stops, index, y, { top, bottom, screen });
+    const { travel } = placeAt(stops, to);
+    const down = index * stops.step - travel;
+    assert.ok(top + down >= 0 && bottom + down <= screen, `${to}`);
+    return to;
+  };
+  // From above to where its hold starts, from below to where it ends, and nowhere while it is held.
+  assert.equal(seen(1, 0, 100, 140), 1400);
+  assert.equal(seen(1, 5000, 100, 140), 2300);
+  assert.equal(seen(1, 1800, 100, 140), 1800);
+  assert.ok(seen(1, 1800, -300, -260) < 1400);
+  assert.ok(seen(1, 1800, 720, 760) > 2300);
+});
+
 test('half a turn of the driver moves the wheel by one step and holds it between two', () => {
   for (let step = 0; step < 5; step++) {
     near(stepsAt(step), step);
@@ -176,33 +198,107 @@ test('scrolling alone takes a task to the third step and never past it', () => {
   near(catchOut(WAITING + 0.3), stop.deep.depth);
 });
 
-test('approving runs the task to its end, and scrolling back runs it backwards', () => {
-  let loop = approve(startLoop(), 0.9, heldBack(0.9));
-  let halfTurns = 0;
+/** Lets it run at one place of the page until it rests. */
+function runOn(loop: Loop, held: number) {
+  let next = runLoop(loop, held, 0);
   let seconds = 0;
-  while (halfTurns < 5 && seconds < 10) {
-    ({ loop, halfTurns } = runLoop(loop, 0.9, 1 / 60));
-    seconds += 1 / 60;
-  }
+  for (; next.loop.ran !== undefined && seconds < 10; seconds += 1 / 60)
+    next = runLoop(next.loop, held, 1 / 60);
+  return { ...next, seconds };
+}
+
+test('approving runs the task to its end, and scrolling back runs it backwards', () => {
+  const { loop, halfTurns, seconds } = runOn(
+    press(startLoop(), 0.9, heldBack(0.9)),
+    0.9,
+  );
+  near(halfTurns, 5);
   assert.ok(seconds > 2.5 && seconds < 4.5, `${seconds} s`);
-  // Then it only waits, and the page has nothing to draw.
-  assert.equal(runLoop(loop, 0.9, 1 / 60).loop.ran, undefined);
+  assert.ok(isApproved(loop));
   near(runLoop(loop, 0.45, 0).halfTurns, 2.5);
   const start = runLoop(loop, 0, 0);
-  assert.equal(start.loop.approved, false);
+  assert.ok(!isApproved(start.loop));
   near(start.halfTurns, 0);
 });
 
-test('letting the catch back in returns a task to the third step', () => {
-  let loop = approve({ approved: true, since: 0.9, ran: 5 }, 0.9, 5);
-  let halfTurns = 5;
-  for (let frame = 0; frame < 600; frame++) {
-    const next = runLoop(loop, 0.9, 1 / 60);
-    assert.ok(next.halfTurns <= halfTurns + 1e-9);
-    ({ loop, halfTurns } = next);
+test('before the third step a press takes the task there, and only the next one approves it', () => {
+  for (const held of [0, 0.02, 0.2, 0.6]) {
+    let { loop, halfTurns } = runOn(
+      press(startLoop(), held, heldBack(held)),
+      held,
+    );
+    near(halfTurns, WAITING);
+    assert.ok(!isApproved(loop));
+    // It has been sent there, and waits, however long it takes.
+    near(runLoop(loop, held, 5).halfTurns, WAITING);
+    // Scrolling on goes on from there, without a jump.
+    for (let on = held, last = halfTurns, of = loop; on <= 1; on += 0.01) {
+      const next = runLoop(of, on, 1 / 60);
+      assert.ok(Math.abs(next.halfTurns - last) < 0.02, `a jump at ${on}`);
+      [last, of] = [next.halfTurns, next.loop];
+    }
+    ({ loop, halfTurns } = runOn(press(loop, held, halfTurns), held));
+    near(halfTurns, 5);
+    assert.ok(isApproved(loop));
   }
-  near(halfTurns, heldBack(0.9));
-  assert.equal(loop.ran, undefined);
+  // On its way there it does not take a second press for a yes.
+  const going = runLoop(press(startLoop(), 0, 0), 0, 0.5);
+  assert.equal(press(going.loop, 0, going.halfTurns), going.loop);
+});
+
+test('approved at the start it stays so there, until the reader has been away', () => {
+  const waits = runOn(press(startLoop(), 0, 0), 0);
+  let { loop } = runOn(press(waits.loop, 0, waits.halfTurns), 0);
+  near(runLoop(loop, 0, 1).halfTurns, 5);
+  for (let held = 0; held <= 1; held += 0.01) {
+    const next = runLoop(loop, held, 1 / 60);
+    near(next.halfTurns, 5);
+    loop = next.loop;
+  }
+  for (let held = 1, last = 5; held > 0; held -= 0.01) {
+    const next = runLoop(loop, held, 1 / 60);
+    assert.ok(next.halfTurns <= last + 1e-9 && last - next.halfTurns < 0.12);
+    [loop, last] = [next.loop, next.halfTurns];
+  }
+  assert.ok(!isApproved(runLoop(loop, 0, 0).loop));
+});
+
+test('letting the catch back in returns a task to the third step, wherever the page is', () => {
+  for (const [sentAt, held] of [
+    [0.9, 0.9],
+    [0.9, 0.5],
+    [0.9, 0.2],
+    [0.4, 0.4],
+    [0, 0],
+  ]) {
+    // Approved, and then scrolled back a little.
+    let { loop, halfTurns } = runOn({ sent: 'to-end', since: sentAt }, held);
+    loop = press(loop, held, halfTurns);
+    assert.ok(!isApproved(loop));
+    for (let seconds = 0; seconds < 5; seconds += 1 / 60) {
+      const next = runLoop(loop, held, 1 / 60);
+      // It goes there at its own pace, from wherever it was.
+      assert.ok(Math.abs(next.halfTurns - halfTurns) < 0.02);
+      ({ loop, halfTurns } = next);
+    }
+    near(stepsAt(halfTurns), WAITING, 0.01);
+    assert.equal(loop.ran, undefined);
+    // The next press is a yes again.
+    assert.ok(isApproved(press(loop, held, halfTurns)));
+  }
+});
+
+test('the catch knocks twice while a task waits, and then keeps still', () => {
+  let [knocks, last] = [0, 0];
+  for (let seconds = 0; seconds < 10; seconds += 1 / 60) {
+    const now = knock(seconds);
+    // It never comes far enough out of its notch to let the wheel go.
+    assert.ok(now < stop.deep.depth * 0.6);
+    if (now > 0 && last === 0) knocks++;
+    if (seconds > KNOCKED) assert.equal(now, 0);
+    last = now;
+  }
+  assert.equal(knocks, 2);
 });
 
 test('followers arrive, do not pass their target and come to rest', () => {
@@ -304,9 +400,13 @@ test('the slots part softly, and a ticket is over its pocket before it is in it'
   }
 });
 
-test('the first ticket is there when the slab is, and the last has its question before it goes', () => {
+test('the first ticket has its team when the slab is there, and the last its question before it goes', () => {
   near(sortTime(0, 0), 0);
-  assert.ok(sortTime(1, 0) > 0.42 && sortTime(1, 0) < 0.46);
+  for (const design of [wide, tall(590)]) {
+    const { taken, answer, about } = sortingAt(planOf(design), sortTime(1, 0));
+    assert.deepEqual([answer, about], ['one', 0]);
+    near(taken[tickets[0].rules[0]], 1);
+  }
   near(sortTime(1, 0.94), tickets.length);
   near(sortTime(1, 1), tickets.length);
 });

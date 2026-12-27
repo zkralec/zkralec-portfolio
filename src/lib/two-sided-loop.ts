@@ -39,21 +39,30 @@ export function heldBack(held: number): number {
 }
 
 export interface Loop {
-  approved: boolean;
-  /** The share of the hold where it was approved: scrolling back from there runs it backwards. */
+  /**
+   * How far the reader has sent it by pressing. Before the third step there is nothing to approve yet, so
+   * a press takes the task there; the next one is the yes, and takes it to the end.
+   */
+  sent?: 'to-wait' | 'to-end';
+  /** The share of the hold where that was: scrolling back from there runs it backwards. */
   since: number;
-  /** How far the driver has run without the reader, or undefined when it is where scrolling puts it. */
+  /** Where the driver is while it runs without the reader, or undefined when scrolling has it. */
   ran?: number;
 }
 
-export const startLoop = (): Loop => ({ approved: false, since: 1 });
+export const startLoop = (): Loop => ({ since: 0 });
+export const isApproved = ({ sent }: Loop) => sent === 'to-end';
 
-export function approve(loop: Loop, held: number, halfTurns: number): Loop {
-  return {
-    approved: !loop.approved,
-    since: loop.approved ? loop.since : Math.max(held, 0.05),
-    ran: halfTurns,
-  };
+export function press(loop: Loop, held: number, halfTurns: number): Loop {
+  // Taken back it waits for a yes again, also where scrolling alone would not have brought it yet.
+  if (isApproved(loop))
+    return held < TO_WAITING
+      ? { sent: 'to-wait', since: held, ran: halfTurns }
+      : { since: 0, ran: halfTurns };
+  const waits = halfTurns > WAITING - 1e-3;
+  // It is on its way to the third step already.
+  if (loop.sent && !waits) return loop;
+  return { sent: waits ? 'to-end' : 'to-wait', since: held, ran: halfTurns };
 }
 
 /** Half turns a second when it runs without the reader: a step takes a little over a second. */
@@ -65,24 +74,44 @@ export function runLoop(
   held: number,
   seconds: number,
 ): { loop: Loop; halfTurns: number } {
-  if (held <= 0 && loop.approved)
-    return { loop: startLoop(), halfTurns: heldBack(0) };
-  const move = PACE * seconds;
-  if (loop.approved) {
-    const ran = (loop.ran ?? LAST) + move;
-    const scrolled = LAST * Math.min(1, held / loop.since);
-    return {
-      loop: { ...loop, ran: ran < LAST ? ran : undefined },
-      halfTurns: Math.min(ran, scrolled),
-    };
-  }
   const back = heldBack(held);
-  if (loop.ran === undefined) return { loop, halfTurns: back };
-  const ran = loop.ran - move;
-  return ran > back
-    ? { loop: { ...loop, ran }, halfTurns: ran }
-    : { loop: { ...loop, ran: undefined }, halfTurns: back };
+  // Back at its start, after having been away from there, it takes the reader's word back.
+  if (loop.sent && held <= 0 && loop.since > 0)
+    return { loop: startLoop(), halfTurns: back };
+  const since =
+    held > 0.04 ? Math.max(loop.since, Math.min(held, TO_WAITING)) : loop.since;
+  const share = since > 0 ? Math.min(1, held / since) : 1;
+  const approved = isApproved(loop);
+  const goal = approved
+    ? LAST * share
+    : Math.max(back, loop.sent ? WAITING * share : 0);
+  const { ran = goal } = loop;
+  const move = PACE * seconds;
+  // Forward, or back from a yes that was taken back.
+  const forward = approved || (loop.sent && ran < WAITING + 1e-3);
+  const halfTurns = forward
+    ? Math.min(goal, ran + move)
+    : Math.max(goal, ran - move);
+  // Scrolling has got as far as the press, so it takes over again.
+  const caughtUp = !approved && back >= WAITING;
+  return {
+    loop: {
+      sent: caughtUp ? undefined : loop.sent,
+      since: !loop.sent || caughtUp ? 0 : since,
+      ran: halfTurns === goal ? undefined : halfTurns,
+    },
+    halfTurns,
+  };
 }
+
+/** While it waits the catch knocks twice, so the reader sees what to press: how far, after so long. */
+const KNOCKS = [0.7, 1.45];
+const KNOCK = { lasts: 0.3, far: 14 };
+export const KNOCKED = KNOCKS.at(-1)! + KNOCK.lasts;
+export const knock = (seconds: number) =>
+  KNOCKS.some((at) => seconds > at && seconds < at + KNOCK.lasts)
+    ? KNOCK.far
+    : 0;
 
 /** The wheel's rim, the nose of the catch and the notches it falls into, in design units. */
 export const stop = {

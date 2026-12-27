@@ -23,7 +23,7 @@ const { mail, links, resume } = Astro.props;
 <div class="face front contact" data-face="front">
   <Poster machine="post" side="front" />
   <h2>
-    Write <br class="wide" />
+    Write <br class="wide long" />
     to me
   </h2>
   <p class="lead">{INVITATION}</p>
@@ -54,8 +54,8 @@ const { mail, links, resume } = Astro.props;
       one person
     </h2>
     <p class="how">
-      There is no form here and no server. The link on the other side opens your
-      own mail app, and what you send comes straight to me.
+      There is no form here, and nothing is stored. The link on the other side
+      opens your own mail app, and what you send comes straight to me.
     </p>
     <div class="parts">
       {letter.map(({ name, file, href, code }, index) => (

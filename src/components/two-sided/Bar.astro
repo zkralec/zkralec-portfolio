@@ -1,0 +1,29 @@
+---
+/** Whose page this is, and the way to its other ends. It is on both sides, so either can be shared. */
+interface Props {
+  /** What a screen reader calls the links. */
+  label: string;
+  resume?: string | null;
+}
+const { label, resume } = Astro.props;
+---
+
+<div class="bar">
+  <p class="name" translate="no">
+    Zachary Kralec
+  </p>
+  <nav aria-label={label}>
+    <ul>
+      <li>
+        <a href="#contact">Contact</a>
+      </li>
+      {resume && (
+        <li>
+          <a href={resume} download="Zachary-Kralec-Resume.pdf">
+            Resume
+          </a>
+        </li>
+      )}
+    </ul>
+  </nav>
+</div>

@@ -27,8 +27,6 @@ export interface Design {
   clearance: number;
   /** From the slab to the wall it hangs on. */
   gap: number;
-  /** From one slab to the next one down the wall. */
-  between: number;
   /** The text on the back lies on cards this high over the plate. */
   reading: number;
 }
@@ -45,7 +43,6 @@ export const wide: Design = {
   retreat: 640,
   clearance: 760,
   gap: 26,
-  between: 60,
   reading: 9,
 };
 
@@ -64,7 +61,6 @@ export const tall = (height: number): Design => ({
   retreat: 172,
   clearance: 210,
   gap: 26,
-  between: 60,
   reading: 9,
 });
 

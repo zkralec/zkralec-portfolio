@@ -228,7 +228,6 @@ export function stuckAt({ pitch, start, zone, ramp, stud }: Plan) {
 
 /** A ticket's time: at 0 the bar is at the teams, at a half it is under the ticket, at 1 it is back. */
 const FEED = [0.08, 0.42];
-export const READY = 0.44;
 const UP = [0.46, 0.53];
 const DOWN = [0.985, 1.02];
 const ASK = [0.66, 0.9];
@@ -369,7 +368,11 @@ export function sortingAt(plan: Plan, time: number): Sorting {
   };
 }
 
-/** Where scrolling has the machine: the first ticket comes while the slab does, the rest in its hold. */
+/**
+ * Where scrolling has the machine. The first ticket goes to its team while the slab arrives, so whoever gets
+ * there sees an answer; the others come in its hold.
+ */
+const FIRST = 0.92;
 export const sortTime = (arrived: number, held: number) =>
-  READY * smooth(0.45, 1, arrived) +
-  (tickets.length - READY) * clamp(held / 0.94);
+  FIRST * smooth(0.3, 1, arrived) +
+  (tickets.length - FIRST) * clamp(held / 0.94);

@@ -7,7 +7,8 @@
 import { steps } from '../../lib/two-sided-code';
 import { LEAD } from '../../lib/two-sided-content';
 import { onPart } from '../../lib/two-sided-drawn';
-import { WAITING } from '../../lib/two-sided-loop';
+import { catchOut, WAITING } from '../../lib/two-sided-loop';
+import Bar from './Bar.astro';
 import Poster from './Poster.astro';
 
 interface Props {
@@ -15,29 +16,19 @@ interface Props {
   dot: string;
 }
 const { resume, dot } = Astro.props;
+const { style, ...moves } = onPart('approve');
+/** The part in front is left out where a card is too small for it. */
+const lines = steps.map(({ code, ...step }) => {
+  const from = code.indexOf('TaskStatus');
+  return { ...step, sets: code.slice(0, from), code: code.slice(from) };
+});
+/** Before the first step the catch is further out than where the picture for reduced motion has it. */
+const handle = { ...moves, style: `${style};--out:${catchOut(0)}` };
 ---
 
 <div class="face front hero" data-face="front">
   <Poster machine="loop" side="front" first />
-  <div class="bar">
-    <p class="name" translate="no">
-      Zachary Kralec
-    </p>
-    <nav aria-label="Page">
-      <ul>
-        <li>
-          <a href="#contact">Contact</a>
-        </li>
-        {resume && (
-          <li>
-            <a href={resume} download="Zachary-Kralec-Resume.pdf">
-              Resume
-            </a>
-          </li>
-        )}
-      </ul>
-    </nav>
-  </div>
+  <Bar label="Page" resume={resume} />
   <h1>
     I build <br class="tall" />
     and <br class="wide" />
@@ -50,18 +41,41 @@ const { resume, dot } = Astro.props;
     <a href="#ticket-triage">Ticket Triage</a> reads a Jira ticket and names the
     team that should take it.
   </p>
+  <p class="lead other">
+    The back shows how it works: moving parts and real code.
+  </p>
 </div>
 <div class="face back loop" data-face="back">
-  <Poster machine="loop" side="back" />
+  <Poster machine="loop" side="back" starts />
+  <button
+    class="approve if-live"
+    type="button"
+    data-approve
+    data-label="approve"
+    data-moves
+    aria-pressed="false"
+    {...handle}
+  >
+    Approve
+  </button>
   <div class="words" data-words>
-    <h2>One task, six steps</h2>
+    <h2>
+      One task, <br class="long" />
+      six steps
+    </h2>
     <p class="how">
-      <span class="if-live">Scrolling turns the wheel.</span> Read-only tools
-      run by themselves. Anything that writes stops at step 3 and waits for a
-      person to say yes.
+      <a href={dot} aria-label="personal-dot on GitHub" translate="no">
+        personal-dot
+      </a>{' '}
+      runs tasks for a personal AI agent.{' '}
+      <span class="if-live">Scroll to send one through.</span>{' '}
+      <span class="whole">Read-only</span> tools run by themselves. Anything
+      that writes stops at step 3{' '}
+      <span class="if-live">until you press Approve.</span>
+      <span class="if-still">until a person approves it.</span>
     </p>
     <ol class="steps" data-steps>
-      {steps.map(({ name, code, file, line, href }, index) => (
+      {lines.map(({ name, sets, code, file, line, href }, index) => (
         <li aria-current={index === WAITING ? 'step' : undefined}>
           <b>{index + 1}</b>
           <span>{name}</span>
@@ -73,34 +87,17 @@ const { resume, dot } = Astro.props;
             {file} {line}
           </a>
           <code translate="no">
-            {code.startsWith('task') ? (
-              <>
-                <i>task.status = </i>
-                {code.slice(14)}
-              </>
-            ) : (
-              code
-            )}
+            <i>{sets}</i>
+            {code}
           </code>
         </li>
       ))}
     </ol>
-    <a class="source" href={dot}>
-      personal-dot on GitHub
-    </a>
+    <Bar label="Page, on its back" resume={resume} />
   </div>
-  <button
-    class="approve"
-    type="button"
-    data-approve
-    data-label="approve"
-    data-moves
-    aria-pressed="false"
-    disabled
-    {...onPart('approve')}
-  >
+  <p class="approve if-still" data-moves {...handle} aria-hidden="true">
     Approve
-  </button>
+  </p>
   <p
     class="pointer"
     data-pointer

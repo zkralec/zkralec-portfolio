@@ -96,7 +96,7 @@ export function print(face: HTMLElement, scale: number): Texture {
       context.globalAlpha = red > 60 && red < 160 ? 0.74 : 1;
       const { fontBoundingBoxAscent, fontBoundingBoxDescent } =
         context.measureText('x');
-      const linked = red < 60 && text.parentElement!.closest('a');
+      const linked = text.parentElement!.closest('a');
       const asTyped = style.whiteSpace.startsWith('pre');
       for (const { words, box } of linesOf(text, asTyped)) {
         const x = box.left - left;
