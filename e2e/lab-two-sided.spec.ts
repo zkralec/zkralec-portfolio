@@ -879,6 +879,38 @@ test('the scene is fetched after the first picture has painted', async ({
   expect(started).toBeGreaterThan(painted);
 });
 
+test('nothing shifts, on either side, from the first paint to the last slab and back', async ({
+  page,
+}) => {
+  test.slow();
+  await page.addInitScript(() => {
+    const kept = window as unknown as { shifted: number };
+    kept.shifted = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries()) {
+        const { value, hadRecentInput } = entry as PerformanceEntry & {
+          value: number;
+          hadRecentInput: boolean;
+        };
+        if (!hadRecentInput) kept.shifted += value;
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+  await open(page);
+  for (const side of ['front', 'back'] as const) {
+    if (side === 'back') await tab(page).click();
+    await rest(page);
+    for (const slab of [...slabs, ...slabs.toReversed()])
+      await scrollTo(page, slab, 0.5);
+  }
+  // CLAUDE.md's budget.
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { shifted: number }).shifted,
+    ),
+  ).toBeLessThan(0.05);
+});
+
 test('its scripts are 250 KB or less, and it has no models', async ({
   page,
 }) => {

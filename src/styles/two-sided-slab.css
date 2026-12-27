@@ -86,11 +86,15 @@ section {
   scroll-margin-top: calc(var(--above) - var(--before));
 }
 
-/* The scene, between the drawing and the text. The script hangs it where the nearest slab is. */
+/*
+ * The scene, between the drawing and the text. The script hangs it where the nearest slab is, and moves the
+ * canvas back by as much. Only what is visible counts as a layout shift, so the empty boxes around it are not.
+ */
 .film {
   position: absolute;
   inset: 0;
   padding: 0;
+  visibility: hidden;
 }
 .film .track {
   position: absolute;
@@ -1179,6 +1183,11 @@ html:not([data-canvas]) {
   & [data-under] {
     opacity: 0; /* It lies under others, and can still be read out. */
   }
+}
+/* Where a scene will come only a transform holds it, so its place does not shift when the scene is there. */
+html[data-live]:not([data-canvas]) .tab {
+  top: 0;
+  translate: 0 var(--h);
 }
 .asked {
   visibility: hidden; /* The question only comes out when the machine asks it. */
