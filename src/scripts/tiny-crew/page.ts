@@ -9,6 +9,7 @@ export interface Letter {
 }
 export interface Page {
   view: 'hero' | 'gate';
+  headline: 'when' | 'work';
   width: number;
   height: number;
   ratio: number;
@@ -16,7 +17,7 @@ export interface Page {
   box: (selector: string) => DOMRect;
 }
 
-export function measure(view: Page['view']): Page {
+export function measure(view: Page['view'], headline: Page['headline']): Page {
   const set = document.querySelector<HTMLElement>('.set')!;
   const heading = document.querySelector('h1')!;
   const origin = set.getBoundingClientRect();
@@ -37,6 +38,7 @@ export function measure(view: Page['view']): Page {
       range.setStart(node, i);
       range.setEnd(node, i + 1);
       const rect = range.getBoundingClientRect();
+      if (!rect.width) continue; // The other headline, which is not shown
       let line = tops.findIndex((top) => Math.abs(top - rect.top) < 4);
       if (line < 0) line = tops.push(rect.top) - 1;
       letters.push({
@@ -50,6 +52,7 @@ export function measure(view: Page['view']): Page {
   }
   return {
     view,
+    headline,
     width: set.clientWidth,
     height: set.clientHeight,
     ratio: Math.min(window.devicePixelRatio, 2),

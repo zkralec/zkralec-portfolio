@@ -5,7 +5,7 @@
  */
 :root {
   --crew-gutter: 64px;
-  --crew-small: 1rem;
+  --crew-small: 0.9375rem;
   --crew-target: 44px;
 }
 
@@ -120,25 +120,36 @@ h1 {
   font-variant-ligatures: none;
   white-space: nowrap;
 }
-h1 br {
+[data-headline='when'] h1 .work,
+[data-headline='work'] h1 .when {
   display: none;
+}
+.lead span {
+  display: block;
 }
 /* Once the scene stands on them, the page's own letters only hold their place. */
 [data-drawn] h1 {
   color: transparent;
 }
-.job {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-}
-.job h2 {
+.job h2,
+.job time {
   font-weight: 700;
 }
 .job p {
+  margin-top: 6px;
+  text-wrap: pretty;
+}
+.job .commit {
   color: var(--soft);
   font-size: var(--crew-small);
+}
+.commit a {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentcolor 45%, transparent);
+  text-underline-offset: 0.2em;
+}
+.commit a:hover {
+  text-decoration-color: currentcolor;
 }
 button {
   flex: none;
@@ -157,107 +168,105 @@ button {
   visibility: hidden;
 }
 
-/* Calibre: two lines on the upper bridge, the sentence on its edge, the job on the plate's edge. */
-[data-look='calibre'] {
-  --size: 182px;
-  --pitch: 208px;
-  & h1 {
-    left: calc(var(--crew-gutter) - 6px);
-    top: 92px;
-  }
-  & h1 .two {
-    display: inline;
-  }
-  & .lead {
-    left: var(--crew-gutter);
-    top: 520px;
-    font-size: 1.375rem;
-  }
-  & .job {
-    inset: auto var(--crew-gutter) 16px auto;
-    gap: 40px;
-  }
-  /* Engraved: the lower rim of each stroke catches the light. */
-  & :is(.lead, .job div) {
-    text-shadow: 0 1px 0 rgb(255 255 255 / 0.32);
-  }
-}
-
-/* Night: a line on each quay, the sentence on the quay's wall, the job on the near bank. */
-[data-look='night'] {
-  --size: 199px;
-  --pitch: 220px;
-  & h1 {
-    left: calc(var(--crew-gutter) - 8px);
-    top: 103px;
-  }
-  & h1 .two {
-    display: inline;
-  }
-  & .lead {
-    left: var(--crew-gutter);
-    top: 547px;
-    font-size: 1.375rem;
-  }
-  & .job {
-    inset: auto var(--crew-gutter) 20px auto;
-    gap: 40px;
-  }
-}
-
 /*
- * On a phone every line has a quay of its own, and the lock lies right above the job and its button.
- * As on the rest of the site, the links wrap under the name.
+ * "Say when." runs across the page. What the page says stands on the left, below it, and the crew has the
+ * rest. "I put AI to work." takes two lines, so its sentence moves up beside the first.
  */
-@media (max-width: 599px) {
+:is(.lead, .job) {
+  left: var(--crew-gutter);
+}
+.lead {
+  font-size: 1.5rem;
+  line-height: 1.42;
+}
+.job {
+  width: 456px;
+  & button {
+    margin-top: 20px;
+  }
+}
+
+[data-look='night'][data-headline='when'] {
+  --size: 330px;
+  --pitch: 330px;
+  & h1 {
+    left: calc(var(--crew-gutter) - 9px);
+    top: 74px;
+  }
+  & .lead {
+    top: 536px;
+  }
+  & .job {
+    top: 672px;
+  }
+}
+[data-look='night'][data-headline='work'] {
+  --size: 290px;
+  --pitch: 290px;
+  & h1 {
+    left: calc(var(--crew-gutter) - 12px);
+    top: 74px;
+  }
+  & .lead {
+    left: 900px;
+    top: 118px;
+  }
+  & .job {
+    top: 690px;
+  }
+}
+[data-look='calibre'] {
+  --size: 296px;
+  --pitch: 300px;
+  & h1 {
+    left: calc(var(--crew-gutter) - 10px);
+    top: 60px;
+  }
+  & .lead {
+    top: 416px;
+  }
+  & .job {
+    top: 606px;
+    width: 470px;
+    font-size: 1.0625rem;
+  }
+}
+
+/* The set is built for a wide window. In a narrow one the page is its text (see main.ts). */
+@media (max-width: 1099px) {
   :root {
     --crew-gutter: 20px;
   }
   .set {
-    min-height: 800px;
+    height: auto;
   }
-  header {
-    inset: 2px var(--crew-gutter) auto;
-    flex-wrap: wrap;
-  }
-  nav {
-    flex-basis: 100%;
-    gap: 24px;
-    margin-top: -8px;
-    font-size: 1rem;
-  }
-  h1 .four {
-    display: inline;
-  }
-  .job .wide {
+  canvas {
     display: none;
   }
-  [data-look='night'] {
-    --size: 101px;
-    --pitch: 104px;
-    & h1 {
-      left: 17px;
-      top: 87px;
-    }
-    & .lead {
-      top: 512px;
-      width: 350px;
-      font-size: 1.0625rem;
-      line-height: 1.4;
-    }
-    & .job {
-      inset: auto var(--crew-gutter) 16px;
-      flex-direction: column;
-      align-items: stretch;
-      gap: 12px;
-    }
-    & .job h2 {
-      font-size: 1.0625rem;
-      line-height: 1.3;
-      text-wrap: balance;
-    }
-    & .job p {
-      margin-top: 4px;
-    }
+  header,
+  main,
+  main > * {
+    position: static;
+  }
+  header {
+    flex-wrap: wrap;
+    padding: 2px var(--crew-gutter) 0;
+  }
+  nav {
+    flex-wrap: wrap;
+    gap: 0 24px;
+  }
+  main {
+    padding: 24px var(--crew-gutter) 40px;
+  }
+  main h1 {
+    font-size: min(27vw, 12rem);
+    line-height: 1;
+  }
+  .lead,
+  .job {
+    max-width: 456px;
+    width: auto;
+    margin-top: 24px;
   }
 }

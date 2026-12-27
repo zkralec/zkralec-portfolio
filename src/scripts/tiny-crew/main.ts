@@ -10,9 +10,13 @@ async function start(): Promise<void> {
   const root = document.documentElement;
   const canvas = document.querySelector('canvas');
   const draw = looks[root.dataset['look'] ?? ''];
-  if (!canvas || !draw) return;
+  // The sets are composed for a wide window; elsewhere the page is its text.
+  if (!canvas || !draw || !matchMedia('(min-width: 1100px)').matches) return;
   await document.fonts.ready;
-  const page = measure(root.dataset['view'] === 'gate' ? 'gate' : 'hero');
+  const page = measure(
+    root.dataset['view'] === 'gate' ? 'gate' : 'hero',
+    root.dataset['headline'] === 'work' ? 'work' : 'when',
+  );
   await draw(canvas, page);
   root.dataset['drawn'] = '';
 }

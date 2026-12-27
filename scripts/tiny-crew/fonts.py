@@ -21,7 +21,8 @@ from fontTools.ttLib import TTFont
 from fontTools.ttLib.removeOverlaps import removeOverlaps
 from fontTools.varLib import instancer
 
-HEADLINE = "I build and ship software with AI."
+# The headlines on trial
+HEADLINE = "Say when. I put AI to work."
 LATIN = "".join(map(chr, range(0x20, 0x7F))) + " ·–—‘’“”…"
 
 # name, source, axes, new family name, characters

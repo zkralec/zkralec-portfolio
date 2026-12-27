@@ -4,7 +4,8 @@
  * Stills only: the scene is drawn once and nothing moves yet. Not linked from the nav, not in
  * sitemap.xml, and noindex.
  *
- * ?look=calibre|night and ?view=hero|gate choose the picture; &still hides the controls.
+ * ?look=calibre|night, ?headline=when|work and ?view=hero|gate choose the picture; &still hides the
+ * page's scrollbar gutter for a clean capture.
  *
  * All text is this page's own HTML and readable before anything is drawn. The canvas then puts each
  * letter of the headline exactly over its letter here, and the page's letters turn transparent.
@@ -13,12 +14,12 @@ import { Font } from 'astro:assets';
 import dataset from '../../data/commits.json';
 import '../../styles/tiny-crew.css';
 
-// The job at the gate: a real commit, shown as written. Only repositories with a public name.
+// The job at the gate: a real commit, shown as written, that shipped long ago. The page replays it and
+// says so. Only repositories with a public name.
 const job = dataset.commits.find((commit) => commit.id === 'd609814bd3a5');
 const repo = job && dataset.repos[job.repo];
 if (!job?.message || !repo || !('name' in repo) || !repo.name)
   throw new Error('The job at the gate must be a commit from a public repo');
-const name = repo.name.split('/').pop();
 const day = new Date(job.time * 1000);
 const month = day.toISOString().slice(0, 7);
 const date = day.toLocaleDateString('en-US', {
@@ -29,7 +30,7 @@ const date = day.toLocaleDateString('en-US', {
 ---
 
 <!doctype html>
-<html lang="en" data-look="calibre" data-view="hero">
+<html lang="en" data-look="night" data-headline="when" data-view="hero">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -47,6 +48,7 @@ const date = day.toLocaleDateString('en-US', {
           if (names.includes(asked.get(key))) dataset[key] = asked.get(key);
         };
         pick('look', ['calibre', 'night']);
+        pick('headline', ['when', 'work']);
         pick('view', ['hero', 'gate']);
         if (asked.has('still')) dataset.still = '';
       }
@@ -76,23 +78,33 @@ const date = day.toLocaleDateString('en-US', {
       </header>
       <main id="main-content" tabindex="-1">
         <h1>
-          I build
-          <br class="four" /> and ship
-          <br class="two four" /> software
-          <br class="four" /> with AI.
+          <span class="when">Say when.</span>
+          <span class="work">
+            I put AI <br />
+            to work.
+          </span>
         </h1>
         <p class="lead">
-          Software developer working in AI agents, orchestration and automation.
+          <span>I’m Zack Kralec, a software developer.</span>{' '}
+          <span>I build AI agents that do the work.</span>{' '}
+          <span>Nothing ships until a person says so.</span>
         </p>
         <section class="job" aria-labelledby="job">
           <div>
-            <h2 id="job">{job.message}</h2>
+            <h2 id="job">
+              A replay of work I shipped in <time datetime={month}>{date}</time>
+            </h2>
             <p>
-              From {name}, <time datetime={month}>{date}</time>.{' '}
-              <span class="wide">It waits here for your approval.</span>
+              It lets my personal AI agent draft additions to a project’s
+              documentation, and has a second AI review each draft.
+            </p>
+            <p class="commit">
+              <a href={`https://github.com/${repo.name}/commit/${job.id}`}>
+                {job.message}
+              </a>
             </p>
           </div>
-          <button type="button">Approve</button>
+          <button type="button">Replay the approval</button>
         </section>
       </main>
     </div>

@@ -163,30 +163,6 @@ cylinder(hook, "graphite", 0.008, 0.042, (0, 0, 0.012), axis="x", sides=24, roun
 cylinder(hook, "graphite", 0.0065, 0.03, (0, 0, -0.045), sides=20, round=0.001)
 torus(hook, "steel", 0.013, 0.0038, (0, 0, -0.068), axis="y", sides=36)
 
-# The scanner: a mast on a low base; its bar draws a line of light over whatever passes.
-scanner = model("scanner")
-plate(scanner, "paint", rounded([(-0.17, -0.24), (0.17, -0.24), (0.17, 0.24), (-0.17, 0.24)], 0.07, 8), 0.07, at=(0, 0, 0.115), round=0.022, segments=4)
-plate(scanner, "graphite", rounded([(-0.175, -0.245), (0.175, -0.245), (0.175, 0.245), (-0.175, 0.245)], 0.07, 8), 0.028, at=(0, 0, 0.078), round=0.006)
-for x in (-1, 1):
-    for y in (-1, 1):
-        w = Joint(f"wheel{'L' if x < 0 else 'R'}{'F' if y < 0 else 'B'}", scanner, (x * 0.165, y * 0.15, 0.05))
-        wheel(w, 0.05, 0.036)
-box(scanner, "light", (0.2, 0.004, 0.012), (0, -0.246, 0.08), round=0.001, segments=1)
-turret = Joint("turret", scanner, (0, 0.06, 0.15))
-turned(turret, "graphite", eased(0.075, 0.035, 0.006), sides=44)
-bar(turret, "paint", (0, 0, 0.03), (0, 0, 0.44), 0.062, round=0.012)
-bar(turret, "steel", (0, 0, 0.4), (0, 0, 0.78), 0.04, round=0.006)
-head = Joint("head", turret, (0, 0, 0.76))
-box(head, "paint", (0.075, 0.09, 0.075), (0, 0, 0), round=0.018, segments=3)
-bar(head, "paint", (0, -0.03, 0.012), (0, -0.56, 0.012), 0.034, 0.03, round=0.008)
-box(head, "paint", (0.4, 0.05, 0.036), (0, -0.56, 0.0), round=0.014, segments=3)
-box(head, "graphite", (0.37, 0.03, 0.012), (0, -0.56, -0.02), round=0.003)
-box(head, "light", (0.35, 0.008, 0.004), (0, -0.56, -0.027), round=0.001, segments=1)
-for x in (-0.12, 0.12):
-    cylinder(head, "graphite", 0.016, 0.018, (x, -0.577, -0.004), axis="y", sides=24, round=0.003)
-    cylinder(head, "screen", 0.009, 0.004, (x, -0.588, -0.004), axis="y", sides=20, round=0.001)
-hose(head, "graphite", [(0.02, 0.0, 0.03), (0.02, -0.16, 0.075), (0.02, -0.4, 0.06), (0.02, -0.52, 0.02)], 0.006, sides=10)
-
 # The deckhand: a tracked base and two arms with suction cups, to take a load by its wall.
 deckhand = model("deckhand")
 for x in (-1, 1):
@@ -234,52 +210,6 @@ for side, name in ((-1, "L"), (1, "R")):
     cylinder(w, "steel", 0.023, 0.005, (0, 0, 0.039), sides=32, round=0.001)
     cup = [(0.0, 0.041), (0.025, 0.041), (0.03, 0.045), (0.026, 0.049), (0.032, 0.053), (0.047, 0.061), (0.047, 0.064), (0.03, 0.061), (0.0, 0.06)]
     turned(w, "tyre", cup, sides=44, angle=50)
-
-# The straddle carrier: four tall legs that drive over a load and lift it between them.
-carrier = model("carrier")
-for x in (-1, 1):
-    for y in (-1, 1):
-        bar(carrier, "paint", (x * 0.23, y * 0.24, 0.1), (x * 0.23, y * 0.24, 0.62), 0.042, 0.052, round=0.009)
-        w = Joint(f"wheel{'L' if x < 0 else 'R'}{'F' if y < 0 else 'B'}", carrier, (x * 0.23, y * 0.24, 0.062))
-        wheel(w, 0.062, 0.048)
-        box(carrier, "graphite", (0.07, 0.07, 0.05), (x * 0.23, y * 0.24, 0.128), round=0.012)
-    bar(carrier, "paint", (x * 0.23, -0.31, 0.62), (x * 0.23, 0.31, 0.62), 0.05, 0.06, round=0.01)
-    bar(carrier, "paint", (x * 0.23, -0.24, 0.2), (x * 0.23, 0.24, 0.2), 0.03, round=0.006)
-for y in (-1, 1):
-    bar(carrier, "paint", (-0.23, y * 0.2, 0.63), (0.23, y * 0.2, 0.63), 0.045, round=0.008)
-box(carrier, "graphite", (0.26, 0.2, 0.08), (0, 0.0, 0.69), round=0.02, segments=3)
-box(carrier, "paint", (0.2, 0.14, 0.03), (0, 0.0, 0.74), round=0.01)
-box(carrier, "beacon", (0.02, 0.02, 0.02), (0.07, 0, 0.765), round=0.004)
-for x in (-1, 1):
-    floodlight(carrier, (x * 0.15, -0.3, 0.6), (-20, 0, 0), 0.026)
-hoist = Joint("hoist", carrier, (0, 0, 0.42))
-box(hoist, "graphite", (0.36, 0.28, 0.03), (0, 0, 0), round=0.008)
-for x in (-1, 1):
-    for y in (-1, 1):
-        bar(hoist, "steel", (x * 0.12, y * 0.09, 0), (x * 0.12, y * 0.09, 0.2), 0.008)
-
-# The facade cradle: hangs from two davits on a roof and works its way down the glass.
-cradle = model("cradle")
-box(cradle, "paint", (0.5, 0.13, 0.03), (0, 0, 0), round=0.008)
-for y in (-0.06, 0.06):
-    for z in (0.07, 0.13):
-        bar(cradle, "paint", (-0.25, y, z), (0.25, y, z), 0.011)
-    for x in (-0.245, -0.08, 0.08, 0.245):
-        bar(cradle, "paint", (x, y, 0), (x, y, 0.135), 0.011)
-for x in (-1, 1):
-    box(cradle, "graphite", (0.05, 0.1, 0.07), (x * 0.2, 0, 0.05), round=0.01)
-    bar(cradle, "steel", (x * 0.2, 0, 0.08), (x * 0.2, 0, 1.0), 0.005)
-floodlight(cradle, (0.02, 0.075, 0.12), (60, 0, 180), 0.03)
-turret = Joint("turret", cradle, (0.02, 0.0, 0.02))
-turned(turret, "graphite", eased(0.04, 0.03, 0.005), sides=32)
-bar(turret, "paint", (0, 0, 0.02), (0, 0, 0.17), 0.034, round=0.01)
-bar(turret, "paint", (0, 0, 0.165), (0.02, 0.1, 0.27), 0.028, round=0.008)
-bar(turret, "graphite", (-0.05, 0.115, 0.28), (0.09, 0.115, 0.28), 0.018)
-davit = model("davit")
-for x in (-1, 1):
-    bar(davit, "steel", (x * 0.2, 0.2, 0), (x * 0.2, 0.2, 0.14), 0.02)
-    bar(davit, "steel", (x * 0.2, 0.24, 0.135), (x * 0.2, -0.075, 0.16), 0.02)
-    box(davit, "graphite", (0.05, 0.09, 0.045), (x * 0.2, 0.24, 0.022), round=0.006)
 
 # ---- the piece ------------------------------------------------------------------------------------
 
@@ -366,42 +296,11 @@ inner = [(x * 0.965, y * 0.93) for x, y in hull]
 plate(barge, "graphite", [(x * 1.006, y * 1.016) for x, y in hull], 0.024, at=(0, 0, 0.052), round=0.007, segments=3)  # A strake to rub along the quay
 plate(barge, "wet", inner, 0.02, at=(0, 0, 0.128), round=0.004)
 plate(barge, "paint", hull, 0.03, [[(x * 0.975, y * 0.95) for x, y in hull]], (0, 0, 0.145), round=0.006)
-for x in (-0.95, -0.2, 0.75):
-    for y in (-1, 1):
-        for dx in (-0.035, 0.035):
-            turned(barge, "steel", [(0.016, 0), (0.016, 0.035), (0.024, 0.045), (0.024, 0.055), (0, 0.06)], (x + dx, y * 0.385, 0.138), sides=20)
-for y in (-1, 1):
-    bar(barge, "steel", (-0.45, y * 0.24, 0.142), (0.55, y * 0.24, 0.142), 0.012)
 plate(barge, "deck", rect(0.46, 0.42, r=0.02), 0.03, at=(0.3, 0, 0.152), round=0.006)
 Joint("bed", barge, (0.3, 0, 0.167))
-# Deck plates: raised edges where they are welded, and a hatch
+# Deck plates: raised edges where they are welded
 for x in (-0.83, -0.41, 0.72, 1.0):
     box(barge, "deck", (0.008, 0.8 if x < 0.9 else 0.5, 0.004), (x, 0, 0.139), round=0.0015, segments=1)
-box(barge, "deck", (0.2, 0.2, 0.012), (-0.18, -0.2, 0.143), round=0.004)
-bar(barge, "steel", (-0.21, -0.27, 0.153), (-0.15, -0.27, 0.153), 0.006)
-
-for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1)):  # Painted corners around the place where a load is set down
-    cx, cy = 0.3 + x * 0.315, y * 0.292
-    box(barge, "marking", (0.12, 0.017, 0.0016), (cx - x * 0.0515, cy, 0.1388), round=0.0005, segments=1)
-    box(barge, "marking", (0.017, 0.103, 0.0016), (cx, cy - y * 0.06, 0.1388), round=0.0005, segments=1)
-for k in range(4):  # A coiled rope, its end laid out along the deck
-    torus(barge, "rope", 0.052 + 0.001 * (k % 2), 0.0085, (-0.52 + 0.002 * k, 0.25 - 0.002 * k, 0.147 + 0.0135 * k), sides=48, around=12)
-hose(barge, "rope", [(-0.465, 0.25, 0.146), (-0.44, 0.31, 0.146), (-0.36, 0.335, 0.146), (-0.27, 0.345, 0.146), (-0.235, 0.385, 0.158)], 0.0085, sides=12)
-for x in (-0.86, -0.36, 0.16, 0.62):  # Old tyres hang along its sides
-    for y in (-1, 1):
-        torus(barge, "tyre", 0.062, 0.024, (x, y * (BW / 2 + 0.018), -0.012), axis="y", sides=44, around=14)
-        for dx in (-0.03, 0.03):
-            bar(barge, "steel", (x + dx, y * (BW / 2 + 0.012), 0.035), (x + dx * 0.6, y * (BW / 2 + 0.008), 0.15), 0.004, round=0.001)
-
-house = model("house")  # The barge's wheelhouse, with its mast
-box(house, "paint", (0.22, 0.42, 0.16), (0, 0, 0.078), round=0.03, segments=4)
-box(house, "glazing", (0.004, 0.3, 0.05), (0.112, 0, 0.103), round=0.001, segments=1)
-for y in (-0.08, 0.08):
-    box(house, "paint", (0.006, 0.008, 0.052), (0.113, y, 0.103), round=0.001, segments=1)
-bar(house, "steel", (0, 0, 0.15), (0, 0, 0.48), 0.014)
-bar(house, "steel", (0, -0.09, 0.38), (0, 0.09, 0.38), 0.01)
-box(house, "light", (0.02, 0.02, 0.02), (0, 0, 0.49), round=0.004)
-box(house, "beacon", (0.018, 0.018, 0.018), (0, -0.09, 0.395), round=0.004)
 
 # ---- the lock -------------------------------------------------------------------------------------
 
@@ -430,40 +329,6 @@ for y in (-1, 1):
         bar(leaf, "paint", (x, y * 0.12, -0.013), (x, y * 0.12, 0.177), 0.01)
 box(leaf, "signal", (LEAF - 0.06, 0.006, 0.012), (LEAF / 2, -0.142, -0.013), round=0.001, segments=1)
 cylinder(leaf, "graphite", 0.07, DEEP + 0.05, (0, 0, -DEEP / 2), sides=36, round=0.01)
-
-steps = model("steps")  # A ladder down a quay wall; its top is at z = 0
-for x in (-1, 1):
-    bar(steps, "steel", (x * 0.05, -0.024, -1.0), (x * 0.05, -0.024, 0.05), 0.009, round=0.002)
-    bar(steps, "steel", (x * 0.05, -0.024, 0.05), (x * 0.05, 0.05, 0.05), 0.009, round=0.002)
-for k in range(14):
-    bar(steps, "steel", (-0.05, -0.024, -0.05 - k * 0.07), (0.05, -0.024, -0.05 - k * 0.07), 0.007, round=0.001)
-
-beacon = model("mast")  # The signal that holds ships back
-turned(beacon, "graphite", eased(0.07, 0.03, 0.006), sides=36)
-bar(beacon, "paint", (0, 0, 0.02), (0, 0, 0.72), 0.034, round=0.008)
-box(beacon, "graphite", (0.12, 0.07, 0.27), (0, -0.03, 0.82), round=0.02, segments=3)
-for k, kind in enumerate(("signal", "off")):
-    ring(beacon, "graphite", 0.043, 0.034, 0.03, (0, -0.072, 0.88 - k * 0.115), axis="y", round=0.003, sides=40)
-    cylinder(beacon, kind, 0.034, 0.012, (0, -0.066, 0.88 - k * 0.115), axis="y", sides=36, round=0.004)
-
-post = model("lamp")  # Lights along the quay
-turned(post, "graphite", eased(0.03, 0.02, 0.004), sides=28)
-bar(post, "graphite", (0, 0, 0.01), (0, 0, 0.5), 0.014)
-bar(post, "graphite", (0, 0.01, 0.5), (0, -0.13, 0.5), 0.014, 0.012)
-box(post, "light", (0.012, 0.1, 0.004), (0, -0.08, 0.491), round=0.001, segments=1)
-
-bollard = model("bollard")
-turned(bollard, "graphite", [(0, 0), (0.05, 0), (0.05, 0.012), (0.03, 0.022), (0.028, 0.06), (0.042, 0.075), (0.042, 0.09), (0.03, 0.1), (0, 0.1)], sides=32)
-
-unit = model("unit")  # Plant on a roof
-box(unit, "paint", (0.16, 0.13, 0.08), (0, 0, 0.05), round=0.008)
-cylinder(unit, "graphite", 0.045, 0.012, (-0.03, 0, 0.094), sides=28, round=0.002)
-for k in range(4):
-    box(unit, "graphite", (0.1, 0.003, 0.008), (0, -0.066, 0.03 + k * 0.015), round=0.0005, segments=1)
-aerial = model("aerial")
-bar(aerial, "steel", (0, 0, 0), (0, 0, 0.32), 0.012)
-bar(aerial, "steel", (-0.05, 0, 0.2), (0.05, 0, 0.2), 0.007)
-box(aerial, "beacon", (0.018, 0.018, 0.018), (0, 0, 0.33), round=0.004)
 
 if __name__ == "__main__":
     save(Path(sys.argv[sys.argv.index("--") + 1]) / "src/assets/lab/tiny-crew/models/night.bin")

@@ -1,7 +1,10 @@
 /**
- * Night: the headline as lit buildings on two quays at blue hour, every letter a stack of rooms. Its full
- * stop is one finished room. It waits on a barge at the closed gate of a lock until the visitor lets it
- * through; until then its plot at the end of the sentence is empty.
+ * Night: the headline as lit buildings on a quay at blue hour, every letter a stack of rooms. Its full stop
+ * is one finished room. It waits in a lock, before two closed gates, until the visitor lets it through;
+ * until then its plot at the end of the sentence is empty.
+ *
+ * Two rules keep the picture calm. Orange is paint on the crew and nothing else. Amber light means that
+ * something waits for the visitor: along the top of the gates, on the signal, around the empty plot.
  */
 import {
   CatmullRomCurve3,
@@ -16,6 +19,7 @@ import {
   Quaternion,
   Scene,
   Shape,
+  SpotLight,
   TubeGeometry,
   Vector3,
   Vector4,
@@ -31,6 +35,7 @@ import { facing, part, reach, wind } from '../pose';
 import { stand } from '../set';
 import { Mirror, Stage, type Grade } from '../stage';
 import { studio } from '../studio';
+import type { Page } from '../page';
 import type { Draw } from './look';
 
 const DEG = Math.PI / 180;
@@ -46,7 +51,7 @@ const room = studio({
     { at: [-0.35, 1, 0.3], size: [0.8, 0.45], color: [0.85, 1.15, 1.8], soft: 0.2 },
     { at: [-1, 0.42, 0.45], size: [0.22, 0.4], color: [1.3, 1.6, 2.2], soft: 0.05 },
     { at: [1, 0.3, 0.5], size: [0.12, 0.3], color: [0.7, 0.9, 1.3], soft: 0.05 },
-    { at: [0, 0.07, -1], size: [1.5, 0.12], color: [2.2, 1.25, 0.5], soft: 0.04 },
+    { at: [0, 0.07, -1], size: [1.5, 0.12], color: [1.3, 0.86, 0.5], soft: 0.04 },
   ],
 }); // prettier-ignore
 
@@ -84,7 +89,7 @@ function outside(options: Finish): Material {
   });
 }
 
-/** Paint that has worked outside: chipped on its edges, streaked down its sides, dusty on top, dirty in corners. */
+/** Paint that is looked after: a little dust on top, dark in the corners, bare where edges rub. */
 const worn = /* glsl */ `
   float gWear, gDust;
   vec3 weather(vec3 color, vec3 under, float amount) {
@@ -94,60 +99,55 @@ const worn = /* glsl */ `
     float seen = uMirror > .5 ? 1. : texture2D(uOcclusion, gl_FragCoord.xy / uSize).r;
     float run = smoothstep(.48, .8, vnoise(vec3(vWorld.x * 58., vWorld.y * 4., vWorld.z * 58.))) * smoothstep(.36, .66, fbm(vWorld * 3.1 + 9.)) * (1. - abs(n.y));
     gDust = smoothstep(.55, .95, n.y) * (.3 + .7 * fbm(vObj * 8.));
-    gWear = clamp(smoothstep(45., 125., curve) * smoothstep(.44, .56, fbm(vObj * 29.)) + smoothstep(.69, .72, fbm(vObj * 15. + 5.)), 0., 1.) * near * amount;
-    color *= .8 + .42 * fbm(vObj * 4.3);
-    color = mix(color, vec3(.045, .032, .027), .5 * run * near);
-    color = mix(color, vec3(.2, .185, .17), .32 * gDust);
+    gWear = clamp(smoothstep(45., 125., curve) * smoothstep(.5, .62, fbm(vObj * 29.)), 0., 1.) * near * amount;
+    color *= .9 + .2 * fbm(vObj * 4.3);
+    color = mix(color, vec3(.045, .032, .027), .12 * run * near);
+    color = mix(color, vec3(.2, .185, .17), .16 * gDust);
     color = mix(color, vec3(.022, .019, .018), .85 * (1. - seen));
     return mix(color, under, gWear);
   }`;
 
-// Storeys, in ems: four to the height of an x, five and a parapet to a capital.
+// Storeys, in ems: four to the height of an x, five and a parapet to a capital. A stroke is one room wide.
 const interior = /* glsl */ `
-  const float TALL = .1525, SLAB = .0125, DEEP = .17, WIDE = .1374, FIRST = .0431;
+  const float TALL = .1525, SLAB = .0095, DEEP = .17, WIDE = .1374, FIRST = .0431;
   vec3 gInside; float gBar;
   vec2 crate(vec3 o, vec3 d, vec3 c, vec3 h) {
     vec3 m = 1. / d, n = m * (o - c), k = abs(m) * h, a = -n - k, b = -n + k;
     return vec2(max(a.x, max(a.y, a.z)), min(b.x, min(b.y, b.z)));
   }
+  // Every room is the same: pale walls, a wooden floor, one line of light along the ceiling. A sheer
+  // curtain is drawn in some, a sideboard stands in a few, and here and there somebody has gone home.
   vec3 roomAt(vec3 p, vec3 d, vec3 at) {
     float storey = floor(p.y / TALL), cell = floor((p.x - FIRST) / WIDE);
     vec3 id = vec3(cell, storey, floor(at.x * 7.3) + floor(at.y * 3.1 + .5) * 17.);
-    float a = hash1(id + .5), b = hash1(id + 7.7), c = hash1(id + 13.1), e = hash1(id + 29.3);
+    float a = hash1(id + .5), b = hash1(id + 7.7), c = hash1(id + 13.1);
     vec3 lo = vec3(FIRST + cell * WIDE, storey * TALL, -.02 - DEEP), hi = lo + vec3(WIDE, TALL - SLAB * .5, DEEP);
     vec3 t = (mix(lo, hi, step(0., d)) - p) / d;
     float k = min(t.x, min(t.y, t.z));
     vec3 n = k == t.x ? vec3(-sign(d.x), 0., 0.) : k == t.y ? vec3(0., -sign(d.y), 0.) : vec3(0., 0., 1.);
     vec3 q = p + d * k;
-    vec3 wall = b > .74 ? vec3(.50, .31, .18) : mix(vec3(.80, .74, .64), vec3(.62, .64, .62), step(.45, b));
-    vec3 albedo = n.z > .5 ? wall : n.y > .5 ? vec3(.34, .21, .12) : n.y < -.5 ? vec3(.8) : wall * .82;
-    // A picture or a shelf on the back wall.
-    if (n.z > .5) {
-      vec2 f = vec2(q.x - mix(lo.x + .04, hi.x - .04, c), q.y - lo.y - .085);
-      if (e < .5 && abs(f.x) < .02 && abs(f.y) < .016) albedo *= .45;
-      else if (e > .62 && abs(f.x) < .042 && abs(fract(f.y * 46.) - .5) > .36 && abs(f.y) < .034) albedo *= .4;
-    }
-    for (int i = 0; i < 2; i++) {
-      float r = hash1(id + 41. + float(i) * 5.3), s = hash1(id + 61. + float(i) * 3.1);
-      vec3 h = vec3(mix(.011, .034, r), mix(.011, .034, s * s), .013);
-      vec3 m = vec3(mix(lo.x + h.x, hi.x - h.x, hash1(id + 83. + float(i))), lo.y + h.y, -.02 - DEEP * mix(.3, .88, s));
+    vec3 albedo = n.y > .5 ? vec3(.36, .245, .16) : n.y < -.5 ? vec3(.84, .8, .74) : vec3(.78, .72, .63) * (n.z > .5 ? 1. : .84);
+    if (b > .7) {
+      vec3 h = vec3(.034, .011, .012), m = vec3(mix(lo.x + h.x, hi.x - h.x, step(.5, a)), lo.y + h.y, lo.z + .014);
       vec2 hit = crate(p, d, m, h);
       if (hit.x > 0. && hit.x < hit.y && hit.x < k) {
         k = hit.x; q = p + d * k; vec3 l = (q - m) / h, g = abs(l);
         n = g.y > max(g.x, g.z) ? vec3(0., sign(l.y), 0.) : g.z > g.x ? vec3(0., 0., sign(l.z)) : vec3(sign(l.x), 0., 0.);
-        albedo = mix(vec3(.07, .06, .06), vec3(.42, .26, .15), r);
+        albedo = vec3(.3, .2, .13);
       }
     }
-    vec3 lampAt = vec3(mix(lo.x, hi.x, mix(.38, .62, c)), hi.y - .03, -.02 - DEEP * .46);
-    vec3 L = lampAt - q; float r2 = dot(L, L) + .0008;
-    float light = .0125 * max(dot(n, L), 0.) / (r2 * sqrt(r2)) + .16 + .3 * smoothstep(.1, .0, length(L));
-    vec3 tone = mix(vec3(1., .56, .235), vec3(1., .74, .46), a * a);
-    float lit = step(.09, c) * (.78 + .5 * b);
-    vec3 col = albedo * light * tone * 1.55 * lit + albedo * vec3(.018, .028, .05);
-    vec2 bulb = crate(p, d, lampAt, vec3(.021, .0028, .006));
-    if (lit > 0. && bulb.x > 0. && bulb.x < bulb.y && bulb.x < k) col = tone * vec3(5.4, 5.8, 6.4);
-    // A blind drawn part of the way.
-    if (e > .84 && p.y > hi.y - TALL * mix(.35, .8, a)) col = tone * (.34 + .5 * lit * exp(-abs(p.y - lampAt.y) * 14.)) * (.9 + .1 * step(.5, fract(p.y * 170.))) * max(lit, .1);
+    vec3 lampAt = vec3(clamp(q.x, lo.x + .02, hi.x - .02), hi.y - .014, -.02 - DEEP * .62);
+    vec3 L = lampAt - q; float r2 = dot(L, L) + .0011;
+    float light = .0075 * max(dot(n, L), 0.) / (r2 * sqrt(r2)) + .3 + .5 * exp(-length(L) * 26.);
+    float level = c < .03 ? .05 : mix(.72, 1.06, vnoise(vec3(at.xy * .9 + vec2(cell * .55, storey * .5), 4.)));
+    vec3 tone = vec3(1., .665, .375);
+    vec3 col = albedo * light * tone * 1.42 * level + albedo * (c < .03 ? vec3(.04, .06, .1) : vec3(.018, .028, .05));
+    // Linen: it takes the light of the room and lets nothing else through.
+    if (a > .56) {
+      float fold = .5 + .5 * sin(p.x * 760. + 1.3 * sin(p.x * 190. + b * 6.));
+      vec3 sheer = tone * (.50 + .42 * smoothstep(lo.y, hi.y, p.y)) * (.9 + .1 * fold) * level;
+      col = mix(col, sheer, .8);
+    }
     return col;
   }
   // A bar every so often, filtered to the width of a pixel.
@@ -172,11 +172,13 @@ function facade(): Material {
           gInside += min(roomAt(vObj + (ex * float(i) + ey * float(j)) / 3., d, at), vec3(4.));
         gInside /= 9.;
         float px = max(length(ey), 1e-5);
-        gBar = max(bars(vObj.y, TALL, SLAB, px), max(bars(vObj.x - FIRST, WIDE, .0052, px), .85 * bars(vObj.x - FIRST, WIDE / 3., .0024, px)));
-        diffuseColor.rgb = vec3(.30, .33, .38) * gBar;
+        gBar = max(bars(vObj.y, TALL, SLAB, px), bars(vObj.x - FIRST, WIDE, .0046, px));
+        diffuseColor.rgb = vec3(.05, .054, .062) * gBar;
       }`,
     rough: 'roughnessFactor = mix(roughnessFactor, .5, gBar);',
     glow: 'totalEmissiveRadiance += gInside * (1. - gBar);',
+    // Lamps outside leave no glints on it.
+    light: 'reflectedLight.directSpecular *= 0.;',
   });
 }
 
@@ -197,26 +199,27 @@ function paints(): Paint {
   const steel = { color: new Color(0.42, 0.44, 0.47), metalness: 1 };
   return {
     glass: facade(),
-    frame: outside({ color: new Color(0.5, 0.53, 0.58), roughness: 0.42 }),
-    // Flanks: a strip of windows to every storey. Roofs: gravel.
+    // Bronze gone dark, so that at night the letter is its lit glass.
+    frame: outside({ color: new Color(0.11, 0.115, 0.13), roughness: 0.36 }),
+    // Flanks: one tall window to every storey. Roofs: gravel.
     side: outside({
-      color: new Color(0.42, 0.45, 0.5),
-      roughness: 0.6,
+      color: new Color(0.15, 0.165, 0.195),
+      roughness: 0.52,
       pars: 'float gFlank;',
       paint: /* glsl */ `
         { vec3 n = normalize(vObjN); vec3 at = vWorld - vFrame * vObj;
           float px = max(fwidth(vObj.y), 1e-5), pz = max(fwidth(vObj.z), 1e-5);
           float v = fract(vObj.y / .1525) * .1525, wall = step(abs(n.y), .6);
           float w = clamp((v - .03) / px, 0., 1.) * clamp((.137 - v) / px, 0., 1.);
-          float s = (-vObj.z - .035) / .0425; float cell = floor(s);
-          w *= step(0., s) * step(s, 4.) * clamp((.5 - abs(fract(s) - .5) - .07) * .0425 / pz, 0., 1.);
+          float s = (-vObj.z - .05) / .075; float cell = floor(s);
+          w *= step(0., s) * step(s, 2.) * clamp((.5 - abs(fract(s) - .5) - .2) * .075 / pz, 0., 1.);
           w *= wall;
           float k = hash1(vec3(floor(vObj.y / .1525), cell, floor(at.x * 5.) + floor(vObj.x * 9.)));
-          gFlank = w * step(.42, k) * (.35 + .65 * smoothstep(.03, .137, v)) * (.7 + .6 * k);
+          gFlank = w * step(.3, k) * (.5 + .5 * smoothstep(.03, .137, v));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.012, .016, .024), w);
           float roof = smoothstep(.6, .75, n.y);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.11, .12, .135) * (.7 + .6 * vnoise(vWorld * 90.)), roof); }`,
-      glow: 'totalEmissiveRadiance += gFlank * vec3(1.15, .66, .3);',
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.07, .078, .092) * (.8 + .4 * vnoise(vWorld * 90.)), roof); }`,
+      glow: 'totalEmissiveRadiance += gFlank * vec3(.95, .6, .32);',
     }),
     paint: outside({
       color: new Color(0.62, 0.135, 0.042),
@@ -225,7 +228,7 @@ function paints(): Paint {
       clearcoatRoughness: 0.3,
       pars: worn,
       paint:
-        'diffuseColor.rgb = weather(diffuseColor.rgb, mix(vec3(.2, .195, .19), vec3(.13, .05, .022), smoothstep(.35, .65, vnoise(vObj * 70.))), 1.);',
+        'diffuseColor.rgb = weather(diffuseColor.rgb, mix(vec3(.2, .195, .19), vec3(.13, .05, .022), smoothstep(.35, .65, vnoise(vObj * 70.))), .6);',
       rough:
         'roughnessFactor = mix(roughnessFactor + .3 * (fbm(vObj * 12.) - .5) + .3 * gDust, .6, gWear);',
     }),
@@ -257,50 +260,17 @@ function paints(): Paint {
       rough:
         'roughnessFactor += .16 * vnoise(vec3(vObj.x * 300., vObj.y * 7., vObj.z * 300.));',
     }),
-    stripe: outside({
-      color: new Color(0.6, 0.3, 0.02),
-      roughness: 0.5,
-      pars: worn,
-      paint: /* glsl */ `
-        { float s = (vObj.x + vObj.y) * 27., k = clamp((abs(fract(s) - .5) - .25) / (fwidth(s) + 1e-4) + .5, 0., 1.);
-          diffuseColor.rgb = weather(mix(diffuseColor.rgb, vec3(.016), k), vec3(.16, .155, .15), 1.); }`,
-      rough: 'roughnessFactor = mix(roughnessFactor, .6, gWear);',
-    }),
-    marking: outside({
-      color: new Color(0.42, 0.425, 0.41),
-      roughness: 0.7,
-      paint:
-        'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .095, .11), smoothstep(.55, .66, fbm(vObj * 46.)));',
-    }),
-    rope: outside({
-      color: new Color(0.4, 0.31, 0.2),
-      roughness: 0.95,
-      paint: 'diffuseColor.rgb *= .45 + .8 * vnoise(vObj * 230.);',
-    }),
     light: lamp([3, 2.7, 2.2]),
     screen: lamp([0.5, 0.75, 1]),
-    glazing: outside({
-      color: new Color(0.008, 0.011, 0.016),
-      roughness: 0.06,
-      clearcoat: 1,
-    }),
-    beacon: lamp([2.4, 0.13, 0.05]),
     amber: outside({ color: new Color(0.3, 0.31, 0.33), roughness: 0.7 }),
     signal: lamp([2.7, 0.92, 0.07]),
-    off: outside({ color: new Color(0.02, 0.05, 0.035), roughness: 0.2 }),
     hull: outside({
       color: new Color(0.04, 0.058, 0.086),
       roughness: 0.46,
       pars: worn,
       paint: /* glsl */ `
-        { // Red below the waterline, rust where water runs off the deck.
-          float line = .022 + .006 * (fbm(vObj * vec3(9., 1., 9.)) - .5);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .028, .02), smoothstep(line + .002, line, vObj.y));
-          diffuseColor.rgb = weather(diffuseColor.rgb, vec3(.11, .05, .028), .9);
-          float down = .12 - vObj.y, far = .03 + .2 * vnoise(vec3(vObj.x * 21., 3.5, vObj.z * 21.));
-          float run = smoothstep(.56, .84, vnoise(vec3(vObj.x * 46., vObj.y * 3., vObj.z * 46.))) * smoothstep(far, far * .2, down)
-            * (.45 + .55 * vnoise(vec3(vObj.x * 210., vObj.y * 16., vObj.z * 210.)));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12, .046, .02), .5 * run * (1. - abs(normalize(vObjN).y))); }`,
+        { diffuseColor.rgb = weather(diffuseColor.rgb, vec3(.1, .1, .105), .3);
+          diffuseColor.rgb *= mix(.55, 1., smoothstep(.0, .05, vObj.y)); }`,
       rough:
         'roughnessFactor = mix(roughnessFactor + .35 * (fbm(vObj * 10.) - .5), .7, gWear);',
     }),
@@ -309,6 +279,8 @@ function paints(): Paint {
       color: new Color(0.075, 0.1, 0.13),
       roughness: 0.5,
       paint: 'diffuseColor.rgb *= .8 + .5 * fbm(vObj * vec3(4., 9., 4.));',
+      // The amber line along the top washes down the side it is on.
+      glow: 'totalEmissiveRadiance += vec3(.3, .14, .04) * exp(vObj.y * 9.) * step(0., vObj.z) * (.25 + .75 * max(normalize(vObjN).y, normalize(vObjN).z));',
     }),
     // The finished room.
     inside: indoors([0.72, 0.68, 0.6]),
@@ -373,11 +345,12 @@ interface Sheets {
   deck: Mirror;
 }
 
-/** The sheets of stone, steel and water. It has rained: hollows hold water and mirror what stands there. */
+/** The sheets of stone, steel and water. */
 function ground({ water, quay, deck }: Sheets, level: number, skyline: number) {
-  const puddles = (scale: string, from: number) => /* glsl */ `
-    gWet = smoothstep(${from.toFixed(3)}, ${(from + 0.07).toFixed(3)}, fbm(vWorld * ${scale} + 4.) + .05 * (vnoise(vWorld * 50.) - .5)) * step(.5, vObjN.y);
-    diffuseColor.rgb *= mix(1., .5, gWet);`;
+  // It has rained and everything is still damp, a little more in one place than in the next.
+  const damp = /* glsl */ `
+    gWet = (.42 + .5 * smoothstep(.2, .75, fbm(vWorld * vec3(.6, 1., .9) + 4.))) * step(.5, vObjN.y);
+    diffuseColor.rgb *= mix(1., .6, gWet);`;
   const stone = (mirror?: Mirror, wet = true): Finish => ({
     color: new Color(0.105, 0.12, 0.145),
     roughness: 0.42,
@@ -387,7 +360,7 @@ function ground({ water, quay, deck }: Sheets, level: number, skyline: number) {
         vec2 f = abs(fract(p) - .5), w = fwidth(p) + 1e-5;
         float joint = max(clamp((f.x - .488) / w.x, 0., 1.), clamp((f.y - .482) / w.y, 0., 1.)) * step(.5, vObjN.y);
         diffuseColor.rgb *= (.78 + .36 * hash1(floor(p) + 3.)) * (.85 + .3 * fbm(vWorld * 9.)) * (1. - .55 * joint); }
-      ${wet ? puddles('vec3(1.1, 1., 2.6)', 0.5) : 'gWet = 0.;'}`,
+      ${wet ? damp : 'gWet = 0.;'}`,
     rough:
       'roughnessFactor = mix(roughnessFactor + .3 * (fbm(vec3(vWorld.xz * 1.7, 3.)) - .45), .1, gWet);',
     ...(mirror && {
@@ -400,14 +373,14 @@ function ground({ water, quay, deck }: Sheets, level: number, skyline: number) {
     plain: outside(stone()),
     dry: outside(stone(undefined, false)),
     bank: outside({
-      ...stone(),
+      ...stone(undefined, false),
       color: new Color(0.034, 0.041, 0.054),
-      roughness: 0.55,
+      roughness: 0.72,
     }),
     deck: outside({
       ...steel,
       pars: 'float gWet;',
-      paint: `${steel.paint}\n${puddles('vec3(2.1, 1., 3.2)', 0.47)}`,
+      paint: `${steel.paint}\ndiffuseColor.rgb *= .62;\n${damp}`,
       rough:
         'roughnessFactor = mix(roughnessFactor + .25 * (fbm(vObj * 11.) - .45), .07, gWet);',
       bump: '{ vec3 q = vObj * 240.; normal = normalize(normal + (vec3(vnoise(q), vnoise(q + 7.), vnoise(q + 13.)) - .5) * .14 * (1. - gWet)); }',
@@ -612,51 +585,94 @@ function hoses(hand: Object3D, material: Material): Mesh[] {
   });
 }
 
+/** Where things stand for a headline, in CSS pixels of a page 1440 wide, and how large they are. */
+interface Staging {
+  focal: number;
+  /** The vanishing point. */
+  axis: [number, number];
+  /** Heights: the water, and the tops of the lock's walls and gates. */
+  water: number;
+  wall: number;
+  /** Size of the piece, the barge and the crew aboard. */
+  size: number;
+  /** The gates: how far in front of the letters, and where they begin, meet and end. */
+  gates: { z: number; from: number; meet: number; to: number };
+  /** The middle of the barge's deck, and its heading: 0 has the bow on the right. */
+  barge: { at: [number, number]; turn: number };
+  /** Where the crane stands on the barge, and how high it has lifted its spreader. */
+  crane: { x: number; lift: number };
+}
+
+const stagings: Record<Page['headline'], Staging> = {
+  when: {
+    focal: 1100,
+    axis: [640, 130],
+    water: -1.3,
+    wall: -0.42,
+    size: 1.8,
+    gates: { z: 3.4, from: 590, meet: 1010, to: 1430 },
+    barge: { at: [990, 762], turn: 12 },
+    crane: { x: -0.72, lift: 0.6 },
+  },
+  work: {
+    focal: 1100,
+    axis: [660, 400],
+    water: -0.62,
+    wall: -0.06,
+    size: 2,
+    gates: { z: 2.6, from: 700, meet: 1080, to: 1460 },
+    barge: { at: [1112, 806], turn: 170 },
+    crane: { x: -0.66, lift: 0.9 },
+  },
+};
+
 export const night: Draw = async (canvas, page) => {
   const [letterKit, crew] = await Promise.all([
     Kit.load(lettersUrl),
     Kit.load(crewUrl),
   ]);
-  const { width, height, ratio, letters, view } = page;
-  const close = view === 'gate';
-  const phone = width < 600;
+  const { width, height, ratio, letters, view, headline } = page;
   const stage = new Stage(canvas, width, height, ratio);
   const scene = new Scene();
   scene.environment = stage.surround(room);
   scene.background = new Color(0.03, 0.06, 0.13);
 
-  // Crew size: a storey is 0.15 em high, a letter's capital height 0.8.
-  const SIZE = phone ? 0.46 : 0.66;
-  const LOCK = phone ? 0.74 : 1;
-  const WATER = close ? -0.5 : phone ? -1.2 : -0.8;
-  /** The front edge of the lowest quay. */
-  const EDGE = phone ? 0.6 : 0.92;
+  const set = stagings[headline];
+  const { size: SIZE, water: WATER } = set;
 
   // Every line stands on a quay of its own: the last one in front, the others behind it and higher up.
   const baselines = [...new Set(letters.map(({ baseline }) => baseline))];
   const floor = Math.max(...baselines);
-  const lens = new ShiftLens({ width, height, focal: 1500, axis: [width / 2, phone ? 36 : 100], floor, unit: 100 }); // prettier-ignore
+  const lens = new ShiftLens({ width, height, focal: set.focal, axis: set.axis, floor, unit: 100 }); // prettier-ignore
   const em = letters[0]!.size / 100;
   const quays = baselines.map((baseline, line) => {
-    const z = (line - baselines.length + 1) * 1.36 * em;
+    const z = (line - baselines.length + 1) * 0.9 * em;
     return {
       z,
       y: lens.point(0, baseline, z).y,
       em: letters[0]!.size / lens.scale(z),
     };
   });
+  const EDGE = 0.145 * em;
 
   const paint = paints();
+  const dark = paint['graphite']!;
+  // No hazard stripes and no blinking lights: the crew is known by its color alone.
+  const signal = paint['signal']!;
+  Object.assign(paint, { stripe: dark, beacon: dark, signal: dark });
+  // What the crew works on is steel and shadow.
+  const plain: Paint = { ...paint, paint: dark, signal };
   const upward = new Vector3(0, 1, 0);
+  const DECK = WATER + 0.138 * SIZE;
   const sheets = {
     water: new Mirror(upward, WATER),
     quay: new Mirror(upward, 0),
-    deck: new Mirror(upward, WATER + 0.138 * LOCK),
+    deck: new Mirror(upward, DECK),
   };
   const stone = ground(sheets, WATER, quays[0]!.y);
-  paint['wet'] = stone.deck;
+  plain['wet'] = paint['wet'] = stone.deck;
 
-  const stop = letters.find(({ char }) => char === '.');
+  const stop = letters.find(({ char }) => char === '.')!;
   const { group, stood } = stand(
     letterKit,
     lens,
@@ -689,35 +705,33 @@ export const night: Draw = async (canvas, page) => {
 
   // The quays, with a notch where a letter reaches below its line.
   const wide = 40;
-  const lower = block([[-wide, -4], [wide, -4], [wide, EDGE], [-wide, EDGE]], WATER - 1.2, 0, [stone.quay, stone.wall]); // prettier-ignore
-  scene.add(lower);
-  quays.slice(0, -1).forEach(({ z, y, em }, line) => {
-    const front = z + 0.145 * em;
+  quays.forEach(({ z, y, em }, line) => {
+    const lowest = line === quays.length - 1;
+    // A quay above eye level ends right at its letters, or its edge would hide their feet.
+    const front = z + (y > lens.camera.position.y ? 0.02 : 0.145) * em;
     const outline: [number, number][] = [[-wide, -14], [wide, -14], [wide, front]]; // prettier-ignore
     const tail = stood.find(
-      ({ letter }) => letter.char === 'p' && letter.line === line,
+      ({ letter }) => letter.line === line && letter.char in TAILS,
     )?.letter;
     if (tail) {
       // Its sides follow the lines of sight, so on the page it drops straight down.
       const back = z - 0.27 * em;
-      const [left, right] = [
-        tail.x + 0.022 * tail.size,
-        tail.x + 0.202 * tail.size,
-      ];
+      const [left, right] = TAILS[tail.char]!.map(
+        (x) => tail.x + x * tail.size,
+      ) as [number, number];
       const at = (px: number, depth: number): [number, number] => [
         lens.point(px, 0, depth).x,
         depth,
       ];
-      outline.push(
-        at(right, front),
-        at(right, back),
-        at(left, back),
-        at(left, front),
-      );
+      outline.push(at(right, front), at(right, back), at(left, back), at(left, front)); // prettier-ignore
     }
-    scene.add(
-      block([...outline, [-wide, front]], -1, y, [stone.dry, stone.wall]),
-    );
+    outline.push([-wide, front]);
+    const quay = block(outline, WATER - 1.2, y, [
+      lowest ? stone.quay : stone.dry,
+      stone.wall,
+    ]);
+    scene.add(quay);
+    if (lowest) sheets.quay.hide.push(quay);
   });
   const sea = new Mesh(new PlaneGeometry(90, 26), stone.water);
   sea.rotation.x = -90 * DEG;
@@ -725,36 +739,19 @@ export const night: Draw = async (canvas, page) => {
   sea.receiveShadow = true;
   const sky = new Mesh(new PlaneGeometry(90, 24), stone.sky);
   sky.position.set(0, quays[0]!.y + 11.4, -12);
-  // The near bank, dark and out of focus: the job stands on it.
-  const shore = phone ? { py: 694, y: WATER + 0.3 } : { py: 812, y: 0 };
-  const near = lens.depth(shore.py, shore.y);
-  const bank = block([[-wide, near], [wide, near], [wide, 12.4], [-wide, 12.4]], WATER - 1.2, shore.y, [stone.bank, stone.wall], 0.02); // prettier-ignore
-  scene.add(sea, sky, bank);
+  scene.add(sea, sky);
   sheets.water.hide.push(sea);
-  sheets.quay.hide.push(lower, sea);
+  sheets.quay.hide.push(sea);
 
-  // Rooms that have not been checked yet are dark.
-  const unlit = outside({ color: new Color(0.16, 0.17, 0.19), roughness: 0.7 });
-  const dark: Paint = { ...paint };
-  for (const name of [
-    'inside',
-    'ceiling',
-    'wood',
-    'cloth',
-    'paper',
-    'leaf',
-    'light',
-    'screen',
-  ])
-    dark[name] = unlit;
   let seed = 11;
   const put = (
     name: string,
     at: Vector3,
     heading = 0,
     scale = SIZE,
+    coat = paint,
   ): Object3D => {
-    const node = crew.make(name, paint);
+    const node = crew.make(name, coat);
     node.position.copy(at);
     node.scale.setScalar(scale);
     facing(node, heading);
@@ -763,222 +760,104 @@ export const night: Draw = async (canvas, page) => {
     return node;
   };
 
-  // The lock: a barge at the quay, a gate across its way, a signal at the gate's end.
-  const lockX = phone ? -0.24 : 3.2;
-  const barge = put(
-    'barge',
-    new Vector3(lockX, WATER, EDGE + 0.62 * LOCK),
-    0,
-    LOCK,
+  // The lock. Its left wall comes all the way to the reader and carries what the page says.
+  const { gates } = set;
+  const at = (px: number, z = gates.z) => lens.point(px, 0, z).x;
+  const wall = [stone.bank, stone.wall] as [Material, Material];
+  scene.add(
+    block([[-wide, gates.z - 0.5], [at(gates.from) - 0.06, gates.z - 0.5], [at(gates.from) - 0.06, 9.4], [-wide, 9.4]], WATER - 1.2, set.wall, wall, 0.02), // prettier-ignore
+    block([[at(gates.to) + 0.06, gates.z - 0.5], [wide, gates.z - 0.5], [wide, gates.z + 0.7], [at(gates.to) + 0.06, gates.z + 0.7]], WATER - 1.2, set.wall, wall, 0.02), // prettier-ignore
   );
-  const bed = part(barge, 'bed').getWorldPosition(new Vector3());
-  const deck = WATER + 0.138 * LOCK;
+  // Two gates that lean on each other, against the water behind them.
+  const lean = 0.34;
+  for (const [from, side] of [
+    [gates.from, 1],
+    [gates.to, -1],
+  ] as const) {
+    const hinge = new Vector3(at(from), set.wall + 0.002, gates.z);
+    const leaf = put('leaf', hinge, 0, 1, plain);
+    const across = at(gates.meet) - hinge.x - side * 0.012;
+    // The line of light is on the reader's side of both.
+    leaf.scale.set(Math.hypot(across, lean) / 1.96, 1.05, 1.3 * side);
+    leaf.rotation.y = Math.atan2(lean, across);
+  }
+  // The barge, and the finished room on it, lit from inside.
+  const barge = put('barge', lens.ground(...set.barge.at, DECK).setY(WATER), set.barge.turn, SIZE, plain); // prettier-ignore
   sheets.deck.hide.push(sea);
   barge.traverse((node) => {
     if (node.name === 'wet') sheets.deck.hide.push(node);
   });
-  const hinge = new Vector3(
-    lockX + 1.4 * LOCK,
-    Math.min(WATER + 0.8 * LOCK, 0) - 0.004,
-    EDGE + 0.02,
-  );
-  const head = new Vector3(lockX + 1.94 * LOCK, hinge.y, EDGE + 1.68 * LOCK);
-  const leaf = put('leaf', hinge, 0, 1);
-  const across = head.clone().sub(hinge);
-  leaf.scale.set(across.length() / 1.96, 0.93 * LOCK, 0.93 * LOCK);
-  leaf.rotation.y = Math.atan2(-across.z, across.x);
-  // Its outer wall is low enough to see over, and ends where the gate closes.
-  const low = WATER + 0.17 * LOCK;
-  const outer: [number, number][] = [];
-  const [z0, z1] = [EDGE + 1.52 * LOCK, EDGE + 1.86 * LOCK];
-  for (const [cx, from] of [
-    [head.x + 0.08 * LOCK, 90],
-    [lockX - 1.7 * LOCK, 270],
-  ] as const)
-    for (let k = 0; k <= 16; k++) {
-      const turn = (from - k * 11.25) * DEG;
-      outer.push([cx + (Math.cos(turn) * (z1 - z0)) / 2, (z0 + z1) / 2 + (Math.sin(turn) * (z1 - z0)) / 2]); // prettier-ignore
-    }
-  scene.add(block(outer, WATER - 1.2, low, [stone.plain, stone.wall]));
-  put(
-    'mast',
-    new Vector3(head.x + 0.1 * LOCK, low, head.z - 0.08 * LOCK),
-    -14,
-    0.98 * LOCK,
-  );
-  if (!phone) put('steps', new Vector3(lockX - 1.52 * LOCK, 0, EDGE), 0, LOCK);
-
-  // The piece, lit from inside.
-  const piece = put('room', bed, 0, LOCK);
-  const glow = new PointLight(
-    new Color(1, 0.6, 0.28),
-    0.34 * LOCK * LOCK,
-    2.6,
-    2,
-  );
+  barge.updateMatrixWorld(true);
+  /** A point on the deck: along the barge, across it towards the reader, and up, in the barge's units. */
+  const aboard = (x: number, z: number, y = 0.138) =>
+    barge.localToWorld(new Vector3(x, y, z));
+  const bed = part(barge, 'bed').getWorldPosition(new Vector3());
+  // The room shows its open side to the reader, whichever way the barge lies.
+  const flip = Math.abs(set.barge.turn) > 90 ? 180 : 0;
+  const piece = put('room', bed, set.barge.turn - flip, SIZE);
+  const glow = new PointLight(new Color(1, 0.6, 0.28), 0.34 * SIZE * SIZE, 2.6 * SIZE, 2); // prettier-ignore
+  glow.position.copy(piece.position).add(new Vector3(0, 0.12 * SIZE, 0.05));
   scene.add(glow);
 
-  if (close) {
-    // The crane still carries the room while the deckhand takes hold of it.
-    piece.position.y += 0.2;
-    glow.position.copy(piece.position).add(new Vector3(0, 0.12, 0));
-    const crane = put(
-      'crane',
-      new Vector3(bed.x - 0.86, deck, bed.z - 0.04),
-      0,
-      SIZE * 0.92,
-    );
-    scene.add(
-      ...hoist(
-        crew,
-        paint,
-        crane,
-        piece.position.clone().add(new Vector3(0, 0.285, 0)),
-        0.62,
-        1,
-      ),
-    );
-    const hand = put(
-      'deckhand',
-      new Vector3(bed.x + 0.56, deck, bed.z + 0.02),
-      -90,
-      0.86,
-    );
-    grip(hand, [0.078, -0.078].map((z) => piece.position.clone().add(new Vector3(0.16, 0.13, z))) as [Vector3, Vector3], 92); // prettier-ignore
-    scene.add(...hoses(hand, paint['tyre']!));
-    put('mast', new Vector3(hinge.x + 0.1, 0, EDGE - 0.2), -10, 0.86);
-    const target = piece.position.clone().add(new Vector3(0.12, 0.13, 0));
+  // The crane has set the room down and lifted its spreader clear. The deckhand has checked it and still
+  // holds on to it.
+  const crane = put('crane', aboard(set.crane.x, 0), 0, 0.66 * SIZE);
+  scene.add(
+    ...hoist(crew, paint, crane, piece.position.clone().add(new Vector3(0, set.crane.lift * SIZE, 0)), 0.3 * SIZE, SIZE), // prettier-ignore
+  );
+  const hand = put('deckhand', aboard(0.86, 0), set.barge.turn - 90, 0.86 * SIZE); // prettier-ignore
+  grip(hand, [0.078, -0.078].map((z) => piece.localToWorld(new Vector3(flip ? -0.16 : 0.16, 0.13, z))) as [Vector3, Vector3], 92); // prettier-ignore
+  scene.add(...hoses(hand, paint['tyre']!));
+
+  // The empty plot at the end of the sentence, and the hand that will take the room there.
+  const spot = lens.point(stop.x + 0.1216 * stop.size, stop.baseline, 0);
+  const plot = put('plot', new Vector3(spot.x, 0, -0.12 * em), 0, 0.5 * em, plain); // prettier-ignore
+  const taker = put('deckhand', plot.position.clone().add(new Vector3(0.22 * em, 0, 0.05 * em)), -98, 0.3 * em); // prettier-ignore
+  grip(taker, [0.05, -0.02].map((z) => plot.position.clone().add(new Vector3(0.08 * em, 0.05 * em, z * em))) as [Vector3, Vector3], 150); // prettier-ignore
+
+  // A floodlight on a mast behind the reader, for whoever works here at night.
+  const flood = new SpotLight(new Color(1, 0.9, 0.78), 60 * SIZE, 0, 0.34, 0.9, 2); // prettier-ignore
+  flood.position.copy(bed).add(new Vector3(3.2, 3.6, 3.4));
+  flood.target.position.copy(aboard(0, 0));
+  scene.add(flood, flood.target);
+
+  scene.add(...dusk(stage, [0, 0, 1], 24));
+  if (view === 'gate') {
+    const target = piece.position
+      .clone()
+      .add(new Vector3(0.12, 0.2, 0).multiplyScalar(SIZE));
     const camera = new PerspectiveCamera(26, width / height, 0.2, 90);
-    camera.position.copy(target).add(new Vector3(-0.72, 0.6, 3.1));
+    camera.position
+      .copy(target)
+      .add(new Vector3(-0.72, 0.6, 3.1).multiplyScalar(SIZE));
     camera.lookAt(target);
     camera.updateMatrixWorld();
     const away = camera.position.distanceTo(target);
-    scene.add(...dusk(stage, [target.x, 0, 0], 9));
     stage.draw({
       scene,
       camera,
       mirrors: [sheets.water, sheets.quay, sheets.deck],
-      focus: {
-        from: away - 0.5,
-        to: away + 0.36,
-        near: 110,
-        far: 88,
-        most: 46,
-      },
+      focus: { from: away - 0.5 * SIZE, to: away + 0.36 * SIZE, near: 110, far: 88, most: 46 }, // prettier-ignore
       grade,
-      occlusion: { radius: 0.1, wide: 0.45, power: 1.15 },
+      occlusion: { radius: 0.1 * SIZE, wide: 0.45 * SIZE, power: 1.15 },
     });
     return;
   }
-
-  // At the gate: the crane has set the room down and the scanner has read it. Both wait.
-  glow.position
-    .copy(piece.position)
-    .add(new Vector3(0, 0.12, 0.05).multiplyScalar(LOCK));
-  const crane = put(
-    'crane',
-    new Vector3(bed.x - 1.18 * LOCK, deck, bed.z),
-    0,
-    0.62 * LOCK,
-  );
-  scene.add(
-    ...hoist(
-      crew,
-      paint,
-      crane,
-      piece.position.clone().add(new Vector3(0, 0.62 * LOCK, 0)),
-      0.33 * LOCK,
-      LOCK,
-    ),
-  );
-  const scanner = put(
-    'scanner',
-    new Vector3(bed.x + 0.45 * LOCK, deck, bed.z),
-    -90,
-    0.6 * LOCK,
-  );
-  part(scanner, 'head').position.y -= 0.26;
-
-  // The empty plot at the end of the sentence, and the hand that will take the room there.
-  if (stop) {
-    const spot = lens.point(stop.x + 0.1216 * stop.size, stop.baseline, 0);
-    const plot = put(
-      'plot',
-      new Vector3(spot.x + (phone ? 0.03 : 0), 0, -0.16),
-      0,
-      SIZE * 1.36,
-    );
-    const hand = put(
-      'deckhand',
-      plot.position.clone().add(new Vector3(0.71 * SIZE, 0, 0.18 * SIZE)),
-      -98,
-      SIZE * 0.92,
-    );
-    grip(hand, [0.136, -0.076].map((z) => plot.position.clone().add(new Vector3(0.26 * SIZE, 0.1 * SIZE, z * SIZE))) as [Vector3, Vector3], 150); // prettier-ignore
-  }
-
-  // The upper crane adds a room to the first line; the next one waits beside it. What stands farther
-  // back is larger, by as much as its letters are.
-  const first = stood.filter(({ letter }) => letter.line === 0).at(-1)!;
-  const far = (SIZE * first.em) / em;
-  const load = 0.5 * first.em;
-  const on = (one: (typeof stood)[number], x: number, y: number, z: number) =>
-    one.node.position.clone().add(new Vector3(x, y, z).multiplyScalar(one.em));
-  const next = crew.make('room', dark);
-  next.scale.setScalar(load);
-  // On a phone the links are right above the line, so there the room hangs beside its last letter.
-  next.position.copy(
-    phone ? on(first, 0.57, 0.4, -0.1) : on(first, 0.35, 0.685, -0.1),
-  );
-  const high = put('crane', on(first, phone ? 0.64 : 0.44, 0, 0.02).add(new Vector3(0.9 * far, 0, 0)), 0, far * (phone ? 1 : 1.12)); // prettier-ignore
-  scene.add(next, ...hoist(crew, paint, high, next.position.clone().add(new Vector3(0, 0.285 * load, 0)), 0.33 * load, load)); // prettier-ignore
-  const carrier = (at: Vector3, scale: number) => {
-    const node = put('carrier', at, 90, scale);
-    const carried = crew.make('room', dark);
-    carried.position.set(0, 0.13, 0);
-    node.add(carried);
-  };
-  carrier(
-    high.position
-      .clone()
-      .add(new Vector3((phone ? 0.86 : 1.02) * far, 0, -0.02)),
-    far,
-  );
-
-  const find = (char: string, nth = 0) =>
-    stood.filter(({ letter }) => letter.char === char).at(nth)!;
-  if (!phone) carrier(on(find('w', -1), -0.1, 0, 0).setZ(0.46), SIZE * 0.96);
-
-  // Two cradles keep the glass clean, and the roofs carry what roofs carry.
-  const cradle = (char: string, nth: number, y: number, scale: number) => {
-    const one = find(char, nth);
-    return put(
-      'cradle',
-      on(one, 0.112, y, 0.03),
-      0,
-      (scale * SIZE * one.em) / em,
-    );
-  };
-  part(cradle('l', 0, 0.44, 1), 'turret').rotation.y = 160 * DEG;
-  cradle('I', -1, 0.25, 0.9);
-  const roofs: [string, string, number, number, number, number?][] = [
-    ['unit', 'b', 0, 0.105, 0.8, 0.5], ['aerial', 'l', 0, 0.13, 0.8], ['unit', 'h', 0, 0.12, 0.8, 0.5], ['aerial', 'd', -1, 0.38, 0.8],
-    ['unit', 't', -1, 0.14, 0.77, 0.55], ['aerial', 'h', -1, 0.09, 0.8], ['unit', 'A', 0, 0.2, 0.8, 0.6], ['aerial', 'A', 0, 0.31, 0.8], ['unit', 'w', 0, 0.09, 0.6, 0.5],
-  ]; // prettier-ignore
-  for (const [name, char, nth, x, y, size = 0.55] of roofs) {
-    const one = find(char, nth);
-    if (one !== first) put(name, on(one, x, y, -0.12), 0, size * one.em * 0.5);
-  }
-
-  scene.add(...dusk(stage, [0, 1, 0], 22));
+  const front = lens.distance - barge.position.z;
   stage.draw({
     scene,
     camera: lens.camera,
     mirrors: [sheets.water, sheets.quay, sheets.deck],
-    focus: { from: 12.6, to: phone ? 20 : 18.4, near: 40, far: 46, most: 14 },
+    focus: { from: front - 1.3, to: lens.distance + 4, near: 60, far: 46, most: 20 }, // prettier-ignore
     grade,
     occlusion: { radius: 0.2, wide: 0.9, power: 1.15 },
   });
+};
+
+/** The part of a letter that hangs below its line: left and right, in ems. */
+const TAILS: Record<string, [number, number]> = {
+  p: [0.022, 0.202],
+  y: [0.012, 0.345],
 };
 
 function dusk(stage: Stage, at: [number, number, number], span: number) {
