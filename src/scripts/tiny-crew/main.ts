@@ -24,7 +24,8 @@ async function start(): Promise<void> {
   approve.removeEventListener('click', press);
   const live = new Live(
     {
-      box: pick('[data-set="hero"]'),
+      area: pick('[data-set="hero"]'),
+      box: pick('[data-set="hero"] .stage'),
       canvas: pick('[data-set="hero"] .scene'),
       ghost: pick('[data-set="hero"] .ghost'),
       approve,
@@ -35,7 +36,7 @@ async function start(): Promise<void> {
     },
     early,
   );
-  await live.start('when-wide');
+  await live.start();
   if (import.meta.env.DEV) Object.assign(window, { live }); // To look into it by hand
 }
 
@@ -49,7 +50,7 @@ async function make(): Promise<void> {
   }
   const [{ Hero }, { load }] = await Promise.all([import('./play/hero'), import('./play/assets')]); // prettier-ignore
   const canvas = document.createElement('canvas');
-  const hero = new Hero(canvas, name, await load(name), false, true);
+  const hero = new Hero(canvas, name, await load(name), true);
   Object.assign(window, {
     hero,
     poster: (ratio: number) => {
@@ -62,7 +63,7 @@ async function make(): Promise<void> {
 
 if (import.meta.env.DEV && (asked.has('bake') || asked.has('poster')))
   void make();
-else if (innerWidth >= 1100 && 'WebGL2RenderingContext' in window)
+else if ('WebGL2RenderingContext' in window)
   start().catch((error: unknown) => {
     // The picture stays, and so does everything the page says.
     console.warn('The scene could not start.', error);

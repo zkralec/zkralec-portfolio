@@ -1,22 +1,26 @@
 /**
- * The crew on the quay. They keep the same order along the headline, so that nobody ever has to pass anybody.
+ * The crew on one of the headline's quays. Places here are in the coordinates of its row (see site.ts), so
+ * every quay is worked the same way. They keep the same order along the headline, so that nobody ever has to pass anybody.
  * There is always some small job; when a letter is down, the two nearest drop theirs and stand it up again.
  */
-import { Vector3 } from 'three';
-import type { Site } from '../site';
+import { Vector3, type Object3D } from 'three';
+import type { Quay, Site } from '../site';
 import { DUTY, IDLE, type Crew, type Job, type Worker } from './crew';
 import type { Extras } from './extras';
 import type { Arm } from './hand';
-import type { Letter, Letters } from './letters';
+import type { Letter } from './letters';
 import { clamp, mix, smooth } from './math';
 
 /** How far from the letters they drive: over the small bridge where a letter hangs through the quay. */
 export const LANE = 0.58;
+export const BRIDGE = 0.03;
 /** Room that each of them needs. */
 const ROOM = 0.8;
 const BACK = Math.PI;
 const ease = (t: number) => smooth(0, 1, t);
 const [a, b, m] = [new Vector3(), new Vector3(), new Vector3()];
+const add = (p: Vector3, x: number, y: number, z: number) =>
+  p.clone().add(a.set(x, y, z));
 
 /** Places at a letter's foot with a window in reach, as parts of its width. */
 const PANES: Record<string, number[]> = {
@@ -44,39 +48,64 @@ export class Yard {
   /** Everybody there is, from left to right, and how many of them are at work. */
   active: Worker[] = [];
   onLand: (at: Vector3, strength: number, width: number) => void = () => undefined; // prettier-ignore
-  /** The letter in the visitor's hands. */
-  grabbed: Letter | null = null;
   /** The full stop stands: one more thing to look after. */
   complete = false;
   private ropes: Rope[] = [];
   private jobs: Job[] = [];
 
+  /** The leftmost and rightmost place to be. */
+  readonly ends: [number, number];
+
   constructor(
     private crew: Crew,
     private site: Site,
-    private letters: Letters,
-    private staff: Worker[],
-  ) {}
+    private quay: Quay,
+    readonly row: Object3D,
+    private letters: Letter[],
+    /** The headline ends here, with its full stop. */
+    private last: boolean,
+  ) {
+    const { layout, lens, stop } = site;
+    const edge = lens.camera.position.x + (layout.width - layout.axis[0]) / layout.unit; // prettier-ignore
+    this.ends = [
+      letters[0]!.placed.at.x,
+      layout.terraces ? edge - 0.42 : stop.x + 1.3,
+    ];
+  }
 
-  /** Starts the shift with so many of them. */
-  begin(places: number[]): void {
-    const { crew, staff, site } = this;
+  /** Starts the shift with these people, one for every place. */
+  begin(places: number[], staff: Worker[]): void {
+    const { crew, site, row } = this;
     for (const job of this.jobs) crew.drop(job);
     this.jobs = [];
     this.ropes = [];
-    this.grabbed = null;
     this.complete = false;
-    for (const worker of staff) worker.stop();
-    this.active = staff.slice(0, places.length);
-    this.active.forEach((worker, k) => {
+    this.active = staff;
+    staff.forEach((worker, k) => {
       const x = places[k]!;
+      worker.stop();
+      worker.mates = staff;
       worker.bound = x;
       worker.fold();
-      const last = k === places.length - 1;
+      row.add(worker.hand.root);
       // The last one waits by the free place at the end of the line.
+      const last = this.last && k === places.length - 1;
       worker.hand.put(x, last ? site.stop.z + 0.1 : LANE - 0.06, last ? -BACK / 2 : BACK); // prettier-ignore
-      worker.watch(a.set(x - (last ? 0.7 : 0), last ? 0.05 : 0.6, 0));
+      worker.watch(this.at(x - (last ? 0.7 : 0), last ? 0.05 : 0.6, 0));
     });
+  }
+
+  /** A place of this row, in the scene. */
+  private at(x: number, y: number, z: number, out = new Vector3()): Vector3 {
+    return this.row.localToWorld(out.set(x, y, z));
+  }
+
+  /** How high the ground is: they drive over the slot on a small bridge. */
+  level(x: number): number {
+    const { gap } = this.quay;
+    if (!gap) return 0;
+    const [from, to] = gap;
+    return BRIDGE * smooth(from - 0.42, from - 0.12, x) * (1 - smooth(to + 0.12, to + 0.42, x)); // prettier-ignore
   }
 
   /** Whoever stands at the end of the headline, unless there is something more important. */
@@ -85,16 +114,11 @@ export class Yard {
     return last && last.busy < DUTY ? last : undefined;
   }
 
-  /** The letters on their own quay. */
-  private get near(): Letter[] {
-    return this.letters.list.filter(({ far }) => !far);
-  }
-
   tick(): void {
     const { crew } = this;
     this.jobs = this.jobs.filter((job) => crew.runs(job));
     // The dark ones first, and of those the nearest: they walk no farther than they have to.
-    const broken = this.near.filter((letter) => !letter.minded && letter !== this.grabbed && (letter.standing ? letter.wanted < 1 : letter.tilt >= 0.12 || letter.down)); // prettier-ignore
+    const broken = this.letters.filter((letter) => !letter.minded && !letter.grabbed && (letter.standing ? letter.wanted < 1 : letter.tilt >= 0.12 || letter.down)); // prettier-ignore
     if (broken.length > 1) {
       const { active } = this;
       const cost = ({ home, wanted }: Letter) => 3 * wanted + Math.min(...active.map(({ hand, busy }) => busy < DUTY ? Math.abs(hand.place.x - home.x) : 99)); // prettier-ignore
@@ -131,14 +155,14 @@ export class Yard {
     const { placed, width } = letter;
     const middle = placed.at.x + width / 2;
     const half = Math.max(0.37, width * 0.3);
-    const slot = this.site.quays[placed.line]?.slot;
-    if (slot && middle > slot.near[0] - 0.3 && middle < slot.near[1] + 0.3)
-      return [slot.near[0] - 0.33, slot.near[1] + 0.33];
+    const { gap } = this.quay;
+    if (gap && middle > gap[0] - 0.3 && middle < gap[1] + 0.3)
+      return [gap[0] - 0.33, gap[1] + 0.33];
     return [middle - half, middle + half];
   }
 
   private *fix(letter: Letter, team: Worker[]): Job {
-    const { crew } = this;
+    const { crew, row, quay } = this;
     const { body, placed } = letter;
     const name = `“${placed.char}”`;
     const say = (line: string) => team.forEach((worker) => (worker.line = line)); // prettier-ignore
@@ -155,17 +179,16 @@ export class Yard {
     try {
       for (;;) {
         for (const worker of team) {
-          worker.watch((out) =>
-            out.copy(body.at).setY(Math.max(body.at.y, 0.3)),
-          );
+          worker.watch((out) => {
+            row.localToWorld(out.copy(body.at).setY(Math.max(body.at.y, 0.3)));
+          });
           worker.fold();
         }
         say(`On the way to the ${name}.`);
         yield* crew.wait(0.22);
         yield* crew.all(...team.map((worker, k) => worker.drive(spot(k), LANE + 0.06, BACK, 3.4))); // prettier-ignore
-        if (this.grabbed === letter)
-          say(`Waiting for you to let go of the ${name}.`);
-        yield* crew.until(() => this.grabbed !== letter && (body.asleep || letter.standing)); // prettier-ignore
+        if (letter.grabbed) say(`Waiting for you to let go of the ${name}.`);
+        yield* crew.until(() => !letter.grabbed && (body.asleep || letter.standing)); // prettier-ignore
         if (letter.standing) break; // It only rocked.
         if (letter.tilt < 0.03 && letter.astray < 0.05) {
           yield;
@@ -179,15 +202,14 @@ export class Yard {
         const hold = (k: number, { side }: Arm) => (pair ? k : side > 0 ? 0 : 1) as 0 | 1; // prettier-ignore
         mine = team.flatMap((worker, k) => worker.hand.arms.map((arm) => ({ worker, arm, letter, hold: hold(k, arm), out: 0 }))); // prettier-ignore
         this.ropes.push(...mine);
-        const { grabbed } = this;
-        if (grabbed === letter || !body.asleep) {
+        if (letter.grabbed || !body.asleep) {
           letGo();
           continue;
         }
         yield* crew.ramp(0.36, (t) => mine.forEach((rope) => (rope.out = 1 - (1 - t) ** 2))); // prettier-ignore
         yield* crew.wait(0.18);
-        const lost = () => !body.held || this.grabbed === letter;
-        if (this.grabbed !== letter && body.asleep) letter.take();
+        const lost = () => !body.held || letter.grabbed;
+        if (!letter.grabbed && body.asleep) letter.take();
         say(`Pulling the ${name} upright.`);
         const long = clamp(letter.from.angle / 1.5, 0.5, 1) * (pair ? 1 : 1.35);
         let up = 0;
@@ -235,7 +257,7 @@ export class Yard {
           yield;
         }
         letter.lift(1);
-        this.onLand(a.set(letter.home.x, 0, placed.at.z), 0.75, letter.width);
+        this.onLand(this.at(letter.home.x, 0, 0, a), 0.75, letter.width * quay.grow); // prettier-ignore
         letGo();
         for (const { hand } of team) hand.jolt(0.8);
         for (let t = 0; t < 1 && !lost(); t += crew.dt / 0.75) {
@@ -252,7 +274,7 @@ export class Yard {
         for (const worker of team) worker.fold();
         letter.wanted = 1;
         let t = 0;
-        for (const worker of team) worker.watch((out) => out.set(letter.home.x, mix(0.3, letter.tall, ease(t)), 0)); // prettier-ignore
+        for (const worker of team) worker.watch((out) => this.at(letter.home.x, mix(0.3, letter.tall, ease(t)), 0, out)); // prettier-ignore
         for (; t < 1; t += crew.dt / 1.7) yield;
         yield* crew.wait(0.3);
         break;
@@ -272,12 +294,11 @@ export class Yard {
 
   /** The stretch that is somebody's own for now. */
   private range(worker: Worker): [number, number] {
-    const { active, site } = this;
+    const { active, ends } = this;
     const k = active.indexOf(worker);
     const edge = (other: Worker | undefined, way: 1 | -1, end: number) =>
       other ? (way > 0 ? Math.max(other.bound, other.hand.place.x) + ROOM : Math.min(other.bound, other.hand.place.x) - ROOM) : end; // prettier-ignore
-    const first = site.letters[0]!;
-    return [edge(active[k - 1], 1, first.at.x), edge(active[k + 1], -1, site.stop.x + 1.3)]; // prettier-ignore
+    return [edge(active[k - 1], 1, ends[0]), edge(active[k + 1], -1, ends[1])];
   }
 
   private *idle(worker: Worker): Job {
@@ -287,14 +308,14 @@ export class Yard {
     for (;;) {
       const [low, high] = this.range(worker);
       const near = ({ x }: { x: number }) => x > low && x < high;
-      const panes = this.near
+      const panes = this.letters
         .filter((letter) => letter.standing && letter.power > 0.9)
         .flatMap((letter) => (PANES[letter.placed.char] ?? []).map((k) => ({ letter, x: letter.placed.at.x + k * letter.width }))) // prettier-ignore
         .filter(near)
         .sort((p, q) => Math.abs(p.x - hand.place.x) - Math.abs(q.x - hand.place.x)); // prettier-ignore
       const pane = panes[Math.floor(chance.next() ** 1.6 * Math.min(panes.length, 6))]; // prettier-ignore
       const what = chance.next();
-      const end = near({ x: site.stop.x + 0.75 }) && worker === this.active.at(-1); // prettier-ignore
+      const end = this.last && near({ x: site.stop.x + 0.75 }) && worker === this.active.at(-1); // prettier-ignore
       if (end && what < 0.35) yield* this.tendStop(worker);
       else if (pane && what < 0.68) yield* this.polish(worker, pane);
       else if (pane && what < 0.86) yield* this.tighten(worker, pane);
@@ -311,20 +332,21 @@ export class Yard {
     const { chance } = crew;
     const { hand } = worker;
     worker.line = `Off to clean a window of the “${letter.placed.char}”.`;
-    worker.watch(new Vector3(x, 0.5, 0));
+    worker.watch(this.at(x, 0.5, 0));
     yield* worker.drive(x, LANE - 0.06, BACK);
     worker.line = `Cleaning a window of the “${letter.placed.char}”.`;
     const arm = chance.pick(hand.arms);
     const pane = new Vector3(x - arm.side * 0.1, chance.between(0.5, 0.66), 0.012); // prettier-ignore
-    worker.watch(pane);
-    yield* worker.reach(arm, pane, BACK / 2, 0.08);
+    const there = this.at(pane.x, pane.y, pane.z);
+    worker.watch(there);
+    yield* worker.reach(arm, there, BACK / 2, 0.08);
     const wide = chance.between(0.05, 0.085);
     const rounds = chance.between(2, 3.4);
     let t = 0;
     while (t < rounds && letter.standing) {
       t += crew.dt * 1.15;
       const angle = t * Math.PI * 2;
-      a.set(pane.x + Math.sin(angle) * wide, pane.y + (Math.cos(angle) - 1) * wide * 0.8, pane.z); // prettier-ignore
+      this.at(pane.x + Math.sin(angle) * wide, pane.y + (Math.cos(angle) - 1) * wide * 0.8, pane.z, a); // prettier-ignore
       arm.track(hand.inside(a, b), BACK / 2);
       yield;
     }
@@ -332,7 +354,7 @@ export class Yard {
     arm.fold();
     yield* crew.wait(0.7);
     if (chance.next() < 0.4) {
-      worker.watch(new Vector3(x, 1.4, 0));
+      worker.watch(this.at(x, 1.4, 0));
       yield* crew.wait(0.9);
     }
   }
@@ -344,11 +366,11 @@ export class Yard {
     const { crew } = this;
     const { hand } = worker;
     worker.line = `Off to the foot of the “${letter.placed.char}”.`;
-    worker.watch(new Vector3(x, 0.05, 0));
+    worker.watch(this.at(x, 0.05, 0));
     yield* worker.drive(x, LANE, BACK);
     worker.line = `Tightening a bolt under the “${letter.placed.char}”.`;
     const arm = crew.chance.pick(hand.arms);
-    const bolt = new Vector3(x - arm.side * 0.08, 0.03, 0.07);
+    const bolt = this.at(x - arm.side * 0.08, 0.03, 0.07);
     worker.watch(bolt);
     yield* worker.reach(arm, bolt, 2.75, 0.06);
     for (let turn = 0; turn < 3; turn++) {
@@ -360,8 +382,7 @@ export class Yard {
       yield* crew.wait(0.22);
     }
     // Leans on the wall: it holds.
-    a.set(x - arm.side * 0.08, 0.42, 0.01);
-    yield* worker.reach(arm, a, BACK / 2, 0.04);
+    yield* worker.reach(arm, this.at(x - arm.side * 0.08, 0.42, 0.01, a), BACK / 2, 0.04); // prettier-ignore
     hand.jolt(0.35);
     yield* crew.wait(0.45);
     arm.fold();
@@ -372,11 +393,11 @@ export class Yard {
     const { crew } = this;
     const { chance } = crew;
     const { hand } = worker;
-    const letter = this.near.reduce((p, q) => Math.abs(p.home.x - hand.place.x) < Math.abs(q.home.x - hand.place.x) ? p : q); // prettier-ignore
+    const letter = this.letters.reduce((p, q) => Math.abs(p.home.x - hand.place.x) < Math.abs(q.home.x - hand.place.x) ? p : q); // prettier-ignore
     worker.line = `Looking over the front of the “${letter.placed.char}”.`;
     const { x } = letter.placed.at;
     const arm = chance.pick(hand.arms);
-    worker.watch(a.set(hand.place.x, 1, 0));
+    worker.watch(this.at(hand.place.x, 1, 0, a));
     yield* worker.turn(BACK + chance.between(-0.12, 0.12));
     yield* worker.drive(hand.place.x, LANE + 0.17, undefined, 0.5);
     for (const [k, y] of [
@@ -384,7 +405,7 @@ export class Yard {
       [0.3, 1.9],
       [0.8, 1.4],
     ] as const) {
-      const at = new Vector3(x + k * letter.width, Math.min(y, letter.tall), 0); // prettier-ignore
+      const at = this.at(x + k * letter.width, Math.min(y, letter.tall), 0);
       worker.watch(at);
       // It leans back to look up, and its arm goes along.
       hand.pull = smooth(0.6, 1.9, y) * 0.8;
@@ -393,13 +414,13 @@ export class Yard {
       yield* crew.wait(chance.between(0.6, 1));
     }
     hand.pull = 0;
-    const wall = new Vector3(hand.place.x - arm.side * 0.09, 0.44, 0.012);
+    const wall = this.at(hand.place.x - arm.side * 0.09, 0.44, 0.012);
     worker.watch(wall);
     yield* worker.drive(hand.place.x, LANE - 0.06, BACK, 0.6);
     for (let k = 0; k < 2; k++) {
       yield* worker.reach(arm, wall, BACK / 2, 0.03);
       hand.jolt(0.16);
-      arm.move(hand.inside(a.copy(wall).setZ(0.1)), BACK / 2, 0);
+      arm.move(hand.inside(add(wall, 0, 0, 0.09)), BACK / 2, 0);
       yield* crew.wait(0.24);
     }
     arm.fold();
@@ -440,10 +461,11 @@ export class Yard {
         from: a,
         to: b,
         by: m,
-        radius: 0.0105,
+        // Never thinner than a phone can show.
+        radius: Math.max(0.0105, 0.8 / this.site.layout.unit) * this.quay.grow,
         coat,
         out,
-        end: 0.02,
+        end: 0.02 * this.quay.grow,
       });
     }
   }

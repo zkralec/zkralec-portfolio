@@ -10,6 +10,8 @@ const SLACK = 7;
 const PULL = 0.94;
 /** A finger covers more than a pointer. */
 const FINGER = 10;
+/** Milliseconds after which a page that was scrolling counts as still. */
+const REST = 160;
 
 export class Pointer {
   /** Something was asked what it is doing, or nothing was. */
@@ -19,12 +21,15 @@ export class Pointer {
   private press: { id: number; x: number; y: number; found: Found | null; touch: boolean } | null = null; // prettier-ignore
   private drag: { letter: Letter; depth: number } | null = null;
   private hover: { x: number; y: number } | null = null;
+  /** When the page last scrolled: a finger that stops it does not mean the letter below. */
+  private scrolled = -REST;
   private stop = new AbortController();
 
   constructor(
     private hero: Hero,
     private player: Player,
     private canvas: HTMLCanvasElement,
+    area: HTMLElement,
   ) {
     const { signal } = this.stop;
     const on = <K extends keyof HTMLElementEventMap>(
@@ -34,8 +39,9 @@ export class Pointer {
     ) =>
       // prettier-ignore
       node.addEventListener(type, run, { signal, passive: true });
-    on(player.box, 'pointermove', (event) => this.move(event));
-    on(player.box, 'pointerleave', () => {
+    addEventListener('scroll', () => (this.scrolled = performance.now()), { signal, passive: true }); // prettier-ignore
+    on(area, 'pointermove', (event) => this.move(event));
+    on(area, 'pointerleave', () => {
       this.hover = null;
       hero.pointer.still = Math.max(hero.pointer.still, 4);
     });
@@ -50,6 +56,7 @@ export class Pointer {
     if (event.button !== 0 || !event.isPrimary) return;
     const [x, y] = this.player.at(event);
     const touch = event.pointerType === 'touch';
+    if (touch && performance.now() - this.scrolled < REST) return;
     this.press = { id: event.pointerId, x: event.clientX, y: event.clientY, touch, found: this.hero.find(x, y, touch ? FINGER : 0) }; // prettier-ignore
     if (!touch) this.canvas.setPointerCapture(event.pointerId);
     this.hero.move(x, y);
@@ -65,7 +72,10 @@ export class Pointer {
       this.pull(x, y);
       return;
     }
-    const far = Math.hypot(event.clientX - press.x, event.clientY - press.y);
+    const [dx, dy] = [event.clientX - press.x, event.clientY - press.y];
+    // A finger that starts up or down scrolls the page.
+    if (press.touch && Math.abs(dy) > Math.abs(dx)) return;
+    const far = Math.hypot(dx, dy);
     if (far < SLACK || press.found?.kind !== 'letter' || press.found.letter.far || this.player.paused) return; // prettier-ignore
     const { letter, at } = press.found;
     const { body } = letter;
@@ -73,7 +83,7 @@ export class Pointer {
     body.wake();
     const from = at.clone().sub(body.at).applyQuaternion(body.turn.clone().invert()); // prettier-ignore
     body.tow = { from, to: at.clone(), strength: PULL };
-    hero.yard.grabbed = letter;
+    letter.grabbed = true;
     this.drag = { letter, depth: at.z };
     this.pull(x, y);
   }
@@ -81,15 +91,21 @@ export class Pointer {
   /** Towards the pointer, and the farther the more into the picture, where there is room to fall. */
   private pull(x: number, y: number): void {
     const { hero, press, drag } = this;
-    const { tow } = drag!.letter.body;
+    const { body, placed } = drag!.letter;
+    const { tow } = body;
     if (!tow || !press) return;
     const start = this.player.at({ clientX: press.x, clientY: press.y });
-    const { lens } = hero.site;
-    const scale = lens.scale(drag!.depth);
+    const { lens, quays } = hero.site;
+    const { origin, grow } = quays[placed.line]!;
+    const depth = origin.z + drag!.depth * grow;
+    const scale = lens.scale(depth) * grow;
     const [right, down] = [(x - start[0]) / scale, (y - start[1]) / scale];
     // Pulled down, the top can only go one way: back, as it does on the page when the letter falls.
     const back = Math.hypot(right, down) * 0.5 + Math.max(0, down) * 1.1;
-    tow.to.copy(lens.point(x, y, drag!.depth));
+    tow.to
+      .copy(lens.point(x, y, depth))
+      .sub(origin)
+      .divideScalar(grow);
     tow.to.y = Math.max(tow.to.y + Math.max(0, down) * 0.7, 0.05);
     tow.to.z -= Math.min(1.7, back);
   }
@@ -125,7 +141,7 @@ export class Pointer {
     this.press = null;
     if (!this.drag) return;
     this.drag.letter.body.tow = null;
-    this.hero.yard.grabbed = null;
+    this.drag.letter.grabbed = false;
     this.drag = null;
   }
 
@@ -143,7 +159,7 @@ export class Pointer {
   }
 }
 
-/** Where a letter is struck when nobody points at it: high up, a little off its middle. */
+/** Where a letter is struck when nobody points at it: high up, a little off its middle. In its row. */
 export function blow({ home, tall }: Letter): Vector3 {
   return new Vector3(home.x + 0.12, tall * 0.72, 0);
 }

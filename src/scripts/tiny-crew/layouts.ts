@@ -3,7 +3,10 @@
  * the window (see styles/tiny-crew.css). The same numbers place the page's letters, the pictures made by
  * bake.ts and everything that moves in play/, so all three always agree.
  */
-export type Name = 'when-wide' | 'work-wide' | 'when-tall';
+export type Name = `${'when' | 'work'}-${'wide' | 'tall'}`;
+
+/** When the page shows the sets made for a phone held upright. tiny-crew.css repeats it. */
+export const TALL = '(max-width: 1099px) and (max-aspect-ratio: 4/5)';
 
 export interface Layout {
   width: number;
@@ -18,6 +21,12 @@ export interface Layout {
   size: number;
   baselines: number[];
   letters: [char: string, line: number, x: number][];
+  /**
+   * How far a line stands behind the next one, in ems. With `terraces` the crew can get to all of them: each
+   * has a quay wide enough to work on, and enough room behind it for a letter that falls.
+   */
+  apart: number;
+  terraces?: boolean;
   /** Heights: the water and the top of the lock's walls and gates. Depth of the quay's edge. */
   water: number;
   wall: number;
@@ -31,6 +40,8 @@ export interface Layout {
   barge: { at: [number, number]; turn: number; quay: [number, number] };
   /** Where the crane stands on the barge, and its size. */
   crane: { x: number; z: number; size: number };
+  /** What casts a shadow: the middle of it, half its size as the light sees it, and the shadow's pixels. */
+  shade: { middle: [number, number, number]; half: [number, number]; map: [number, number] }; // prettier-ignore
 }
 
 const wide = {
@@ -39,7 +50,28 @@ const wide = {
   plate: { x: -300, y: -60, width: 2040, height: 1140 },
   unit: 100,
   scale: 1.8,
-};
+  apart: 0.9,
+  shade: { middle: [0.4, -0.4, 1.8], half: [8.2, 4.2], map: [2048, 1024] },
+} satisfies Partial<Layout>;
+
+/** A phone, held upright: the headline on two terraces, and the lock right below. */
+const tall = {
+  width: 390,
+  height: 600,
+  plate: { x: -20, y: -20, width: 430, height: 680 },
+  unit: 52,
+  focal: 588,
+  axis: [195, 100],
+  terraces: true,
+  water: -1,
+  wall: -0.3,
+  edge: 1.05,
+  gate: { z: 2.6, from: 8, meet: 195, to: 382 },
+  scale: 1.7,
+  barge: { at: [195, 490], turn: 10, quay: [1.08, 1.9] },
+  crane: { x: -0.66, z: -0.08, size: 0.8 },
+  shade: { middle: [0, 0.6, 0.8], half: [5, 5.2], map: [1024, 1024] },
+} satisfies Partial<Layout>;
 
 export const layouts: Record<Name, Layout> = {
   'when-wide': {
@@ -73,23 +105,20 @@ export const layouts: Record<Name, Layout> = {
     crane: { x: -0.66, z: -0.08, size: 0.8 },
   },
   'when-tall': {
-    width: 390,
-    height: 844,
-    plate: { x: -160, y: -40, width: 710, height: 1000 },
-    unit: 45,
-    focal: 495,
-    axis: [195, 200],
-    size: 150,
-    baselines: [180, 330],
-    letters: [],
-    water: -1.3,
-    wall: -0.42,
-    edge: 1.05,
-    gate: { z: 3.2, from: 40, meet: 200, to: 370 },
-    scale: 1.8,
+    ...tall,
+    size: 136,
+    baselines: [166, 307],
+    letters: [['S', 0, 16], ['a', 0, 77.74], ['y', 0, 139.76], ['w', 1, 16], ['h', 1, 115.42], ['e', 1, 181.11], ['n', 1, 241.15], ['.', 1, 306.84]], // prettier-ignore
+    apart: 1.57,
     hands: 1.16,
-    barge: { at: [200, 520], turn: 10, quay: [3.4, 1.92] },
-    crane: { x: -0.66, z: -0.08, size: 0.8 },
+  },
+  'work-tall': {
+    ...tall,
+    size: 100,
+    baselines: [203, 307],
+    letters: [['I', 0, 16], ['p', 0, 59.95], ['u', 0, 107.6], ['t', 0, 155.55], ['A', 0, 205], ['I', 0, 250.7], ['t', 1, 16], ['o', 1, 49.3], ['w', 1, 116.3], ['o', 1, 188.55], ['r', 1, 234.65], ['k', 1, 268.2], ['.', 1, 311.8]], // prettier-ignore
+    apart: 2,
+    hands: 1.05,
   },
 };
 

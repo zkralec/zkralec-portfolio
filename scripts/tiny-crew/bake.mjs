@@ -2,7 +2,7 @@
  * Saves the still pictures of a set for the page that moves (src/scripts/tiny-crew/bake.ts):
  *
  *     npx astro dev --port 4401
- *     node scripts/tiny-crew/bake.mjs when-wide work-wide when-tall
+ *     node scripts/tiny-crew/bake.mjs when-wide work-wide when-tall work-tall
  *
  * Each set becomes two pictures, with its headline and without: a letter that falls uncovers the second.
  */
@@ -14,7 +14,8 @@ const out = 'src/assets/lab/tiny-crew/plates';
 const sizes = {
   'when-wide': [2040, 1140, 1.5],
   'work-wide': [2040, 1140, 1.5],
-  'when-tall': [710, 1000, 2],
+  'when-tall': [430, 680, 3],
+  'work-tall': [430, 680, 3],
 };
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({

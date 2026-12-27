@@ -1,5 +1,5 @@
 /** The hero on the page: the scene over its picture, the words beside it and the controls. */
-import type { Name } from '../layouts';
+import { layouts, TALL, type Name } from '../layouts';
 import { load } from './assets';
 import { Hero, type Found } from './hero';
 import { mix } from './math';
@@ -8,6 +8,9 @@ import { blow, Pointer } from './pointer';
 import type { Phase } from './show';
 
 export interface Ui {
+  /** All of the set, words included: anywhere on it the crew notices the pointer. */
+  area: HTMLElement;
+  /** Its picture. */
   box: HTMLElement;
   canvas: HTMLCanvasElement;
   /** Shows the last picture while the scene behind it starts over. */
@@ -35,8 +38,12 @@ export class Live {
   private pointer!: Pointer;
   private asked: { found: Found; until: number } | null = null;
   private turn = 0;
+  private headline: 'when' | 'work' = 'when';
+  private tall = matchMedia(TALL);
   private calm = matchMedia('(prefers-reduced-motion: reduce)');
   private stop = new AbortController();
+  /** One set after another, however fast somebody turns their phone. */
+  private last = Promise.resolve();
 
   constructor(
     private ui: Ui,
@@ -44,8 +51,13 @@ export class Live {
     private early: boolean,
   ) {}
 
-  async start(name: Name): Promise<void> {
-    await this.open(name);
+  /** The set that fits the headline and the window. */
+  private get name(): Name {
+    return `${this.headline}-${this.tall.matches ? 'tall' : 'wide'}`;
+  }
+
+  async start(): Promise<void> {
+    await this.open(this.name);
     this.wire();
     document.documentElement.dataset['live'] = '';
     if (this.early) this.approve();
@@ -53,10 +65,10 @@ export class Live {
 
   private async open(name: Name): Promise<void> {
     const { ui } = this;
-    const hero = new Hero(ui.canvas, name, await load(name), innerWidth < 700);
+    const hero = new Hero(ui.canvas, name, await load(name));
     const paused = this.player ? this.player.paused : this.calm.matches;
     if (this.hero) {
-      hero.count = this.hero.count;
+      hero.more = this.hero.more;
       hero.crew.pace = this.hero.crew.pace;
       hero.begin();
     }
@@ -66,7 +78,7 @@ export class Live {
     if (paused) hero.skip('waiting');
     const player = new Player(ui.box, hero.site.layout, hero);
     this.player = player;
-    const pointer = new Pointer(hero, player, ui.canvas);
+    const pointer = new Pointer(hero, player, ui.canvas, ui.area);
     this.pointer = pointer;
     pointer.onAsk = (found) => this.ask(found);
     pointer.onHeld = (found) => this.ask(found);
@@ -80,20 +92,35 @@ export class Live {
     this.say();
   }
 
-  /** Another headline: another set, with the same crew. */
-  private async swap(headline: string): Promise<void> {
-    const { ui } = this;
+  /** Another headline, or a phone that was turned: another set, with the same crew. */
+  private change(): void {
+    this.last = this.last.then(() => this.swap()).catch((error: unknown) => {
+      console.warn('The other scene could not start.', error);
+      this.end();
+    }); // prettier-ignore
+  }
+
+  private async swap(): Promise<void> {
+    const { ui, name, headline } = this;
+    if (this.stop.signal.aborted || layouts[name] === this.hero.site.layout) return; // prettier-ignore
+    const root = document.documentElement.dataset;
+    const turned = root['headline'] === headline;
     this.ask(null);
-    this.cover();
+    if (!turned) this.cover();
     this.pointer.dispose();
     this.player.dispose();
     // A canvas keeps its context for good, so the new scene gets a new one.
     const canvas = ui.canvas.cloneNode() as HTMLCanvasElement;
+    canvas.style.opacity = '0';
     ui.canvas.replaceWith(canvas);
     ui.canvas = canvas;
-    document.documentElement.dataset['headline'] = headline;
-    await this.open(headline === 'work' ? 'work-wide' : 'when-wide');
-    this.uncover();
+    root['headline'] = headline;
+    await this.open(name);
+    if (turned) requestAnimationFrame(() => (canvas.style.opacity = ''));
+    else {
+      canvas.style.opacity = '';
+      this.uncover();
+    }
   }
 
   /** Back to the picture, for good. */
@@ -190,7 +217,7 @@ export class Live {
   }
 
   private held({ letter }: Found & { kind: 'letter' }) {
-    const { x, y } = this.hero.view.page(blow(letter));
+    const { x, y } = this.hero.view.page(letter.row.localToWorld(blow(letter))); // prettier-ignore
     return { text: 'Everything is paused. Press Play first.', x, y };
   }
 
@@ -209,13 +236,17 @@ export class Live {
     on(approve, 'click', () => this.approve());
     on(pause, 'click', () => hold(!this.player.paused));
     on(this.calm, 'change', () => hold(this.calm.matches));
+    on(this.tall, 'change', () => this.change());
 
     on(lab, 'change', ({ target }) => {
       const { name, value } = target as HTMLInputElement;
       if (name === 'pace') this.hero.crew.pace = PACE[value] ?? 1;
-      if (name === 'headline') void this.swap(value);
+      if (name === 'headline') {
+        this.headline = value === 'work' ? 'work' : 'when';
+        this.change();
+      }
       if (name === 'crew') {
-        this.hero.count = value === 'more' ? 5 : 2;
+        this.hero.more = value === 'more';
         this.again();
       }
     });
@@ -245,7 +276,7 @@ export class Live {
     const all: Found[] = [
       { kind: 'worker', worker: hero.inspector },
       { kind: 'crane' },
-      ...hero.yard.active.map((worker): Found => ({ kind: 'worker', worker })),
+      ...hero.staff.map((worker): Found => ({ kind: 'worker', worker })),
     ];
     const found = all[this.turn++ % all.length]!;
     if (found.kind === 'worker') found.worker.hand.jolt(0.45);

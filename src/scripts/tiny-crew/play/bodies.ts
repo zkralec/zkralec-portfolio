@@ -109,6 +109,8 @@ interface Contact {
 export interface Ground {
   /** Ends here, towards the reader: nothing may fall over the edge. */
   guard: number;
+  /** And here, away from them, at a wall. */
+  behind: number;
 }
 
 export class World {
@@ -242,9 +244,12 @@ export class World {
   private land(body: Body): void {
     const up = new Vector3(0, 1, 0);
     const away = new Vector3(0, 0, -1);
+    const out = new Vector3(0, 0, 1);
+    const { guard, behind } = this.ground;
     for (const p of body.corners) {
       if (p.y < 0.003) this.meet(body, null, p, up, -p.y);
-      if (p.z > this.ground.guard) this.meet(body, null, p, away, (p.z - this.ground.guard) * 0.4, 0); // prettier-ignore
+      if (p.z > guard) this.meet(body, null, p, away, (p.z - guard) * 0.4, 0);
+      if (p.z < behind) this.meet(body, null, p, out, behind - p.z, 0.4);
     }
   }
 

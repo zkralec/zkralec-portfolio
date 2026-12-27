@@ -4,6 +4,7 @@
  *
  * A set is laid out in the design pixels of src/scripts/tiny-crew/layouts.ts. --u is one of them; the
  * scene's script works it out by the same rule, so the picture, the scene and the words always agree.
+ * In a wide window the words are part of the picture. In a narrow one they follow it.
  */
 :root {
   --display: var(--font-night-display);
@@ -99,12 +100,22 @@ nav {
   gap: 32px;
 }
 
-/* A set */
+/* A set: its stage, and what it says */
 .set {
   position: relative;
   isolation: isolate;
   container-type: size;
   height: clamp(max(720px, 50vw), 100svh, 75vw);
+  overflow: clip;
+}
+.stage,
+.words {
+  --u: max(min(100cqw / 1440, 100cqh / 900), 100cqw / 2040);
+  --x: calc((100cqw - 1440 * var(--u)) / 2);
+}
+.stage {
+  position: absolute;
+  inset: 0;
   overflow: clip;
   /* The set's own colors, until its picture is there. */
   background: linear-gradient(
@@ -115,10 +126,13 @@ nav {
     var(--deep) 46.5%
   );
 }
-.set > * {
-  --u: max(min(100cqw / 1440, 100cqh / 900), 100cqw / 2040);
-  --x: calc((100cqw - 1440 * var(--u)) / 2);
+.stage > *,
+.lead,
+.job {
   position: absolute;
+}
+.words {
+  display: contents;
 }
 /* The page's letters are behind their picture. Until it is there, or if it never comes, they are the headline. */
 h1 {
@@ -128,6 +142,9 @@ h1 {
   font-kerning: normal;
   font-variant-ligatures: none;
   white-space: nowrap;
+}
+.fold {
+  display: none;
 }
 .poster {
   z-index: 1;
@@ -150,7 +167,11 @@ h1 {
 }
 .scene {
   z-index: 2;
-  touch-action: pan-y;
+  /* A finger scrolls and zooms as everywhere; a tap or a sideways pull is for the scene. */
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
   transition: opacity 0.4s;
 }
 [data-live] .scene {
@@ -165,7 +186,7 @@ h1 {
   opacity: 1;
   transition: none;
 }
-:is(.lead, .job, .word) {
+:is(.lead, .job) {
   z-index: 4;
 }
 
@@ -223,8 +244,10 @@ h1 {
   line-height: 1;
   transition: background-color 0.15s;
 }
-.approve:hover {
-  background: #ffc685;
+@media (hover: hover) {
+  .approve:hover {
+    background: #ffc685;
+  }
 }
 .approve[aria-disabled='true'] {
   color: var(--soft);
@@ -257,6 +280,7 @@ html:not([data-js]) :is(.answer, .tools) {
 
 /* What somebody says they are doing, next to them. */
 .word {
+  z-index: 5;
   left: 0;
   top: 0;
   max-width: min(20rem, 80cqw);
@@ -395,27 +419,167 @@ html:not([data-live]) .tools {
   }
 }
 
-/* The set is built for a wide window. In a narrow one the page is its text (see main.ts). */
+/* Narrower windows: the picture first, with the answer right under the barge, and then the words. */
 @media (max-width: 1099px) {
+  header {
+    padding: 8px 20px 0;
+  }
+  nav {
+    gap: 20px;
+  }
   .set {
-    container-type: normal;
+    container-type: inline-size;
     height: auto;
-    padding: 72px 20px 40px;
-    background: var(--deep);
   }
-  .set > * {
-    position: static;
+  .stage,
+  .words {
+    --u: max(min(100cqw / 1440, 100svh / 860), 100cqw / 2040);
   }
-  .set > :is(.poster, .scene, .ghost, .word) {
-    display: none;
+  .stage {
+    position: relative;
+    height: calc(900 * var(--u));
   }
-  h1 {
-    font-size: min(27vw, 12rem);
+  /* Into the page's own color. */
+  .stage::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    z-index: 4;
+    height: 56px;
+    background: linear-gradient(transparent, var(--deep));
+    pointer-events: none;
+  }
+  .words {
+    position: relative;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0 20px 64px;
+    pointer-events: none;
+  }
+  .words > *,
+  .job > * {
+    pointer-events: auto;
+  }
+  .job {
+    display: contents;
   }
   .lead,
-  .job {
-    width: auto;
-    max-width: 456px;
-    margin-top: 24px;
+  .job > * {
+    position: static;
+    max-width: 34rem;
+  }
+  .lead {
+    margin-top: 28px;
+    font-size: 1.1875rem;
+    text-wrap: pretty;
+  }
+  .job > p,
+  .job h2 {
+    font-size: 1rem;
+  }
+  .job h2 {
+    margin-top: 28px;
+  }
+  .job > p {
+    margin-top: 6px;
+  }
+  .job .commit {
+    font-size: 0.875rem;
+  }
+  .answer {
+    order: -1;
+    flex-direction: column-reverse;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: -30px;
+  }
+  .answer p {
+    font-size: 1.0625rem;
+    line-height: 1.25;
+  }
+  .approve {
+    padding: 0 20px;
+    font-size: 1rem;
+  }
+
+  /* Within reach of a thumb, and their panel above them, so that the headline stays in view. */
+  .tools {
+    top: auto;
+    right: 12px;
+    bottom: 12px;
+  }
+  .tools :is(button, summary) {
+    min-width: 60px;
+    padding: 0 12px;
+  }
+  .tools .acts button {
+    padding: 0 6px;
+  }
+  .panel {
+    top: auto;
+    bottom: calc(100% + 8px);
+    width: min(356px, 100vw - 24px);
+    max-height: calc(100svh - 88px);
+  }
+}
+
+/* The smallest phones: both groups of buttons in one row. */
+@media (max-width: 379px) {
+  .approve {
+    min-width: 0;
+    padding: 0 14px;
+  }
+  .tools {
+    right: 8px;
+    gap: 6px;
+  }
+  .tools :is(button, summary) {
+    min-width: 0;
+    padding: 0 8px;
+  }
+}
+
+/* A phone held upright has sets of its own: TALL in layouts.ts. */
+@media (max-width: 1099px) and (max-aspect-ratio: 4/5) {
+  nav .more {
+    display: none;
+  }
+  .stage,
+  .words {
+    --u: max(min(100cqw / 390, (100svh - 64px) / 600), 100cqw / 430);
+    --x: calc((100cqw - 390 * var(--u)) / 2);
+  }
+  .stage {
+    height: calc(600 * var(--u));
+    background: linear-gradient(
+      #0a2a55,
+      #2c477a 18%,
+      #55597a 26%,
+      #0a1f3e 29%,
+      var(--deep) 60%
+    );
+  }
+  .fold {
+    display: inline;
+  }
+  h1 {
+    left: calc(var(--x) + 16 * var(--u));
+    top: calc(43.2 * var(--u));
+    font-size: calc(136 * var(--u));
+    line-height: calc(141 / 136);
+  }
+  [data-headline='work'] h1 {
+    left: calc(var(--x) + 16 * var(--u));
+    top: calc(112.5 * var(--u));
+    font-size: calc(100 * var(--u));
+    line-height: 1.04;
+  }
+  .poster {
+    left: calc(var(--x) - 20 * var(--u));
+    top: calc(-20 * var(--u));
+    width: calc(430 * var(--u));
+    height: calc(680 * var(--u));
   }
 }

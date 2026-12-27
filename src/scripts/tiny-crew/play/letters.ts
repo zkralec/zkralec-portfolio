@@ -35,8 +35,9 @@ export class Letter {
   /** The box around all of it, from its centre of mass: what the visitor can take hold of. */
   readonly low = new Vector3(Infinity, Infinity, Infinity);
   readonly high = new Vector3(-Infinity, -Infinity, -Infinity);
-  /** Somebody of the crew is looking after it. */
+  /** Somebody of the crew is looking after it, or the visitor has it. */
   minded = false;
+  grabbed = false;
   /** Seconds until its lights come back by themselves. */
   private dark = 0;
   private middle: Vector3;
@@ -44,7 +45,9 @@ export class Letter {
   constructor(
     readonly placed: Placed,
     extras: Record<string, number | number[]>,
-    /** On an upper quay, where nobody could stand it up again: it cannot fall. */
+    /** What its row's coordinates mean in the scene: the letter lives in them, and so does its weight. */
+    readonly row: Object3D,
+    /** On a quay where nobody could stand it up again: it cannot fall. */
     readonly far: boolean,
   ) {
     const { em, at } = placed;
@@ -97,7 +100,7 @@ export class Letter {
     this.holds = [corner(-1), corner(1)].map(([x, y], k) => new Vector3(x + (k ? -0.025 : 0.025), y - 0.025, 0).multiplyScalar(em).sub(this.middle)) as [Vector3, Vector3]; // prettier-ignore
     this.node.scale.setScalar(em);
     // The shader finds a letter's rooms by where it stood in the picture.
-    this.gauge = { glow: 1, left: 0, right: at.x, marked: at.y };
+    this.gauge = { glow: 1, left: 0, right: placed.foot.x, marked: placed.foot.y }; // prettier-ignore
     this.node.userData['gauge'] = this.gauge;
     this.reset();
   }
@@ -105,7 +108,7 @@ export class Letter {
   reset(): void {
     this.seat();
     this.power = this.wanted = 1;
-    this.minded = false;
+    this.minded = this.grabbed = false;
   }
 
   /** Back in its place, and part of the picture again. */
@@ -167,7 +170,7 @@ export class Letter {
     return this.body.fixed;
   }
 
-  /** A push at a point of the world, into the picture: enough to topple it, turned by where it lands. */
+  /** A push at a point of its row, into the picture: enough to topple it, turned by where it lands. */
   shove(at: Vector3, strength = 1): void {
     const { body } = this;
     body.held = false;
@@ -218,9 +221,10 @@ export class Letter {
     gauge.left = this.moved;
   }
 
-  /** A point of the letter, in the world. */
+  /** Where a line holds on to it, in the scene. */
   hold(which: 0 | 1, out: Vector3): Vector3 {
-    return out.copy(this.holds[which]).applyQuaternion(this.body.turn).add(this.body.at); // prettier-ignore
+    out.copy(this.holds[which]).applyQuaternion(this.body.turn).add(this.body.at); // prettier-ignore
+    return this.row.localToWorld(out);
   }
 
   /** The lowest its foot reaches when it is turned this way, measured from its centre. */
@@ -233,7 +237,8 @@ export class Letter {
 
 export class Letters {
   readonly list: Letter[];
-  readonly world: World;
+  /** Each line's own coordinates, and its share of gravity. */
+  readonly rows: { node: Object3D; world: World; letters: Letter[] }[];
   private share: DataTexture;
   private seen = '';
 
@@ -245,10 +250,23 @@ export class Letters {
     pack: Pack,
   ) {
     const models = site.letters.map(({ char }) => pack.model(char)[0]!);
-    this.list = site.letters.map((placed, k) => new Letter(placed, models[k]!.extras, placed.line < site.quays.length - 1)); // prettier-ignore
-    const nodes = this.list.map(({ node }) => node);
-    view.world.add(...nodes);
-    const first = joints.follow(nodes);
+    this.rows = site.quays.map(({ origin, grow, behind }) => {
+      const node = new Object3D();
+      node.position.copy(origin);
+      node.scale.setScalar(grow);
+      node.updateMatrixWorld();
+      view.world.add(node);
+      return { node, world: new World({ guard: 0.24, behind }), letters: [] };
+    });
+    this.list = site.letters.map((placed, k) => {
+      const row = this.rows[placed.line]!;
+      const letter = new Letter(placed, models[k]!.extras, row.node, !site.quays[placed.line]!.open); // prettier-ignore
+      row.node.add(letter.node);
+      row.letters.push(letter);
+      row.world.bodies.push(letter.body);
+      return letter;
+    });
+    const first = joints.follow(this.list.map(({ node }) => node));
     const geometry = merge(models);
     const mesh = new Mesh(geometry, light.letters(first));
     mesh.frustumCulled = false;
@@ -257,8 +275,6 @@ export class Letters {
     const dark = new Mesh(geometry, light.caster('letters', first));
     dark.frustumCulled = false;
     view.casters.add(dark);
-    this.world = new World({ guard: 0.24 });
-    this.world.bodies = this.list.map(({ body }) => body);
     this.share = shares();
     light.uniforms.uShare.value = this.share;
     this.light = light;
@@ -292,15 +308,16 @@ export class Letters {
   }
 
   tick(dt: number): void {
-    this.world.tick(dt);
+    for (const { world } of this.rows) world.tick(dt);
     for (const letter of this.list) letter.tick(dt);
     const { uWords, uRows } = this.light.uniforms;
     this.words.forEach((word, k) => {
-      const { at, em } = word[0]!.placed;
+      const { foot, size, em } = word[0]!.placed;
       const end = word.at(-1)!;
+      const right = end.placed.foot.x + (end.width * size) / em;
       const lit = word.reduce((sum, { power, moved, width }) => sum + power * (1 - moved) * width, 0) / word.reduce((sum, { width }) => sum + width, 0); // prettier-ignore
-      uWords.value[k]!.set(at.x, end.placed.at.x + end.width, at.y, at.y + 0.61 * em); // prettier-ignore
-      uRows.value[k]!.set(at.z - 0.03, lit);
+      uWords.value[k]!.set(foot.x, right, foot.y, foot.y + 0.61 * size);
+      uRows.value[k]!.set(foot.z - 0.03, lit);
     });
     this.shade();
   }
@@ -332,9 +349,10 @@ export class Letters {
   /** From where to where on the page a letter is seen in its place, with the flank that shows. */
   private reach({ placed, width }: Letter): [number, number] {
     const { lens } = this.site;
-    const { at, em } = placed;
-    const back = at.z - DEEP * em;
-    const xs = [at.x, at.x + width].flatMap((x) => [at.z, back].map((z) => lens.page(s0.set(x, at.y, z))[0])); // prettier-ignore
+    const { foot, size, em } = placed;
+    const back = foot.z - DEEP * size;
+    const right = foot.x + (width * size) / em;
+    const xs = [foot.x, right].flatMap((x) => [foot.z, back].map((z) => lens.page(s0.set(x, foot.y, z))[0])); // prettier-ignore
     return [Math.min(...xs), Math.max(...xs)];
   }
 }

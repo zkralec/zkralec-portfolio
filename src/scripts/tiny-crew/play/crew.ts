@@ -81,6 +81,8 @@ export class Worker {
   readonly gaze = new Vector3();
   follow: ((out: Vector3) => void) | null = null;
   busy = IDLE;
+  /** Everybody on the same quay: they keep clear of each other. */
+  mates: readonly Worker[] = [];
   /** Where it is going along the quay, so that the others keep clear. */
   bound = 0;
   /** Looks at the visitor's pointer for so long, and does not do so again for a while. */
@@ -94,7 +96,6 @@ export class Worker {
     readonly crew: Crew,
     readonly hand: Hand,
     /** Whoever could be in its way. */
-    private others: () => readonly Worker[] = () => [],
   ) {}
 
   do(job: Job, busy: number, line = ''): void {
@@ -193,7 +194,7 @@ export class Worker {
   /** Somebody stands right ahead. */
   private blocked(way: number): boolean {
     const { place } = this.hand;
-    return this.others().some(({ hand }) => {
+    return this.mates.some(({ hand }) => {
       const gap = (hand.place.x - place.x) * way;
       return hand !== this.hand && gap > 0 && gap < 0.72 && Math.abs(hand.place.z - place.z) < 0.5; // prettier-ignore
     });

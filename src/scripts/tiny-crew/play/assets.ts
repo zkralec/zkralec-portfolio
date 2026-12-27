@@ -2,16 +2,22 @@
 import { LinearFilter, LinearMipmapLinearFilter, Texture } from 'three';
 import crewUrl from '../../../assets/lab/tiny-crew/models/crew.bin?url';
 import lettersUrl from '../../../assets/lab/tiny-crew/models/letters.bin?url';
+import whenTall from '../../../assets/lab/tiny-crew/plates/when-tall.webp?url';
+import whenTallBare from '../../../assets/lab/tiny-crew/plates/when-tall-bare.webp?url';
 import whenWide from '../../../assets/lab/tiny-crew/plates/when-wide.webp?url';
 import whenWideBare from '../../../assets/lab/tiny-crew/plates/when-wide-bare.webp?url';
+import workTall from '../../../assets/lab/tiny-crew/plates/work-tall.webp?url';
+import workTallBare from '../../../assets/lab/tiny-crew/plates/work-tall-bare.webp?url';
 import workWide from '../../../assets/lab/tiny-crew/plates/work-wide.webp?url';
 import workWideBare from '../../../assets/lab/tiny-crew/plates/work-wide-bare.webp?url';
 import type { Name } from '../layouts';
 import { Pack } from './pack';
 
-const plates: Partial<Record<Name, [string, string]>> = {
+const plates: Record<Name, [base: string, bare: string]> = {
   'when-wide': [whenWide, whenWideBare],
   'work-wide': [workWide, workWideBare],
+  'when-tall': [whenTall, whenTallBare],
+  'work-tall': [workTall, workTallBare],
 };
 
 let models: Promise<[Pack, Pack]> | undefined;
@@ -39,8 +45,7 @@ async function picture(url: string): Promise<Texture> {
 }
 
 export async function load(name: Name): Promise<Assets> {
-  const [base, bare] = plates[name] ?? [];
-  if (!base || !bare) throw new Error(`No pictures for ${name}`);
+  const [base, bare] = plates[name];
   models ??= Promise.all([Pack.load(crewUrl), Pack.load(lettersUrl)]);
   const [[crew, letters], ...pictures] = await Promise.all([
     models,

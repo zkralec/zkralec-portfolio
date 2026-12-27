@@ -23,7 +23,7 @@ export class Dust {
     for (let k = 0; k < count && puffs.length < 60; k++) {
       const at = from.clone().lerp(to, chance.next());
       const side = chance.next() < 0.6 ? 1 : -1;
-      at.y = 0.03 + chance.next() * 0.05;
+      at.y += 0.03 + chance.next() * 0.05;
       puffs.push({
         at,
         v: new Vector3(chance.between(-0.5, 0.5), chance.between(0.05, 0.35), side * chance.between(0.15, 0.7)).multiplyScalar(0.5 + 0.6 * strength), // prettier-ignore

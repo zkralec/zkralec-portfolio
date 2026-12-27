@@ -2,7 +2,7 @@
  * Saves the first picture of each scene, crew included, which the page shows until the scene itself has loaded:
  *
  *     npx astro dev --port 4401
- *     node scripts/tiny-crew/poster.mjs when-wide work-wide when-tall
+ *     node scripts/tiny-crew/poster.mjs when-wide when-tall
  *
  * Run it after bake.mjs, or after a change to anything that moves.
  */
@@ -25,7 +25,7 @@ for (const name of process.argv.slice(2)) {
   await page.waitForFunction(() => 'poster' in window);
   const url = await page.evaluate(
     (ratio) => window.poster(ratio),
-    name.endsWith('tall') ? 2 : 1.5,
+    name.endsWith('tall') ? 3 : 1.5,
   );
   const info = await sharp(Buffer.from(url.split(',')[1], 'base64'))
     .removeAlpha()

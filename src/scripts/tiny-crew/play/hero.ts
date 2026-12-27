@@ -1,7 +1,7 @@
 /** The hero: the headline, the lock and the crew, alive. Knows nothing of the page around it. */
 import { Mesh, Object3D, Quaternion, Vector2, Vector3 } from 'three';
 import { layouts, type Name } from '../layouts';
-import { DECK, survey, type Site } from '../site';
+import { DECK, survey, type Quay, type Site } from '../site';
 import type { Assets } from './assets';
 import { Crane } from './crane';
 import { Crew, Worker } from './crew';
@@ -10,23 +10,27 @@ import { Extras } from './extras';
 import { harbour, sea } from './ground';
 import { Letters, type Letter } from './letters';
 import { Machines, type Built } from './machines';
-import { clamp, smooth } from './math';
+import { clamp } from './math';
 import { Joints, LAMPS, Light, type Gauge } from './paint';
 import { plank, type Block } from './plank';
 import { Show } from './show';
 import { View, type Window } from './view';
-import { LANE, Yard } from './yard';
+import { BRIDGE, LANE, Yard } from './yard';
 
-/** Whom or what the pointer is on. `at` is where on it, in the scene. */
+/** Whom or what the pointer is on. `at` is where on the letter, in its row's own coordinates. */
 export type Found =
   | { kind: 'worker'; worker: Worker }
   | { kind: 'crane' }
   | { kind: 'letter'; letter: Letter; at: Vector3 }
   | { kind: 'room' };
 
-/** Everybody on the quay at most, and the inspector on the barge. */
-const QUAY = 5;
-const BRIDGE = 0.03;
+/** Everybody ashore at most: the inspector is on the barge. */
+const ASHORE = 5;
+/** Where they start, along their row from its first to its last place: few of them, or more. */
+const PLACES = {
+  one: [[[0.21, 1]], [[0.06, 0.36, 0.52, 0.76, 1]]],
+  terraces: [[[0.8], [0.3, 1]], [[0.3, 0.84], [0.1, 0.52, 1]]],
+} satisfies Record<string, [few: number[][], more: number[][]]>; // prettier-ignore
 const [a, b, c, d] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()]; // prettier-ignore
 const p = new Vector2();
 const back = new Quaternion();
@@ -37,16 +41,17 @@ export class Hero {
   readonly light: Light;
   readonly crew = new Crew();
   readonly show: Show;
-  readonly yard: Yard;
+  /** One for every quay that the crew can get to. */
+  readonly yards: Yard[];
   readonly letters: Letters;
   readonly crane: Crane;
   readonly inspector: Worker;
   /** The visitor's pointer in the design's pixels, and how long ago it moved. */
   readonly pointer = { x: 0, y: 0, still: Infinity };
   time = 0;
-  /** How many are on the quay the next time they start. */
-  count = 2;
-  private quay: Worker[];
+  /** A larger crew, the next time they start. */
+  more = false;
+  private ashore: Worker[];
   private people: (count: number) => void;
   private barge: Object3D;
   private room: Object3D;
@@ -61,7 +66,6 @@ export class Hero {
     canvas: HTMLCanvasElement,
     name: Name,
     assets: Assets,
-    phone = false,
     keep = false,
   ) {
     const site = survey(layouts[name]);
@@ -74,13 +78,14 @@ export class Hero {
     light.uniforms.uBare.value = assets.bare;
     light.uniforms.uJoints.value = this.joints.texture;
     this.coat = Object.fromEntries(assets.crew.palette.map((name, k) => [name, k])); // prettier-ignore
-    this.view = new View(canvas, site, light, { map: phone ? [1024, 1024] : [2048, 1024], middle: [0.4, -0.4, 1.8], half: [8.2, 4.2] }, keep); // prettier-ignore
+    this.view = new View(canvas, site, light, layout.shade, keep);
     const { view, crew } = this;
 
     const machines = new Machines(view, light, this.joints, assets.crew);
     const names = ['crane', 'spreader', 'hook', 'room', 'barge', 'leaf', 'leaf']; // prettier-ignore
     const [crane, spreader, hook, room, barge, leafA, leafB] = machines.assemble(names, true) as [Built, Built, Built, Built, Built, Built, Built]; // prettier-ignore
-    const [plot] = machines.assemble(['plot', bridge(site, assets.crew.palette)]) as [Built]; // prettier-ignore
+    const gap = site.quays.find((quay) => quay.open && quay.gap);
+    const [plot, span] = machines.assemble(['plot', bridge(gap, assets.crew.palette)]) as [Built, Built]; // prettier-ignore
     const own = ({ named }: Built, name: string) => {
       const node = named[name]!;
       const gauge: Gauge = { glow: 1, left: 0, right: 0, marked: 0 };
@@ -116,14 +121,13 @@ export class Hero {
     this.barge.add(root);
     view.world.add(this.barge, this.room, ...this.leaves, stop, load, hook.named['hook']!); // prettier-ignore
 
-    const { hands, show } = machines.hands([0.86, ...Array.from({ length: QUAY }, () => layout.hands)], 1); // prettier-ignore
+    const { hands, show } = machines.hands([0.86, ...Array.from({ length: ASHORE }, () => layout.hands)], 1); // prettier-ignore
     this.people = show;
-    const [first, ...others] = hands.map((hand, k) => new Worker(crew, hand, () => (k ? this.yard.active : []))); // prettier-ignore
+    const [first, ...others] = hands.map((hand) => new Worker(crew, hand)); // prettier-ignore
     this.inspector = first!;
-    this.quay = others;
+    this.ashore = others;
     this.barge.add(this.inspector.hand.root);
     this.inspector.hand.place.y = DECK;
-    view.world.add(...this.quay.map(({ hand }) => hand.root));
 
     this.letters = new Letters(site, view, light, this.joints, assets.letters);
     const set = new Mesh(harbour(site), light.set());
@@ -149,28 +153,46 @@ export class Hero {
       leaves: this.leaves,
       inspector: this.inspector,
     });
-    this.yard = new Yard(crew, site, this.letters, this.quay);
-    this.show.helper = () => this.yard.helper();
+    this.yards = this.letters.rows.flatMap(({ node, letters, world }, k) => {
+      const quay = site.quays[k]!;
+      if (!quay.open) return [];
+      const yard = new Yard(crew, site, quay, node, letters, quay === site.quays.at(-1)); // prettier-ignore
+      const land = (at: Vector3, strength: number, width: number) => this.land(at, strength, width, quay); // prettier-ignore
+      yard.onLand = land;
+      world.onThud = (body, at, speed) => {
+        const letter = letters.find((letter) => letter.body === body);
+        if (letter && speed > 0.7) land(node.localToWorld(d.copy(at)), Math.min(speed * 0.45, 1.3), letter.width * 0.8 * quay.grow); // prettier-ignore
+      };
+      if (quay === gap) node.add(span.named['bridge']!);
+      return [yard];
+    });
+    const front = this.yards.at(-1)!;
+    this.show.helper = () => front.helper();
     this.show.onLand = (at, strength) => {
-      if (at.y > -0.1) this.land(at, strength, 0.4);
-    };
-    this.yard.onLand = (at, strength, width) => this.land(at, strength, width);
-    this.letters.world.onThud = (body, at, speed) => {
-      const letter = this.letters.list.find((letter) => letter.body === body);
-      if (letter && speed > 0.7) this.land(at, Math.min(speed * 0.45, 1.3), letter.width * 0.8); // prettier-ignore
+      if (at.y > -0.1) this.land(at, strength, 0.4, site.quays.at(-1)!);
     };
     this.begin();
   }
 
+  /** Everybody ashore. */
+  get staff(): Worker[] {
+    return this.yards.flatMap(({ active }) => active);
+  }
+
   /** From the start. */
   begin(): void {
-    const { site, yard, count } = this;
-    const [first, last] = [site.letters[0]!.at.x, site.stop.x + 0.74];
-    const between = count > 2 ? [0.06, 0.36, 0.52, 0.76] : [0.21];
+    const { site, yards, ashore } = this;
+    const places = PLACES[yards.length > 1 ? 'terraces' : 'one'][this.more ? 1 : 0]!; // prettier-ignore
     this.letters.reset();
     this.dust.clear();
-    yard.begin([...between.map((k) => first + k * (last - first)), last]);
-    this.people(1 + yard.active.length);
+    let from = 0;
+    yards.forEach((yard, k) => {
+      const [first, end] = yard.ends;
+      const last = k === yards.length - 1 ? site.stop.x + 0.74 : end;
+      const xs = places[k]!.map((t) => first + t * (last - first));
+      yard.begin(xs, ashore.slice(from, (from += xs.length)));
+    });
+    this.people(1 + from);
     this.show.begin();
     this.tick(0);
   }
@@ -190,42 +212,41 @@ export class Hero {
   // Time
 
   tick(dt: number): void {
-    const { crew, show, yard, letters, pointer, site, inspector } = this;
+    const { crew, show, yards, letters, pointer, site, inspector } = this;
     this.time += dt;
     pointer.still += dt;
     const { lens } = site;
     if (pointer.still < 5)
       show.visitor.copy(lens.point(pointer.x, pointer.y, 7)); // prettier-ignore
     else show.visitor.copy(lens.camera.position);
-    yard.complete = show.phase === 'done';
+    yards.at(-1)!.complete = show.phase === 'done';
     crew.tick(dt);
     show.tick();
-    yard.tick();
+    for (const yard of yards) yard.tick();
     const near = (z: number) => pointer.still < 60 ? lens.point(pointer.x, pointer.y, z + 0.7) : null; // prettier-ignore
     inspector.tick(near(inspector.hand.eye.z));
-    for (const worker of yard.active) {
-      worker.hand.place.y = this.level(worker.hand.place.x);
-      worker.tick(near(worker.hand.eye.z));
-    }
+    for (const yard of yards)
+      for (const worker of yard.active) {
+        worker.hand.place.y = yard.level(worker.hand.place.x);
+        worker.tick(near(worker.hand.eye.z));
+      }
     letters.tick(dt); // Things fall as fast as they fall, whatever the pace
     this.dust.tick(dt);
   }
 
-  /** The quay, and the bridge over its slot. */
-  private level(x: number): number {
-    const slot = this.site.quays.at(-1)!.slot;
-    if (!slot) return 0;
-    const [from, to] = slot.near;
-    return BRIDGE * smooth(from - 0.42, from - 0.12, x) * (1 - smooth(to + 0.12, to + 0.42, x)); // prettier-ignore
-  }
-
-  /** Something heavy landed: dust, and whoever stands near feels it. */
-  private land(at: Vector3, strength: number, width: number): void {
-    a.set(at.x - width / 2, 0, at.z);
-    b.set(at.x + width / 2, 0, at.z);
+  /** Something heavy landed on a quay: dust, and whoever stands near feels it. */
+  private land(
+    at: Vector3,
+    strength: number,
+    width: number,
+    { y }: Quay,
+  ): void {
+    // prettier-ignore
+    a.set(at.x - width / 2, y, at.z);
+    b.set(at.x + width / 2, y, at.z);
     this.dust.burst(a, b, strength);
-    for (const { hand } of this.yard.active) {
-      const far = hand.place.distanceTo(at);
+    for (const { hand } of this.staff) {
+      const far = hand.root.getWorldPosition(c).distanceTo(at);
       if (far < 4) hand.jolt(strength * (1 - far / 4) * 1.4);
     }
   }
@@ -233,12 +254,12 @@ export class Hero {
   // The visitor
 
   move(x: number, y: number): void {
-    const { pointer, yard, view } = this;
+    const { pointer, staff, view } = this;
     const fresh = pointer.still > 3;
     pointer.x = x;
     pointer.y = y;
     pointer.still = 0;
-    for (const worker of yard.active) {
+    for (const worker of staff) {
       view.page(worker.hand.eye, p);
       const far = Math.hypot(p.x - x, p.y - y);
       if (far < 120 || (fresh && far < 420)) worker.notice(far < 120 ? 1.6 : 1);
@@ -247,7 +268,7 @@ export class Hero {
 
   /** What is at a place of the page. Machines come first: they are small. */
   find(x: number, y: number, touch = 0): Found | null {
-    const { view, crane, yard, inspector } = this;
+    const { view, crane, staff, inspector } = this;
     const { lens } = this.site;
     const near = (at: Vector3, radius: number) => {
       view.page(at, p);
@@ -255,7 +276,7 @@ export class Hero {
     };
     let best = 1;
     let found: Found | null = null;
-    for (const worker of [inspector, ...yard.active]) {
+    for (const worker of [inspector, ...staff]) {
       const { hand } = worker;
       const size = hand.root.getWorldScale(b).x;
       hand.root.localToWorld(a.set(0, 0.26, 0.02));
@@ -295,15 +316,17 @@ export class Hero {
   }
 
   private letterAt(x: number, y: number): Found | null {
-    const { lens } = this.site;
+    const { lens, quays } = this.site;
     const eye = lens.camera.position;
     const ray = lens.point(x, y, 0).sub(eye).normalize();
     let near = Infinity;
     let found: Found | null = null;
     for (const letter of this.letters.list) {
-      const { body } = letter;
+      const { body, placed } = letter;
+      const { origin, grow } = quays[placed.line]!;
       back.copy(body.turn).invert();
-      const o = c.subVectors(eye, body.at).applyQuaternion(back);
+      const start = b.subVectors(eye, origin).divideScalar(grow);
+      const o = c.subVectors(start, body.at).applyQuaternion(back);
       const v = d.copy(ray).applyQuaternion(back);
       let from = 0;
       let to = Infinity;
@@ -313,9 +336,9 @@ export class Hero {
         from = Math.max(from, Math.min(t0, t1));
         to = Math.min(to, Math.max(t0, t1));
       }
-      if (from < to && from < near) {
-        near = from;
-        found = { kind: 'letter', letter, at: eye.clone().addScaledVector(ray, from) }; // prettier-ignore
+      if (from < to && from * grow < near) {
+        near = from * grow;
+        found = { kind: 'letter', letter, at: start.clone().addScaledVector(ray, from) }; // prettier-ignore
       }
     }
     return found;
@@ -352,7 +375,7 @@ export class Hero {
   // The picture
 
   draw(): void {
-    const { view, light, extras, coat, crane, room, yard } = this;
+    const { view, light, extras, coat, crane, room, yards, staff } = this;
     const { uniforms } = light;
     view.world.updateMatrixWorld(true);
     this.joints.write();
@@ -366,10 +389,10 @@ export class Hero {
     const { glow } = this.show;
     extras.halo(a, 1.15, 0.85, 0.2 * glow, 0.105 * glow, 0.035 * glow);
     crane.draw(extras, coat);
-    yard.draw(extras, coat['chrome']!);
+    for (const yard of yards) yard.draw(extras, coat['chrome']!);
 
     const { position: eye } = this.site.lens.camera;
-    [this.inspector, ...yard.active].forEach(({ hand }, k) => {
+    [this.inspector, ...staff].forEach(({ hand }, k) => {
       const { root } = hand;
       const size = root.getWorldScale(c).x;
       for (const side of ['L', 'R'] as const) {
@@ -394,7 +417,7 @@ export class Hero {
       uniforms.uLampAt.value[k]!.set(hand.eye.x, hand.eye.y, hand.eye.z, 0.55 * size * hand.lamp.x); // prettier-ignore
       uniforms.uLampTo.value[k]!.set(hand.beam.x, hand.beam.y, hand.beam.z, 0.88); // prettier-ignore
     });
-    for (let k = 1 + yard.active.length; k < LAMPS; k++) uniforms.uLampAt.value[k]!.w = 0; // prettier-ignore
+    for (let k = 1 + staff.length; k < LAMPS; k++) uniforms.uLampAt.value[k]!.w = 0; // prettier-ignore
     // The gate's lamps glow into the haze.
     for (const leaf of this.leaves) {
       const { glow } = leaf.userData['gauge'] as Gauge;
@@ -413,16 +436,16 @@ export class Hero {
   }
 }
 
-/** The crew's own way over the slot in the quay: a steel plate on two beams. */
-function bridge(site: Site, palette: string[]) {
-  const slot = site.quays.at(-1)!.slot;
+/** The crew's own way over the slot in a quay: a steel plate on two beams. */
+function bridge(quay: Quay | undefined, palette: string[]) {
   const blocks: Block[] = [];
-  if (slot) {
-    const [x0, x1] = [slot.near[0] - 0.13, slot.near[1] + 0.13];
+  if (quay?.gap) {
+    const [from, to] = quay.gap;
+    const [x0, x1] = [from - 0.13, to + 0.13];
     const [z0, z1] = [LANE - 0.27, LANE + 0.27];
     blocks.push([x0, 0.002, z0, x1, BRIDGE, z1, 'deck']);
     for (const z of [z0, z1 - 0.022]) blocks.push([x0, 0.002, z, x1, 0.056, z + 0.022, 'graphite']); // prettier-ignore
-    for (const z of [z0 + 0.06, z1 - 0.12]) blocks.push([slot.near[0] - 0.02, -0.07, z, slot.near[1] + 0.02, 0.002, z + 0.06, 'graphite', 0.35]); // prettier-ignore
+    for (const z of [z0 + 0.06, z1 - 0.12]) blocks.push([from - 0.02, -0.07, z, to + 0.02, 0.002, z + 0.06, 'graphite', 0.35]); // prettier-ignore
     for (const x of [x0, x1 - 0.05]) blocks.push([x, 0.003, z0 - 0.003, x + 0.05, 0.059, z1 + 0.003, 'paint']); // prettier-ignore
   }
   return plank('bridge', palette, blocks);

@@ -8,8 +8,10 @@
  * picture (src/scripts/tiny-crew/main.ts). Without JavaScript or WebGL 2 the picture stays.
  */
 import { Font, getImage } from 'astro:assets';
-import poster from '../../assets/lab/tiny-crew/posters/when-wide.webp';
+import tall from '../../assets/lab/tiny-crew/posters/when-tall.webp';
+import wide from '../../assets/lab/tiny-crew/posters/when-wide.webp';
 import dataset from '../../data/commits.json';
+import { TALL } from '../../scripts/tiny-crew/layouts';
 import '../../styles/tiny-crew.css';
 
 // The job at the gate: a real commit, shown as written, that shipped long ago. The page replays it and
@@ -26,15 +28,21 @@ const date = day.toLocaleDateString('en-US', {
   timeZone: 'UTC',
 });
 
-const widths = [1280, 2040, 3060];
-const [avif, webp] = await Promise.all(
-  (['avif', 'webp'] as const).map(
-    (format) =>
-    getImage({ src: poster, format, widths, quality: format === 'avif' ? 62 : 82 }), // prettier-ignore
-  ),
+// The first picture of each set, as wide as its margins make it: see .poster in tiny-crew.css.
+const posters = await Promise.all(
+  [
+    { src: tall, media: TALL, widths: [860, 1290], sizes: 'max(100vw, min(111vw, 72vh))' }, // prettier-ignore
+    { src: wide, media: undefined, widths: [1280, 2040, 3060], sizes: 'max(100vw, min(142vw, 227vh))' }, // prettier-ignore
+  ].map(async ({ src, media, widths, sizes }) => {
+    const [avif, webp] = await Promise.all(
+      (['avif', 'webp'] as const).map((format) =>
+        getImage({ src, format, widths, quality: format === 'avif' ? 62 : 82 }),
+      ),
+    );
+    return { src, media, sizes, avif: avif!, webp: webp! };
+  }),
 );
-// It is as wide as the set's margins make it: see .poster in tiny-crew.css.
-const sizes = 'max(100vw, min(142vw, 227vh))';
+const [, fallback] = posters;
 
 const options = [
   {
@@ -93,67 +101,83 @@ const options = [
       </a>
       <nav aria-label="Primary">
         <a href="/#work">Work</a>
-        <a href="/#experience">Experience</a>
-        <a href="/#skills">Skills</a>
+        <a class="more" href="/#experience">
+          Experience
+        </a>
+        <a class="more" href="/#skills">
+          Skills
+        </a>
         <a href="/#contact">Contact</a>
       </nav>
     </header>
     <main id="main-content" tabindex="-1">
       <section class="set" data-set="hero" aria-labelledby="headline">
-        <picture class="poster">
-          <source
-            type="image/avif"
-            srcset={avif!.srcSet.attribute}
-            sizes={sizes}
-          />
-          <img
-            src={webp!.src}
-            srcset={webp!.srcSet.attribute}
-            sizes={sizes}
-            width={poster.width}
-            height={poster.height}
-            fetchpriority="high"
-            decoding="async"
-            alt="The headline stands on a quay at dusk like a row of lit buildings. Small orange robots look after it, and a crane sets a glass room down on a barge."
-          />
-        </picture>
-        <canvas class="scene" aria-hidden="true"></canvas>
-        <canvas class="ghost" aria-hidden="true"></canvas>
-        <h1 id="headline">
-          <span class="when">Say when.</span>
-          <span class="work">
-            I put AI <br />
-            to work.
-          </span>
-        </h1>
-        <p class="lead">
-          <span>I’m Zack Kralec, a software developer.</span>{' '}
-          <span>I build AI agents that do the work.</span>{' '}
-          <span>Nothing ships until a person says so.</span>
-        </p>
-        <div class="job">
-          <h2>
-            A replay of work I shipped in <time datetime={month}>{date}</time>
-          </h2>
-          <p>
-            It lets my personal AI agent draft additions to a project’s
-            documentation, and has a second AI review each draft.
+        <div class="stage">
+          <picture class="poster">
+            {posters.flatMap(({ src, media, sizes, avif, webp }) =>
+              [avif, webp].map(({ srcSet, options }) => (
+                <source
+                  media={media}
+                  type={`image/${options.format}`}
+                  srcset={srcSet.attribute}
+                  sizes={sizes}
+                  width={src.width}
+                  height={src.height}
+                />
+              )),
+            )}
+            <img
+              src={fallback!.webp.src}
+              width={wide.width}
+              height={wide.height}
+              fetchpriority="high"
+              decoding="async"
+              alt="The headline stands on a quay at dusk like a row of lit buildings. Small orange robots look after it, and a crane sets a glass room down on a barge."
+            />
+          </picture>
+          <canvas class="scene" aria-hidden="true"></canvas>
+          <canvas class="ghost" aria-hidden="true"></canvas>
+          <h1 id="headline">
+            <span class="when">
+              Say <br class="fold" />
+              when.
+            </span>
+            <span class="work">
+              I put AI <br />
+              to work.
+            </span>
+          </h1>
+          <p class="word" role="status"></p>
+        </div>
+        <div class="words">
+          <p class="lead">
+            <span>I’m Zack Kralec, a software developer.</span>{' '}
+            <span>I build AI agents that do the work.</span>{' '}
+            <span>Nothing ships until a person says so.</span>
           </p>
-          <p class="commit">
-            <a href={`https://github.com/${repo.name}/commit/${job.id}`}>
-              {job.message}
-            </a>
-          </p>
-          <div class="answer">
-            <button type="button" class="approve" data-approve>
-              Replay the approval
-            </button>
-            <p role="status" data-status>
-              The crew is checking it.
+          <div class="job">
+            <h2>
+              A replay of work I shipped in <time datetime={month}>{date}</time>
+            </h2>
+            <p>
+              It lets my personal AI agent draft additions to a project’s
+              documentation, and has a second AI review each draft.
             </p>
+            <p class="commit">
+              <a href={`https://github.com/${repo.name}/commit/${job.id}`}>
+                {job.message}
+              </a>
+            </p>
+            <div class="answer">
+              <button type="button" class="approve" data-approve>
+                Replay the approval
+              </button>
+              <p role="status" data-status>
+                The crew is checking it.
+              </p>
+            </div>
           </div>
         </div>
-        <p class="word" role="status"></p>
       </section>
     </main>
 
