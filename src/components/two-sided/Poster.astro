@@ -70,7 +70,6 @@ const pictures = await Promise.all(
         decoding="async"
         loading={first ? undefined : 'lazy'}
         fetchpriority={first ? 'high' : undefined}
-        data-first={first ? '' : undefined}
       />
     </picture>
   ))}

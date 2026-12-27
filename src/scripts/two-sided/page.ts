@@ -659,13 +659,14 @@ async function start() {
   draw(mine);
 }
 
-/** The scene waits for the page: first its pictures, then two frames, then its fonts. */
+/** The scene waits for the page: first the picture on the side that is up, then two frames, then its fonts. */
 async function begin() {
-  await Promise.all(
-    [...document.querySelectorAll<HTMLImageElement>('img[data-first]')].map(
-      (image) => image.decode().catch(() => {}),
-    ),
-  );
+  const picture = hero.stage.querySelector<HTMLImageElement>(
+    `[data-moment=${side === 'back' ? 'start' : 'front'}] img`,
+  )!;
+  // Pictures of backs load when they come into view, but the page can open farther down.
+  picture.loading = 'eager';
+  await picture.decode().catch(() => {});
   await new Promise((done) =>
     requestAnimationFrame(() => requestAnimationFrame(done)),
   );

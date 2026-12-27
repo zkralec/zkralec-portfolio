@@ -1096,36 +1096,44 @@ test.describe('when the scene goes', () => {
 
 // ---- what it costs ----
 
-test('the scene is fetched after the first picture has painted', async ({
-  page,
-}) => {
-  let released = 0;
-  const early: string[] = [];
-  page.on('request', (request) => {
-    if (!released && scene.test(request.url())) early.push(request.url());
+for (const [side, address, picture] of [
+  ['front', path, /loop-front-[wt]\.[\w-]+\.avif/],
+  ['back', `${path}?side=back`, /loop-start-[wt]\.[\w-]+\.avif/],
+] as const)
+  test(`on the ${side} the scene is fetched after the first picture has painted`, async ({
+    page,
+  }) => {
+    let released = 0;
+    const early: string[] = [];
+    page.on('request', (request) => {
+      if (!released && scene.test(request.url())) early.push(request.url());
+    });
+    await page.route(picture, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      released = Date.now();
+      await route.continue();
+    });
+    await page.goto(address, { waitUntil: 'commit' });
+    await expect(
+      face(page, side).getByRole('heading', {
+        level: side === 'front' ? 1 : 2,
+      }),
+    ).toBeVisible();
+    await drawn(page);
+    expect(released).toBeGreaterThan(0);
+    expect(early).toEqual([]);
+    const { painted, started } = await page.evaluate((source) => {
+      const file = new RegExp(source);
+      return {
+        painted: performance.getEntriesByName('first-contentful-paint')[0]
+          .startTime,
+        started: performance
+          .getEntriesByType('resource')
+          .find(({ name }) => file.test(name))!.startTime,
+      };
+    }, scene.source);
+    expect(started).toBeGreaterThan(painted);
   });
-  await page.route(/loop-front-[wt]\.[\w-]+\.avif/, async (route) => {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    released = Date.now();
-    await route.continue();
-  });
-  await page.goto(path, { waitUntil: 'commit' });
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  await drawn(page);
-  expect(released).toBeGreaterThan(0);
-  expect(early).toEqual([]);
-  const { painted, started } = await page.evaluate((source) => {
-    const file = new RegExp(source);
-    return {
-      painted: performance.getEntriesByName('first-contentful-paint')[0]
-        .startTime,
-      started: performance
-        .getEntriesByType('resource')
-        .find(({ name }) => file.test(name))!.startTime,
-    };
-  }, scene.source);
-  expect(started).toBeGreaterThan(painted);
-});
 
 test('nothing shifts, on either side, from the first paint to the last slab and back', async ({
   page,
