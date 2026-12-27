@@ -93,7 +93,7 @@ export const letter = [
     name: 'The link',
     file: 'Contact.astro',
     path: 'src/components/two-sided/Contact.astro',
-    href: `${SITE}/lab/two-sided/src/components/two-sided/Contact.astro`,
+    href: `${SITE}/238449b/src/components/two-sided/Contact.astro#L31`,
     code: '<a href={mail.href}>{mail.value}</a>',
   },
   {

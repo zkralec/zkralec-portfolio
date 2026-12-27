@@ -479,8 +479,12 @@ test('the code on the backs is code: Contact shows this page, and every link nam
         .includes(shown.join('\n')),
       `${path} has no ${code}`,
     );
-    assert.ok(href.endsWith(path) || href.includes(`${path}#L`));
+    assert.ok(href.includes(`${path}#L`));
   }
   for (const { href } of [...steps, decision, ...letter])
-    assert.match(href, /^https:\/\/github\.com\/zkralec\/[\w-]+\/blob\//);
+    // A commit, so the lines stay what they are.
+    assert.match(
+      href,
+      /^https:\/\/github\.com\/zkralec\/[\w-]+\/blob\/[0-9a-f]{7,40}\//,
+    );
 });
