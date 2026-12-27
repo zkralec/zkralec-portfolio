@@ -1,0 +1,263 @@
+/*
+ * The tiny crew study at /lab/tiny-crew: its own tokens and base. They live here and not in tokens.css
+ * because no other page may change with the study. Each look has its own type, colors and layout; the
+ * scene script reads where the headline's letters are, so the page decides the composition.
+ */
+:root {
+  --crew-gutter: 64px;
+  --crew-small: 1rem;
+  --crew-target: 44px;
+}
+
+[data-look='calibre'] {
+  --display: var(--font-calibre-display);
+  --text: var(--font-calibre-text);
+  --ink: #15181b;
+  --soft: #2b3034;
+  --ground: #cfd3d5;
+  --signal: #a50e2b;
+  --on-signal: #fff;
+}
+[data-look='night'] {
+  --display: var(--font-night-display);
+  --text: var(--font-night-text);
+  --ink: #f3f6fa;
+  --soft: #c6d2e2;
+  --ground: #30476a;
+  --signal: #ffb765;
+  --on-signal: #14202f;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  background: var(--ground);
+  scrollbar-gutter: stable;
+  text-size-adjust: 100%;
+}
+[data-still] {
+  scrollbar-gutter: auto;
+}
+body {
+  margin: 0;
+  color: var(--ink);
+  font: 400 1.125rem/1.45 var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+h1,
+h2,
+p {
+  margin: 0;
+  font: inherit;
+}
+a {
+  color: inherit;
+  text-decoration: none;
+}
+:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 4px;
+}
+.skip {
+  position: absolute;
+  z-index: 3;
+  padding: 12px 16px;
+  color: var(--ink);
+  background: var(--ground);
+  transform: translateY(-120%);
+}
+.skip:focus {
+  transform: none;
+}
+
+.set {
+  position: relative;
+  height: 100svh;
+  min-height: 640px;
+  overflow: clip;
+}
+canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+header {
+  position: absolute;
+  inset: 24px var(--crew-gutter) auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.brand {
+  font-weight: 700;
+}
+nav {
+  display: flex;
+  gap: 32px;
+}
+header a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--crew-target);
+}
+main {
+  position: absolute;
+  inset: 0;
+  outline: none;
+  pointer-events: none;
+}
+main > * {
+  position: absolute;
+  pointer-events: auto;
+}
+h1 {
+  font: 400 var(--size) / var(--pitch) var(--display);
+  font-kerning: normal;
+  font-variant-ligatures: none;
+  white-space: nowrap;
+}
+h1 br {
+  display: none;
+}
+/* Once the scene stands on them, the page's own letters only hold their place. */
+[data-drawn] h1 {
+  color: transparent;
+}
+.job {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+.job h2 {
+  font-weight: 700;
+}
+.job p {
+  color: var(--soft);
+  font-size: var(--crew-small);
+}
+button {
+  flex: none;
+  min-height: 48px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 4px;
+  color: var(--on-signal);
+  background: var(--signal);
+  font: 700 1.125rem/1 var(--text);
+  cursor: pointer;
+}
+
+/* The close-up is a picture of the gate alone. */
+[data-view='gate'] :is(header, main) {
+  visibility: hidden;
+}
+
+/* Calibre: two lines on the upper bridge, the sentence on its edge, the job on the plate's edge. */
+[data-look='calibre'] {
+  --size: 182px;
+  --pitch: 208px;
+  & h1 {
+    left: calc(var(--crew-gutter) - 6px);
+    top: 92px;
+  }
+  & h1 .two {
+    display: inline;
+  }
+  & .lead {
+    left: var(--crew-gutter);
+    top: 520px;
+    font-size: 1.375rem;
+  }
+  & .job {
+    inset: auto var(--crew-gutter) 16px auto;
+    gap: 40px;
+  }
+  /* Engraved: the lower rim of each stroke catches the light. */
+  & :is(.lead, .job div) {
+    text-shadow: 0 1px 0 rgb(255 255 255 / 0.32);
+  }
+}
+
+/* Night: a line on each quay, the sentence on the quay's wall, the job on the near bank. */
+[data-look='night'] {
+  --size: 199px;
+  --pitch: 220px;
+  & h1 {
+    left: calc(var(--crew-gutter) - 8px);
+    top: 103px;
+  }
+  & h1 .two {
+    display: inline;
+  }
+  & .lead {
+    left: var(--crew-gutter);
+    top: 547px;
+    font-size: 1.375rem;
+  }
+  & .job {
+    inset: auto var(--crew-gutter) 20px auto;
+    gap: 40px;
+  }
+}
+
+/*
+ * On a phone every line has a quay of its own, and the lock lies right above the job and its button.
+ * As on the rest of the site, the links wrap under the name.
+ */
+@media (max-width: 599px) {
+  :root {
+    --crew-gutter: 20px;
+  }
+  .set {
+    min-height: 800px;
+  }
+  header {
+    inset: 2px var(--crew-gutter) auto;
+    flex-wrap: wrap;
+  }
+  nav {
+    flex-basis: 100%;
+    gap: 24px;
+    margin-top: -8px;
+    font-size: 1rem;
+  }
+  h1 .four {
+    display: inline;
+  }
+  .job .wide {
+    display: none;
+  }
+  [data-look='night'] {
+    --size: 101px;
+    --pitch: 104px;
+    & h1 {
+      left: 17px;
+      top: 87px;
+    }
+    & .lead {
+      top: 512px;
+      width: 350px;
+      font-size: 1.0625rem;
+      line-height: 1.4;
+    }
+    & .job {
+      inset: auto var(--crew-gutter) 16px;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+    }
+    & .job h2 {
+      font-size: 1.0625rem;
+      line-height: 1.3;
+      text-wrap: balance;
+    }
+    & .job p {
+      margin-top: 4px;
+    }
+  }
+}

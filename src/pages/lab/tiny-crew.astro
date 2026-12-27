@@ -1,0 +1,103 @@
+---
+/**
+ * /lab/tiny-crew: a crew of small robots that builds and maintains the headline, in two looks.
+ * Stills only: the scene is drawn once and nothing moves yet. Not linked from the nav, not in
+ * sitemap.xml, and noindex.
+ *
+ * ?look=calibre|night and ?view=hero|gate choose the picture; &still hides the controls.
+ *
+ * All text is this page's own HTML and readable before anything is drawn. The canvas then puts each
+ * letter of the headline exactly over its letter here, and the page's letters turn transparent.
+ */
+import { Font } from 'astro:assets';
+import dataset from '../../data/commits.json';
+import '../../styles/tiny-crew.css';
+
+// The job at the gate: a real commit, shown as written. Only repositories with a public name.
+const job = dataset.commits.find((commit) => commit.id === 'd609814bd3a5');
+const repo = job && dataset.repos[job.repo];
+if (!job?.message || !repo || !('name' in repo) || !repo.name)
+  throw new Error('The job at the gate must be a commit from a public repo');
+const name = repo.name.split('/').pop();
+const day = new Date(job.time * 1000);
+const month = day.toISOString().slice(0, 7);
+const date = day.toLocaleDateString('en-US', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+---
+
+<!doctype html>
+<html lang="en" data-look="calibre" data-view="hero">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="A headline built and maintained by a crew of small robots, in two looks."
+    />
+    <meta name="robots" content="noindex" />
+    <link rel="icon" href="/images/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      {
+        const asked = new URLSearchParams(location.search);
+        const { dataset } = document.documentElement;
+        const pick = (key, names) => {
+          if (names.includes(asked.get(key))) dataset[key] = asked.get(key);
+        };
+        pick('look', ['calibre', 'night']);
+        pick('view', ['hero', 'gate']);
+        if (asked.has('still')) dataset.still = '';
+      }
+    </script>
+    <Font cssVariable="--font-calibre-display" />
+    <Font cssVariable="--font-calibre-text" />
+    <Font cssVariable="--font-night-display" />
+    <Font cssVariable="--font-night-text" />
+    <title>Tiny crew | Lab | Zachary Kralec</title>
+  </head>
+  <body>
+    <a class="skip" href="#main-content">
+      Skip to content
+    </a>
+    <div class="set">
+      <canvas aria-hidden="true"></canvas>
+      <header>
+        <a class="brand" href="/">
+          Zachary Kralec
+        </a>
+        <nav aria-label="Primary">
+          <a href="/#work">Work</a>
+          <a href="/#experience">Experience</a>
+          <a href="/#skills">Skills</a>
+          <a href="/#contact">Contact</a>
+        </nav>
+      </header>
+      <main id="main-content" tabindex="-1">
+        <h1>
+          I build
+          <br class="four" /> and ship
+          <br class="two four" /> software
+          <br class="four" /> with AI.
+        </h1>
+        <p class="lead">
+          Software developer working in AI agents, orchestration and automation.
+        </p>
+        <section class="job" aria-labelledby="job">
+          <div>
+            <h2 id="job">{job.message}</h2>
+            <p>
+              From {name}, <time datetime={month}>{date}</time>.{' '}
+              <span class="wide">It waits here for your approval.</span>
+            </p>
+          </div>
+          <button type="button">Approve</button>
+        </section>
+      </main>
+    </div>
+    <script>
+      import '../../scripts/tiny-crew/main';
+    </script>
+  </body>
+</html>

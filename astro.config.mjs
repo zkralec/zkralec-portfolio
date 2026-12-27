@@ -23,6 +23,37 @@ const e2eFixtures = {
 
 const lab = './src/assets/lab/direction/fonts';
 
+// The tiny crew study at /lab/tiny-crew, and no other page: a display cut with only the headline's
+// letters and two weights of text for each look, all under the OFL, licenses next to the files
+// (scripts/tiny-crew/fonts.py).
+/** @typedef {Parameters<ReturnType<typeof fontProviders.local>['resolveFont']>[0]['options']} Local */
+/** @type {(look: string, kind: string, files: NonNullable<Local>['variants']) => any} */
+const cut = (look, kind, variants) => ({
+  provider: fontProviders.local(),
+  name: `Crew ${look} ${kind}`,
+  cssVariable: `--font-${look}-${kind}`,
+  fallbacks: ['sans-serif'],
+  options: { variants },
+});
+const crewFonts = './src/assets/lab/tiny-crew/fonts';
+const crew = ['calibre', 'night'].flatMap((look) => [
+  cut(look, 'display', [
+    {
+      src: [`${crewFonts}/${look}-display.woff2`],
+      weight: 400,
+      style: 'normal',
+    },
+  ]),
+  cut(look, 'text', [
+    { src: [`${crewFonts}/${look}-text.woff2`], weight: 400, style: 'normal' },
+    {
+      src: [`${crewFonts}/${look}-strong.woff2`],
+      weight: 700,
+      style: 'normal',
+    },
+  ]),
+]);
+
 export default defineConfig({
   site: 'https://www.zkralec.dev',
   integrations: [
@@ -129,6 +160,7 @@ export default defineConfig({
         ],
       },
     },
+    ...crew,
   ],
   vite: {
     plugins: [tailwindcss()],
