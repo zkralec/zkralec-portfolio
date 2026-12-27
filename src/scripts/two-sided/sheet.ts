@@ -14,12 +14,23 @@ export function style(element: HTMLElement, name: string, value: string) {
 export const put = (element: HTMLElement, matrix: Matrix) =>
   style(element, 'transform', cssMatrix(matrix));
 
-export const hide = (element: HTMLElement, hidden: boolean) =>
-  style(element, 'visibility', hidden ? 'hidden' : 'visible');
-
-/** Like hide(), but it can still be read out. */
+/** Takes words out of sight. They can still be read out, and the keyboard reaches them. */
 export const fade = (element: HTMLElement, hidden: boolean) =>
   style(element, 'opacity', hidden ? '0' : '1');
+
+/**
+ * A side while it is not to be seen. The one that is up is only faded, so nobody who reads or tabs has to
+ * wait until it has come round. The other one is away for everybody.
+ */
+export function hide(element: HTMLElement, hidden: boolean, up: boolean) {
+  fade(element, hidden);
+  if (up || !hidden) reveal(element);
+  else style(element, 'visibility', 'hidden');
+  style(element, 'pointer-events', hidden ? 'none' : 'auto');
+}
+/** For the keyboard and for reading out, not for the eye. */
+export const reveal = (element: HTMLElement) =>
+  style(element, 'visibility', 'visible');
 
 const px = (value: number) => `${value.toFixed(1)}px`;
 /**
@@ -48,7 +59,13 @@ export function cut(
 /** Everything as the stylesheet has it. */
 export function clear(element: HTMLElement) {
   written.delete(element);
-  for (const name of ['transform', 'visibility', 'opacity', 'clip-path'])
+  for (const name of [
+    'transform',
+    'visibility',
+    'opacity',
+    'pointer-events',
+    'clip-path',
+  ])
     element.style.removeProperty(name);
 }
 

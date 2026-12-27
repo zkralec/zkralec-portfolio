@@ -116,6 +116,12 @@ test.describe('turning it over', () => {
           includeHidden: true,
         });
       await expect(title(side)).toBeVisible();
+      // On its way up a side is there for the keyboard, but faded.
+      expect(
+        await title(side).evaluate((element) =>
+          element.checkVisibility({ opacityProperty: true }),
+        ),
+      ).toBe(true);
       await expect(title(other)).toBeHidden();
       expect(await scrolled(page)).toBe(at);
     }
@@ -215,6 +221,30 @@ test.describe('turning it over', () => {
     await page.keyboard.press('Space');
     await rest(page);
     await expectSide(page, 'front');
+  });
+
+  test('the keyboard does not have to wait for a turn', async ({ page }) => {
+    await open(page);
+    await tab(page).focus();
+    for (const [side, reached] of [
+      ['back', ['Approve', 'personal-dot', 'main.py 120']],
+      ['front', ['Contact', 'Resume', 'Ticket Triage']],
+    ] as const) {
+      await page.keyboard.press('Enter');
+      const names: string[] = [];
+      for (let i = 0; i < reached.length; i++) {
+        await page.keyboard.press('Tab');
+        names.push(
+          await page.evaluate(() =>
+            document.activeElement!.textContent!.trim().replace(/\s+/g, ' '),
+          ),
+        );
+      }
+      expect(names).toEqual(reached);
+      await rest(page);
+      await expectSide(page, side);
+      await tab(page).focus();
+    }
   });
 
   test('each side has one title', async ({ page }) => {

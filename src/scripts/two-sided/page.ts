@@ -41,7 +41,7 @@ import { listen, type Hold } from './hand';
 import { measure, SPARE, type Layout } from './layout';
 import { readPalette } from './palette';
 import type { View } from './scene/view';
-import { clear, cut, fade, hide, mark, put, style } from './sheet';
+import { clear, cut, fade, hide, mark, put, reveal, style } from './sheet';
 import { Strip } from './strip';
 import { TicketWindow } from './window';
 
@@ -144,9 +144,11 @@ function show(next: Side, aloud = true) {
   const title = hero.back.querySelector('h2')!;
   if (next === 'back') title.setAttribute('aria-level', '1');
   else title.removeAttribute('aria-level');
-  for (const { front, back } of slabs) {
+  for (const { front, back, words } of slabs) {
     front.toggleAttribute('inert', next === 'back');
     back.toggleAttribute('inert', next === 'front');
+    // The next frame does this too, but the next key can come before it.
+    if (view) reveal(next === 'back' ? words : front);
   }
   const url = new URL(location.href);
   if (next === 'back') url.searchParams.set('side', 'back');
@@ -440,10 +442,10 @@ function paint(shot: View, seconds: number) {
       );
     const rear = sees(matrix, eye, 'back', thickness);
     lay(front, 'front', 0);
-    hide(front, !sees(matrix, eye, 'front', thickness));
+    hide(front, !sees(matrix, eye, 'front', thickness), side === 'front');
     const legible = own >= PRINTED.to;
     if (legible) lay(words, 'back', design.reading);
-    hide(words, !legible);
+    hide(words, !legible, side === 'back');
     // The tab is thinner than the board, so its other face comes into view a little earlier.
     const face = sees(matrix, eye, 'back', pull.thickness) ? 'back' : 'front';
     const inside = (1 - out) * pull.pulled;
