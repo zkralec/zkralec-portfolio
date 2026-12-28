@@ -530,7 +530,7 @@ def anther(name, at, along, face, detail, rng):
     seed = rng.random()
     if detail["relief"]:
         u, v = np.meshgrid(np.linspace(0, 1, count), np.arange(around) / around, indexing="ij")
-        radius = radius * (1 + 0.13 * pollen(u, v, seed) * np.minimum(body[:, None] * 2, 1))
+        radius = radius * (1 + 0.075 * pollen(u, v, seed) * np.minimum(body[:, None] * 2, 1))
     return tube(name, path, radius, around, KIND["anther"], seed, start=side, squash=(wide, deep))
 
 

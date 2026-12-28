@@ -27,10 +27,11 @@ args.add_argument("--views", default="flower,throat,back,anthers,plant,bud")
 args.add_argument("--size", type=int, default=1200)
 args.add_argument("--samples", type=int, default=72)
 args.add_argument("--clay", action="store_true")
-args.add_argument("--soak", type=float, default=1.6)
-args.add_argument("--haze", type=float, default=0.42)
-args.add_argument("--clear", type=float, default=0.42)
+args.add_argument("--soak", type=float, default=2.4)
+args.add_argument("--haze", type=float, default=0.3)
+args.add_argument("--clear", type=float, default=0.34)
 args.add_argument("--tag", default="")
+args.add_argument("--green", type=float, default=0.15)
 args = args.parse_args(sys.argv[sys.argv.index("--") + 1 :])
 
 FLOWER = lily.ORIGIN + lily.AXIS * 13
@@ -41,7 +42,7 @@ VIEWS = {
     "throat": (lily.ORIGIN + lily.AXIS * 118 + LIFT * 22 + np.array([0, 14, 0]), lily.ORIGIN + lily.AXIS * 12, 85),
     "back": (FLOWER - lily.AXIS * 95 + np.array([-70, 115, -18]), FLOWER + [-2, 0, -2], 85),
     "anthers": (lily.ORIGIN + lily.AXIS * 62 + LIFT * 24 + np.array([0, -50, 0]), lily.ORIGIN + lily.AXIS * 30 + LIFT * 3.5, 100),
-    "plant": (np.array([120.0, -285.0, 95.0]), np.array([3.0, 0.0, 47.0]), 85),
+    "plant": (np.array([120.0, -285.0, 95.0]), np.array([3.0, 0.0, 47.0]), 150),
     "bud": (np.array([-95.0, -85.0, 78.0]), np.array([-9.0, 3.0, 52.0]), 100),
 }
 
@@ -75,7 +76,7 @@ def resin():
     nodes.clear()
     out = nodes.new("ShaderNodeOutputMaterial")
     skin = nodes.new("ShaderNodeBsdfPrincipled")
-    skin.inputs["Base Color"].default_value = (1.0, 0.17, 0.006, 1)
+    skin.inputs["Base Color"].default_value = (1.0, args.green, 0.004, 1)
     skin.inputs["Roughness"].default_value = 0.22
     skin.inputs["IOR"].default_value = 1.5
     skin.subsurface_method = "RANDOM_WALK"
@@ -85,7 +86,7 @@ def resin():
     skin.inputs["Subsurface Anisotropy"].default_value = 0.6
     skin.inputs["Transmission Weight"].default_value = args.clear
     soak = nodes.new("ShaderNodeVolumeAbsorption")
-    soak.inputs["Color"].default_value = (0.99, 0.55, 0.1, 1)
+    soak.inputs["Color"].default_value = (1.0, 0.36, 0.04, 1)
     soak.inputs["Density"].default_value = args.soak
     links.new(skin.outputs[0], out.inputs["Surface"])
     if args.clear > 0:
@@ -173,7 +174,7 @@ def main():
 
     # A cold studio: one large soft box high on the left, a strip behind to light the petals through, and
     # a low fill so the shadows keep their shape. Sizes and distances are in millimetres.
-    scale = 0.014  # the scene is in millimetres, so a watt here is worth far less than in a room
+    scale = 0.017  # the scene is in millimetres, so a watt here is worth far less than in a room
     centre = (8, 0, 62)
     lamp("key", (-170, -210, 260), centre, (260, 260), 5.2e7 * scale, (1, 0.985, 0.97))
     lamp("back", (120, 260, 150), centre, (90, 320), 7.0e7 * scale, (1, 0.97, 0.94))

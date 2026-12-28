@@ -159,8 +159,9 @@ picked.forEach((name, k) => {
         x++;
       }
       row.push(start >> 8, start & 255, (x - start) >> 8, (x - start) & 255);
+      // Sixteen levels of grey are plenty for a soft edge, and zip far smaller than 256.
       for (let i = start; i < x; i++)
-        row.push(gray[(y + top) * wide + i + left]);
+        row.push((gray[(y + top) * wide + i + left] >> 4) * 17);
     }
     bytes.push(row.length >> 8, row.length & 255, ...row);
   }

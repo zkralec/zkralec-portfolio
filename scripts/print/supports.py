@@ -89,7 +89,7 @@ def contacts(points, faces, scene, log=print):
         np.minimum.at(lowest, faces[:, b], z[faces[:, a]])
     islands = np.where((z < lowest) & (normals[:, 2] < -0.3) & (z > 1.5))[0]
     islands = [k for k in islands[np.argsort(z[islands])] if not scene.inside(points[k] + normals[k] * 0.06)]
-    islands = thin(islands, points, 3.2)
+    islands = thin(islands, points, 4.5)
     log(f"  {len(islands)} islands")
 
     # Faces that look nearly straight down, sampled every few millimetres.
@@ -101,7 +101,7 @@ def contacts(points, faces, scene, log=print):
     centres, unit = centres[keep], unit[keep]
     rng = np.random.default_rng(5)
     order = [k for k in rng.permutation(len(centres)) if not scene.inside(centres[k] + unit[k] * 0.06)][:6000]
-    overhangs = thin(order, centres, 8.5, [points[k] for k in islands])
+    overhangs = thin(order, centres, 11.0, [points[k] for k in islands])
     log(f"  {len(overhangs)} overhang points")
     return [(points[k], normals[k]) for k in islands] + [(centres[k], unit[k]) for k in overhangs]
 
@@ -273,7 +273,7 @@ def build(points, faces, log=print):
                 made = True
                 struts += 1
                 plans[a].setdefault("struts", []).append((start, end))
-            z += gap * 0.9 + 1.0
+            z += gap * 0.9 + 13.0
             flip = not flip
         if not made:
             continue

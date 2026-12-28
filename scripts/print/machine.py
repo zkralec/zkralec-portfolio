@@ -38,7 +38,7 @@ RAIL_Y, SCREW_X, SCREW_Y = 80.0, 25.0, 73.0
 VAT_INNER = (150.0, 100.0)
 
 
-def threaded(group, material, r, depth, pitch, low, high, at, around=20, per_turn=14):
+def threaded(group, material, r, depth, pitch, low, high, at, around=14, per_turn=8):
     """A lead screw: a rod with one thread wound round it."""
     rows = int((high - low) / pitch * per_turn) + 1
     z = np.linspace(low, high, rows)[:, None]
@@ -196,7 +196,7 @@ def render(groups, folder):
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 48
     scene.cycles.use_denoising = True
-    scene.render.resolution_x, scene.render.resolution_y = 1100, 1300
+    scene.render.resolution_x, scene.render.resolution_y = 880, 1040
     scene.render.image_settings.file_format = "JPEG"
     scene.view_settings.view_transform = "Khronos PBR Neutral"
     world = bpy.data.worlds.new("room")
