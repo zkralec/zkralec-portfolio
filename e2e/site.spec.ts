@@ -303,7 +303,6 @@ const scrollPages = [
   '/styleguide/',
   '/lab/archive/',
   '/lab/hero/',
-  '/lab/hero-depth/',
 ];
 
 /** Opens `path` once its client:load islands have hydrated and attached their listeners. */
