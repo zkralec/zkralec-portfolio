@@ -169,9 +169,12 @@ const ticket = {
   }
   .piece h1,
   .piece h2,
-  .piece p,
-  .piece mark {
+  .piece p {
     color: inherit;
+  }
+  /* The color the light leaves on it, so the sentence stands out without the canvas too. */
+  .piece mark {
+    color: color-mix(in srgb, white 62%, var(--ink));
     background: none;
   }
   .lit .piece :is(h1, h2, p, mark, a, output) {
