@@ -77,10 +77,11 @@ export class View {
     uniforms.uShadow.value = depth;
     uniforms.uTexel.value = new Vector2(1 / map[0], 1 / map[1]);
     uniforms.uWater.value = site.layout.water;
-    const { plate, width, height, baselines, size, terraces } = site.layout;
+    uniforms.uBrim.value = site.quays.at(-1)!.front;
+    const { plate, width, height } = site.layout;
     uniforms.uPlate.value.set(plate.x, plate.y, plate.width, plate.height);
     uniforms.uFrame.value.set(width, height);
-    uniforms.uFold.value = baselines.length > 1 ? baselines[0]! + size * (terraces ? 0.195 : 0.12) : 0; // prettier-ignore
+    uniforms.uFold.value = site.fold;
   }
 
   /** `window` in the design's pixels; `ratio` canvas pixels to a CSS pixel. */

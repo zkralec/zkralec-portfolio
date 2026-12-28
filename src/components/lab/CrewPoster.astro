@@ -1,0 +1,60 @@
+---
+/**
+ * The picture of a set at /lab/tiny-crew: what the page shows until the scene itself runs, and for good
+ * where it can't. It covers more than its frame (see .poster in tiny-crew.css), hence `sizes`.
+ */
+import type { ImageMetadata } from 'astro';
+import { getImage } from 'astro:assets';
+import { TALL } from '../../scripts/tiny-crew/layouts';
+
+interface Props {
+  /** For a phone held upright, and for everything else. */
+  tall: ImageMetadata;
+  wide: ImageMetadata;
+  sizes: [tall: string, wide: string];
+  alt: string;
+  /** The page opens with this one. */
+  first?: boolean;
+}
+
+const { tall, wide, sizes, alt, first = false } = Astro.props;
+const steps = { tall: [2 / 3, 1], wide: [0.42, 2 / 3, 1] };
+const pictures = await Promise.all(
+  [
+    { src: tall, media: TALL, sizes: sizes[0], steps: steps.tall },
+    { src: wide, media: undefined, sizes: sizes[1], steps: steps.wide },
+  ].map(async ({ src, media, sizes, steps }) => {
+    const widths = steps.map((part) => Math.round(src.width * part));
+    const [avif, webp] = await Promise.all(
+      (['avif', 'webp'] as const).map((format) =>
+        getImage({ src, format, widths, quality: format === 'avif' ? 62 : 82 }),
+      ),
+    );
+    return { src, media, sizes, avif: avif!, webp: webp! };
+  }),
+);
+---
+
+<picture class="poster">
+  {pictures.flatMap(({ src, media, sizes, avif, webp }) =>
+    [avif, webp].map(({ srcSet, options }) => (
+      <source
+        media={media}
+        type={`image/${options.format}`}
+        srcset={srcSet.attribute}
+        sizes={sizes}
+        width={src.width}
+        height={src.height}
+      />
+    )),
+  )}
+  <img
+    src={pictures[1]!.webp.src}
+    width={wide.width}
+    height={wide.height}
+    fetchpriority={first ? 'high' : undefined}
+    loading={first ? undefined : 'lazy'}
+    decoding="async"
+    alt={alt}
+  />
+</picture>

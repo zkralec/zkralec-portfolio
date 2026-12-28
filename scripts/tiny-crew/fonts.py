@@ -21,16 +21,19 @@ from fontTools.ttLib import TTFont
 from fontTools.ttLib.removeOverlaps import removeOverlaps
 from fontTools.varLib import instancer
 
-# The headlines on trial
+# The headlines that are built: every letter of them becomes a solid
 HEADLINE = "Say when. I put AI to work."
+NIGHT = HEADLINE + " Say hello."
+# Set in the same face, but only on the page
+TITLES = "Ticket Triage Endpoint Support Network Operations Identity & Access"
 LATIN = "".join(map(chr, range(0x20, 0x7F))) + " ·–—‘’“”…"
 
-# name, source, axes, new family name, characters
+# name, source, axes, new family name, characters, and characters that are not built
 CUTS = [
     ("calibre-display", "hubot.ttf", {"wdth": 86, "wght": 600}, "Crew Calibre Display", HEADLINE),
     ("calibre-text", "hubot.ttf", {"wdth": 100, "wght": 450}, "Crew Calibre Text", LATIN),
     ("calibre-strong", "hubot.ttf", {"wdth": 100, "wght": 650}, "Crew Calibre Strong", LATIN),
-    ("night-display", "bigshoulders.ttf", {"opsz": 72, "wght": 800}, "Crew Night Display", HEADLINE),
+    ("night-display", "bigshoulders.ttf", {"opsz": 72, "wght": 800}, "Crew Night Display", NIGHT, TITLES),
     ("night-text", "overpass.ttf", {"wght": 450}, "Crew Night Text", LATIN),
     ("night-strong", "overpass.ttf", {"wght": 700}, "Crew Night Strong", LATIN),
 ]
@@ -65,12 +68,12 @@ def main():
     out = root / "src/assets/lab/tiny-crew/fonts"
     out.mkdir(parents=True, exist_ok=True)
     faces = {}
-    for name, file, axes, family, text in CUTS:
+    for name, file, axes, family, text, *more in CUTS:
         font = TTFont(source / file)
         if axes:
             font = instancer.instantiateVariableFont(font, axes)
         if name.endswith("display"):
-            keep = [font.getBestCmap()[ord(c)] for c in set(text)]
+            keep = [font.getBestCmap()[ord(c)] for c in set("".join([text, *more]))]
             removeOverlaps(font, keep)
             hhea = font["hhea"]
             em = font["head"].unitsPerEm
@@ -82,7 +85,7 @@ def main():
         options = subset.Options(flavor="woff2", layout_features=["kern", "mark", "mkmk", "ccmp"])
         options.name_IDs = ["*"]
         subsetter = subset.Subsetter(options)
-        subsetter.populate(text=text)
+        subsetter.populate(text="".join([text, *more]))
         subsetter.subset(font)
         rename(font, family)
         font.flavor = "woff2"

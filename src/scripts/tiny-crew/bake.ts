@@ -25,20 +25,21 @@ import {
   rows,
   words,
 } from './looks/night';
+import { shed } from './looks/shed';
 import { stand } from './set';
-import { DECK, PIER, survey, WIDE } from './site';
+import { PIER, SHED, survey, WIDE } from './site';
 import { Mirror, Stage } from './stage';
 
-/** The picture of a set, with its headline or without. */
+/** The picture of a set with its lights on, or without its headline, or with its windows dark. */
 export async function bake(
   name: Name,
-  headline: boolean,
+  lit: boolean,
   ratio: number,
 ): Promise<string> {
   const layout = layouts[name];
   const { plate, baselines, size, water: WATER } = layout;
   const site = survey(layout);
-  const { lens } = site;
+  const { lens, lock, bays, flood } = site;
   const canvas = document.createElement('canvas');
   const kit = await Kit.load(lettersUrl);
   const stage = new Stage(canvas, plate.width, plate.height, ratio);
@@ -57,9 +58,10 @@ export async function bake(
     .filter(([char]) => char !== '.')
     .map(([char, line, x]) => ({ char, line, x, baseline: baselines[line]!, size })); // prettier-ignore
   const { group, stood } = stand(kit, lens, letters, paint, ({ line }) => site.quays[line]!.z); // prettier-ignore
-  if (headline) scene.add(group);
+  if (lit) scene.add(group);
 
   // Each word is one rectangle of light. It stays on in the picture without letters: the others are lit.
+  // The windows of a bay go dark together with what they light.
   words.value.forEach((word) => word.set(0, 0, 0, 0));
   rows.value.fill(99);
   let word = -1;
@@ -77,6 +79,11 @@ export async function bake(
     row = letter.line;
     end = x1;
   }
+  if (lit)
+    bays.forEach(({ from, to }, k) => {
+      words.value[k]!.set(from + 0.05, to - 0.05, SHED.sill, SHED.head);
+      rows.value[k] = -0.05;
+    });
 
   site.quays.forEach(({ y, front, slot }, line) => {
     const lowest = line === site.quays.length - 1;
@@ -100,27 +107,38 @@ export async function bake(
   sheets.water.hide.push(sea);
   sheets.quay.hide.push(sea);
 
-  // The lock's walls. The left one comes all the way to the reader and carries what the page says.
-  const { left, right, back } = site;
+  // Banks: the lock's two, or one across the whole picture. They carry what the page says.
   const bank = [stone.bank, stone.wall] as [Material, Material];
-  scene.add(
-    block([[-WIDE, back], [left, back], [left, 9.6], [-WIDE, 9.6]], WATER - 1.2, layout.wall, bank, 0.02), // prettier-ignore
-    block([[right, back], [WIDE, back], [WIDE, back + PIER], [right, back + PIER]], WATER - 1.2, layout.wall, bank, 0.02), // prettier-ignore
-  );
+  if (layout.lock && lock) {
+    const { left, right, back } = lock;
+    const { wall } = layout.lock;
+    scene.add(
+      block([[-WIDE, back], [left, back], [left, 9.6], [-WIDE, 9.6]], WATER - 1.2, wall, bank, 0.02), // prettier-ignore
+      block([[right, back], [WIDE, back], [WIDE, back + PIER], [right, back + PIER]], WATER - 1.2, wall, bank, 0.02), // prettier-ignore
+    );
+  }
+  if (layout.bank) {
+    const { z, y } = layout.bank;
+    scene.add(block([[-WIDE, z], [WIDE, z], [WIDE, 9.6], [-WIDE, 9.6]], WATER - 1.2, y, bank, 0.02)); // prettier-ignore
+  }
+  if (bays.length) scene.add(...shed(site, paint, stone, lit));
 
   // The floodlight on its mast behind the reader.
-  const { scale } = layout;
-  const target = site.berth.clone().setY(WATER + DECK * scale);
-  const flood = new SpotLight(new Color(1, 0.9, 0.78), 60 * scale, 0, 0.4, 0.95, 2); // prettier-ignore
-  flood.position.copy(target).add(new Vector3(2.7, 3.7, 3.3));
-  flood.target.position.copy(target);
-  scene.add(flood, flood.target, ...evening(stage, [0, 0, 1], 24));
+  if (flood) {
+    const lamp = new SpotLight(new Color(1, 0.9, 0.78), flood.power, 0, 0.4, 0.95, 2); // prettier-ignore
+    lamp.position.copy(flood.at);
+    lamp.target.position.copy(flood.to);
+    scene.add(lamp, lamp.target);
+  }
+  scene.add(...evening(stage, [bays[1]?.middle ?? 0, 0, 1], 24));
+  // Everything is sharp from the nearest thing that the crew does to well behind the headline.
+  const near = lock ? lock.berth.z + 1.3 : site.quays.at(-1)!.front + 0.4;
 
   stage.draw({
     scene,
     camera: lens.camera,
     mirrors: [sheets.water, sheets.quay],
-    focus: { from: lens.distance - target.z - 1.3, to: lens.distance + 4, near: 60, far: 46, most: 20 }, // prettier-ignore
+    focus: { from: lens.distance - near, to: lens.distance + 4, near: 60, far: 46, most: 20 }, // prettier-ignore
     grade,
     occlusion: { radius: 0.2, wide: 0.9, power: 1.15 },
     page: [

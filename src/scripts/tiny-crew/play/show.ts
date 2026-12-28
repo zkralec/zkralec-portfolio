@@ -21,6 +21,8 @@ export interface Cast {
   plot: Object3D;
   leaves: [Object3D, Object3D];
   inspector: Worker;
+  /** Where the visitor is: their pointer, or their eyes. */
+  visitor: Vector3;
 }
 
 const UP = new Vector3(0, 1, 0);
@@ -45,8 +47,6 @@ export class Show {
   /** Whoever is free to help at the end of the headline, when the time comes. */
   helper: () => Worker | undefined = () => undefined;
   onLand: (at: Vector3, strength: number) => void = () => undefined;
-  /** Where the visitor is: their pointer, or their eyes. */
-  readonly visitor = new Vector3();
   /** How bright the room is. */
   glow = 0.8;
   private landed = false;
@@ -73,7 +73,7 @@ export class Show {
     private site: Site,
     private cast: Cast,
   ) {
-    this.size = site.layout.scale;
+    this.size = site.layout.lock!.scale;
   }
 
   /** The size of the room as the headline's full stop. */
@@ -89,7 +89,7 @@ export class Show {
     this.approved = this.landed = this.placed = this.homeward = false;
     this.open = this.trip = this.way = 0;
     this.over = START;
-    this.size = this.site.layout.scale;
+    this.size = this.site.layout.lock!.scale;
     this.glow = 0.8;
     this.amber = 0.7;
     crew.hurry = 1;
@@ -129,14 +129,15 @@ export class Show {
     // The line on the gate: lit while something waits there, brighter once it waits for the visitor.
     const wanted = this.approved ? (this.homeward && this.open === 0 ? 0.25 : 0) : this.phase === 'waiting' ? 1.12 + 0.12 * Math.sin(time * 2.2) : 0.62; // prettier-ignore
     this.amber = toward(this.amber, wanted, dt * 2.6);
-    const { gate } = this.site;
+    const { gate } = this.site.lock!;
     const slide = this.open * (gate[1] - gate[0] - 0.04);
     leaves[0].position.x = gate[0] - slide;
     leaves[1].position.x = gate[1] + slide;
     for (const leaf of leaves) {
       gaugeOf(leaf).glow = this.amber;
       // It sinks a little before it slides, so that the banks hide all of it.
-      leaf.position.y = this.site.layout.wall - 0.3 * smooth(0, 0.3, this.open);
+      leaf.position.y =
+        this.site.layout.lock!.wall - 0.3 * smooth(0, 0.3, this.open);
     }
     gaugeOf(plot).glow = this.placed ? 0 : 0.5 + 0.7 * smooth(0.5, 1, this.way);
     this.aim();
@@ -148,7 +149,8 @@ export class Show {
 
   private float(dt: number): void {
     const { barge } = this.cast;
-    const { layout, berth } = this.site;
+    const { berth } = this.site.lock!;
+    const { barge: way } = this.site.layout.lock!;
     const { time } = this.crew;
     // Straight through the gate first, then along the quay.
     const across = smooth(0.28, 1, this.trip);
@@ -156,7 +158,7 @@ export class Show {
     this.dip.step(0, 0.62, 0.28, dt);
     this.roll.step(0, 0.55, 0.22, dt);
     this.nod.step(0, 0.7, 0.25, dt);
-    const [x, z] = layout.barge.quay;
+    const [x, z] = way.quay;
     barge.position.set(
       mix(berth.x, x, across),
       berth.y + this.dip.x + 0.006 * Math.sin(time * 0.8),
@@ -164,7 +166,7 @@ export class Show {
     );
     barge.rotation.set(
       this.nod.x + 0.003 * Math.sin(time * 0.61),
-      mix(layout.barge.turn * DEG, 0, smooth(0.1, 0.9, this.trip)),
+      mix(way.turn * DEG, 0, smooth(0.1, 0.9, this.trip)),
       this.roll.x + 0.0035 * Math.sin(time * 0.53 + 1),
       'YXZ',
     );
@@ -183,7 +185,7 @@ export class Show {
     const { layout, stop } = this.site;
     const grip = GRIP * this.size;
     bed.getWorldPosition(a);
-    a.y += GRIP * layout.scale;
+    a.y += GRIP * layout.lock!.scale;
     b.copy(stop).setY(0.02 + grip);
     crane.goal.lerpVectors(a, b, this.way);
     crane.goal.y += this.over;
@@ -199,7 +201,7 @@ export class Show {
       crane.load.updateMatrixWorld();
       crane.load.localToWorld(a.set(0, -GRIP * this.size, 0));
       q.copy(crane.load.quaternion);
-      this.size = toward(this.size, this.way > 0 ? this.stopSize : this.site.layout.scale, dt * 0.12); // prettier-ignore
+      this.size = toward(this.size, this.way > 0 ? this.stopSize : this.site.layout.lock!.scale, dt * 0.12); // prettier-ignore
     } else if (this.holder === 'bed') {
       bed.getWorldPosition(a);
       q.setFromAxisAngle(UP, YAW).premultiply(barge.quaternion);
@@ -356,7 +358,7 @@ export class Show {
       inspector.follow = (out) => room.localToWorld(out.set(x, y, z));
     };
     const visitor = () => {
-      inspector.follow = (out) => out.copy(this.visitor);
+      inspector.follow = (out) => out.copy(this.cast.visitor);
     };
     inspector.line = 'Watching the room come down.';
     watch(0.1, 0.02, 0.1);

@@ -2,41 +2,31 @@
  * The page's entry. The page is complete without it: a picture of the set with its words beside it. Once
  * that has painted, the scene loads and takes over from the picture.
  */
+import { Desk } from './desk';
 import type { Name } from './layouts';
 
 const asked = new URLSearchParams(location.search);
 const pick = <T extends HTMLElement>(selector: string) =>
   document.querySelector<T>(selector)!;
 
+const desk = new Desk(pick('.desk'));
+
 async function start(): Promise<void> {
   const approve = pick<HTMLButtonElement>('[data-approve]');
-  const status = pick('[data-status]');
   let early = false;
   const press = () => {
     early = true;
-    status.textContent = 'Approved. The crew is on its way.';
+    pick('[data-status]').textContent = 'Approved. The crew is on its way.';
   };
   approve.addEventListener('click', press);
-  const poster = pick<HTMLImageElement>('.poster img');
-  await poster.decode().catch(() => undefined);
+  await pick<HTMLImageElement>('[data-set="hero"] .poster img')
+    .decode()
+    .catch(() => undefined);
   await new Promise((done) => setTimeout(done, 60)); // Let it paint first
   const { Live } = await import('./play/live');
+  const live = new Live(pick<HTMLButtonElement>('[data-pause]'), pick('.lab'), desk); // prettier-ignore
   approve.removeEventListener('click', press);
-  const live = new Live(
-    {
-      area: pick('[data-set="hero"]'),
-      box: pick('[data-set="hero"] .stage'),
-      canvas: pick('[data-set="hero"] .scene'),
-      ghost: pick('[data-set="hero"] .ghost'),
-      approve,
-      status,
-      word: pick('[data-set="hero"] .word'),
-      pause: pick('[data-pause]'),
-      lab: pick('.lab'),
-    },
-    early,
-  );
-  await live.start();
+  await live.start(early);
   if (import.meta.env.DEV) Object.assign(window, { live }); // To look into it by hand
 }
 
@@ -48,14 +38,15 @@ async function make(): Promise<void> {
     Object.assign(window, { bake: (headline: boolean, ratio: number) => bake(name, headline, ratio) }); // prettier-ignore
     return;
   }
-  const [{ Hero }, { load }] = await Promise.all([import('./play/hero'), import('./play/assets')]); // prettier-ignore
+  const { open } = await import('./play/open');
   const canvas = document.createElement('canvas');
-  const hero = new Hero(canvas, name, await load(name), true);
+  const place = await open(canvas, name, true);
+  place.begin();
   Object.assign(window, {
-    hero,
+    place,
     poster: (ratio: number) => {
-      hero.frame({ ...hero.site.layout.plate, scale: 1 }, ratio);
-      hero.draw();
+      place.frame({ ...place.site.layout.plate, scale: 1 }, ratio);
+      place.draw();
       return canvas.toDataURL('image/png');
     },
   });

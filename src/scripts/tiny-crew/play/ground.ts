@@ -1,6 +1,14 @@
 /** The set's surfaces, as few as there are: the picture is drawn on them, so that depth and shadows are real. */
 import { BufferGeometry, Float32BufferAttribute } from 'three';
-import { PIER, WIDE, type Site } from '../site';
+import {
+  PIER,
+  PORTAL,
+  SHED,
+  WIDE,
+  type Basin,
+  type Bay,
+  type Site,
+} from '../site';
 
 type Point = [number, number, number];
 
@@ -46,6 +54,17 @@ class Faces {
     return this.quad([left, low, z], [right, low, z], [right, high, z], [left, high, z]); // prettier-ignore
   }
 
+  /** An upright surface that faces right. */
+  side(
+    x: number,
+    back: number,
+    front: number,
+    low: number,
+    high: number,
+  ): this {
+    return this.quad([x, low, front], [x, low, back], [x, high, back], [x, high, front]); // prettier-ignore
+  }
+
   build(): BufferGeometry {
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute(this.position, 3)); // prettier-ignore
@@ -55,37 +74,49 @@ class Faces {
   }
 }
 
+/** Every wall goes as far below the water as it is high: that part hides what the water cannot mirror. */
 export function harbour(site: Site): BufferGeometry {
-  const { layout, quays, left, right, back } = site;
-  const bottom = layout.water - 1.2;
+  const { quays, lock, bays, house, layout } = site;
+  const { water, bank } = layout;
   const faces = new Faces();
   const behind = -14;
   for (const { y, front, slot } of quays) {
+    const bottom = 2 * water - y;
     if (!slot) {
       faces.floor(y, [behind, -WIDE, WIDE], [front, -WIDE, WIDE]);
       faces.front(front, -WIDE, WIDE, bottom, y);
       continue;
     }
     const { back: z, near, far } = slot;
+    const deep = bottom - 1; // The reader looks further down into it
     faces
       .floor(y, [behind, -WIDE, WIDE], [z, -WIDE, WIDE])
       .floor(y, [z, -WIDE, far[0]], [front, -WIDE, near[0]])
       .floor(y, [z, far[1], WIDE], [front, near[1], WIDE])
       .front(front, -WIDE, near[0], bottom, y)
       .front(front, near[1], WIDE, bottom, y)
-      .front(z, far[0], far[1], bottom, y)
-      .quad([near[0], bottom, front], [far[0], bottom, z], [far[0], y, z], [near[0], y, front]) // prettier-ignore
-      .quad([far[1], bottom, z], [near[1], bottom, front], [near[1], y, front], [far[1], y, z]); // prettier-ignore
+      .front(z, far[0], far[1], deep, y)
+      .quad([near[0], deep, front], [far[0], deep, z], [far[0], y, z], [near[0], y, front]) // prettier-ignore
+      .quad([far[1], deep, z], [near[1], deep, front], [near[1], y, front], [far[1], y, z]); // prettier-ignore
   }
-  const { wall } = layout;
-  return faces
+  if (lock) banks(faces, lock, layout.lock!.wall, water);
+  if (bank) faces.floor(bank.y, [bank.z, -WIDE, WIDE], [12, -WIDE, WIDE]);
+  if (bays.length) shed(faces, bays);
+  if (house !== undefined) building(faces, house, quays[0]!.front + 0.03, water); // prettier-ignore
+  return faces.front(-12, -60, 60, -2, 30).build();
+}
+
+/** The two sides of the lock. */
+function banks(
+  faces: Faces,
+  { left, right, back }: Basin,
+  wall: number,
+  water: number,
+): void {
+  const bottom = 2 * water - wall;
+  faces
     .floor(wall, [back, -WIDE, left], [12, -WIDE, left])
-    .quad(
-      [left, bottom, 12],
-      [left, bottom, back],
-      [left, wall, back],
-      [left, wall, 12],
-    ) // prettier-ignore
+    .side(left, back, 12, bottom, wall)
     .floor(wall, [back, right, WIDE], [back + PIER, right, WIDE])
     .front(back + PIER, right, WIDE, bottom, wall)
     .quad(
@@ -93,9 +124,38 @@ export function harbour(site: Site): BufferGeometry {
       [right, bottom, back + PIER],
       [right, wall, back + PIER],
       [right, wall, back],
-    ) // prettier-ignore
-    .front(-12, -60, 60, -2, 30)
-    .build();
+    ); // prettier-ignore
+}
+
+/** The shed: its front, its roof, and the smaller roofs over its doors. */
+function shed(faces: Faces, bays: Bay[]): void {
+  const { top, canopy } = SHED;
+  const [from, to] = [bays[0]!.from, bays.at(-1)!.to];
+  faces.front(0, from, to, 0, top).floor(top, [-3.2, from, to], [0, from, to]);
+  for (const { middle } of bays) {
+    const [left, right] = [middle - 0.91, middle + 0.91];
+    faces
+      .floor(canopy, [0, left, right], [0.46, left, right])
+      .front(0.46, left, right, canopy - 0.055, canopy);
+  }
+}
+
+/** The tall building at the water, and the way out of it. */
+function building(
+  faces: Faces,
+  side: number,
+  face: number,
+  water: number,
+): void {
+  const { back, front, top, deep } = PORTAL;
+  const high = 7;
+  faces
+    .front(face, -WIDE, side, 2 * water - high, high)
+    .side(side, -3.3, back, 0, high)
+    .side(side, back, front, top, high)
+    .side(side, front, face, 2 * water, high)
+    .front(back, side - deep, side, 0, top)
+    .side(side - deep, back, front, 0, top);
 }
 
 export function sea({ layout, quays }: Site): BufferGeometry {

@@ -1,7 +1,7 @@
-/** The visitor's hand in the hero: it points, asks, knocks letters over and drags them about. */
+/** The visitor's hand in a set: it points, asks, knocks letters over and drags them about. */
 import { Vector3 } from 'three';
-import type { Found, Hero } from './hero';
 import type { Letter } from './letters';
+import type { Found, Place } from './place';
 import type { Player } from './player';
 
 /** A press that moves less than this many pixels is a click. */
@@ -26,7 +26,7 @@ export class Pointer {
   private stop = new AbortController();
 
   constructor(
-    private hero: Hero,
+    private place: Place,
     private player: Player,
     private canvas: HTMLCanvasElement,
     area: HTMLElement,
@@ -43,7 +43,7 @@ export class Pointer {
     on(area, 'pointermove', (event) => this.move(event));
     on(area, 'pointerleave', () => {
       this.hover = null;
-      hero.pointer.still = Math.max(hero.pointer.still, 4);
+      place.pointer.still = Math.max(place.pointer.still, 4);
     });
     on(canvas, 'pointerdown', (event) => this.down(event));
     on(canvas, 'pointerup', (event) => this.up(event));
@@ -57,15 +57,15 @@ export class Pointer {
     const [x, y] = this.player.at(event);
     const touch = event.pointerType === 'touch';
     if (touch && performance.now() - this.scrolled < REST) return;
-    this.press = { id: event.pointerId, x: event.clientX, y: event.clientY, touch, found: this.hero.find(x, y, touch ? FINGER : 0) }; // prettier-ignore
+    this.press = { id: event.pointerId, x: event.clientX, y: event.clientY, touch, found: this.place.find(x, y, touch ? FINGER : 0) }; // prettier-ignore
     if (!touch) this.canvas.setPointerCapture(event.pointerId);
-    this.hero.move(x, y);
+    this.place.move(x, y);
   }
 
   private move(event: PointerEvent): void {
-    const { hero, press } = this;
+    const { place, press } = this;
     const [x, y] = this.player.at(event);
-    hero.move(x, y);
+    place.move(x, y);
     if (event.pointerType !== 'touch') this.hover = { x, y };
     if (!press || press.id !== event.pointerId) return;
     if (this.drag) {
@@ -90,12 +90,12 @@ export class Pointer {
 
   /** Towards the pointer, and the farther the more into the picture, where there is room to fall. */
   private pull(x: number, y: number): void {
-    const { hero, press, drag } = this;
+    const { place, press, drag } = this;
     const { body, placed } = drag!.letter;
     const { tow } = body;
     if (!tow || !press) return;
     const start = this.player.at({ clientX: press.x, clientY: press.y });
-    const { lens, quays } = hero.site;
+    const { lens, quays } = place.site;
     const { origin, grow } = quays[placed.line]!;
     const depth = origin.z + drag!.depth * grow;
     const scale = lens.scale(depth) * grow;
@@ -147,9 +147,9 @@ export class Pointer {
 
   /** Once a frame: what the pointer is over, now that things have moved. */
   tick(): void {
-    const { hero, canvas, hover, drag } = this;
-    const found = hover && !drag ? hero.find(hover.x, hover.y) : null;
-    hero.mark(found);
+    const { place, canvas, hover, drag } = this;
+    const found = hover && !drag ? place.find(hover.x, hover.y) : null;
+    place.mark(found);
     const cursor = drag ? 'grabbing' : found?.kind === 'letter' ? 'grab' : found ? 'pointer' : ''; // prettier-ignore
     if (canvas.style.cursor !== cursor) canvas.style.cursor = cursor;
   }

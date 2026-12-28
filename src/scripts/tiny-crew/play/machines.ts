@@ -64,6 +64,7 @@ export class Machines {
       hands,
       show: (count) => {
         geometry.instanceCount = count;
+        below.instanceCount = Math.min(aboard, count);
       },
     };
   }

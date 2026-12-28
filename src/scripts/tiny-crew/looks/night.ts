@@ -68,7 +68,7 @@ const warm = /* glsl */ `
     reflectedLight.directDiffuse += BRDF_Lambert(material.diffuseContribution) * windowLight(vWorld, worldN) * open; }`;
 
 /** Everything that stands outside takes light from the windows. */
-function outside(options: Finish): Material {
+export function outside(options: Finish): Material {
   return finish({
     ...options,
     pars: `${spill}\n${options.pars ?? ''}`,
@@ -95,7 +95,8 @@ const worn = /* glsl */ `
     return mix(color, under, gWear);
   }`;
 
-function facade(): Material {
+/** Glass with rooms behind it, `power` as bright as they are with everybody in. */
+export function facade(power = [1, 1, 1]): Material {
   return outside({
     color: 0x000000,
     roughness: 0.06,
@@ -109,7 +110,7 @@ function facade(): Material {
         gInside = vec3(0.);
         for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++)
           gInside += min(roomAt(vObj + (ex * float(i) + ey * float(j)) / 3., d, at), vec3(4.));
-        gInside /= 9.;
+        gInside *= vec3(${power.map((v) => v.toFixed(3)).join(', ')}) / 9.;
         float px = max(length(ey), 1e-5);
         gBar = max(bars(vObj.y, TALL, SLAB, px), bars(vObj.x - FIRST, WIDE, .0046, px));
         diffuseColor.rgb = vec3(.05, .054, .062) * gBar;

@@ -39,14 +39,21 @@ body {
 }
 h1,
 h2,
+h3,
 p,
-dl,
-dd,
-fieldset {
+ul,
+fieldset,
+legend {
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
   font: inherit;
+  list-style: none;
+}
+strong,
+b {
+  font-weight: 700;
 }
 a {
   color: inherit;
@@ -100,22 +107,31 @@ nav {
   gap: 32px;
 }
 
-/* A set: its stage, and what it says */
+/*
+ * A set: its stage, and what it says. The numbers are those of its frame and of its picture in layouts.ts;
+ * --x is where the frame's left edge is.
+ */
 .set {
+  --w: 1440;
+  --h: 900;
+  --left: -300;
+  --top: -60;
+  --wide: 2040;
+  --high: 1140;
+  --u: max(min(100cqw / var(--w), 100cqh / var(--h)), 100cqw / var(--wide));
+  --x: calc((100cqw - var(--w) * var(--u)) / 2);
+  --full: clamp(max(720px, 50vw), 100svh, 75vw);
   position: relative;
   isolation: isolate;
   container-type: size;
-  height: clamp(max(720px, 50vw), 100svh, 75vw);
+  height: var(--full);
   overflow: clip;
-}
-.stage,
-.words {
-  --u: max(min(100cqw / 1440, 100cqh / 900), 100cqw / 2040);
-  --x: calc((100cqw - 1440 * var(--u)) / 2);
 }
 .stage {
   position: absolute;
   inset: 0;
+  isolation: isolate;
+  container-type: size;
   overflow: clip;
   /* The set's own colors, until its picture is there. */
   background: linear-gradient(
@@ -128,14 +144,31 @@ nav {
 }
 .stage > *,
 .lead,
-.job {
+.job,
+.ways > * {
   position: absolute;
 }
 .words {
   display: contents;
 }
+/* Every set comes out of the night, and goes back into it. */
+.set + .set .stage::before,
+.set:not(:last-child) .stage::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 4;
+  height: 22%;
+  background: linear-gradient(var(--deep), transparent);
+  pointer-events: none;
+}
+.set:not(:last-child) .stage::after {
+  inset: auto 0 0;
+  height: 72px;
+  background: linear-gradient(transparent, var(--deep));
+}
 /* The page's letters are behind their picture. Until it is there, or if it never comes, they are the headline. */
-h1 {
+:is(h1, #contact-title) {
   left: calc(var(--x) + 55 * var(--u));
   top: calc(74 * var(--u));
   font: 400 calc(330 * var(--u)) / 1 var(--display);
@@ -143,15 +176,18 @@ h1 {
   font-variant-ligatures: none;
   white-space: nowrap;
 }
+#contact-title {
+  top: calc(108 * var(--u));
+}
 .fold {
   display: none;
 }
 .poster {
   z-index: 1;
-  left: calc(var(--x) - 300 * var(--u));
-  top: calc(-60 * var(--u));
-  width: calc(2040 * var(--u));
-  height: calc(1140 * var(--u));
+  left: calc(var(--x) + var(--left) * var(--u));
+  top: calc(var(--top) * var(--u));
+  width: calc(var(--wide) * var(--u));
+  height: calc(var(--high) * var(--u));
 }
 .poster img {
   display: block;
@@ -174,7 +210,7 @@ h1 {
   -webkit-tap-highlight-color: transparent;
   transition: opacity 0.4s;
 }
-[data-live] .scene {
+.set[data-live] .scene {
   opacity: 1;
 }
 .ghost {
@@ -186,7 +222,7 @@ h1 {
   opacity: 1;
   transition: none;
 }
-:is(.lead, .job) {
+:is(.lead, .job, .ways > *) {
   z-index: 4;
 }
 
@@ -278,9 +314,282 @@ html:not([data-js]) :is(.answer, .tools) {
   }
 }
 
+/* The shed. Its words are on the front of the building beside it, and the longer of the two sets the height. */
+[data-set='triage'] {
+  --w: 655;
+  --h: 409;
+  --left: -110;
+  --top: -30;
+  --wide: 880;
+  --high: 500;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  container-type: inline-size;
+  height: auto;
+  min-height: var(--full);
+
+  & .stage {
+    background: linear-gradient(#0b2850, #1d3a66 60%, var(--deep) 82%);
+  }
+}
+:is(.about, .desk) {
+  z-index: 4;
+  grid-column: 1;
+  width: calc(206 * var(--u));
+  margin-left: calc(var(--x) + 29 * var(--u));
+  font-size: max(1rem, 7.4 * var(--u));
+  line-height: 1.4;
+}
+.about {
+  grid-row: 1;
+  padding-top: calc(28 * var(--u));
+
+  & h2 {
+    font: 400 calc(33 * var(--u)) / 1 var(--display);
+  }
+  & p {
+    margin-top: 0.6em;
+    text-wrap: pretty;
+  }
+}
+.plain {
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentcolor 45%, transparent);
+  text-underline-offset: 0.2em;
+}
+.plain:hover {
+  text-decoration-color: currentcolor;
+}
+.desk {
+  grid-row: 2;
+  padding: 1.5em 0 24px;
+}
+
+/* The names over the doors. A team's name lights up with its windows. */
+.boards {
+  --first: 290;
+  --bay: 116.67;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+
+  & li {
+    position: absolute;
+    top: calc(85.5 * var(--u));
+    left: calc(var(--x) + (var(--first) + var(--k) * var(--bay)) * var(--u));
+    display: grid;
+    place-content: center;
+    width: calc(var(--bay) * var(--u));
+    height: calc(34 * var(--u));
+    color: #a8b8d0;
+    font: 400 calc(15.5 * var(--u)) / 1.02 var(--display);
+    letter-spacing: 0.01em;
+    text-align: center;
+    transition: color 0.2s;
+  }
+  & [data-lit] {
+    color: #ffe3bd;
+  }
+}
+
+/* Which ticket it is. CSS alone shows the right one, with or without the scene. */
+.choice {
+  display: flex;
+  flex: 1;
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+}
+.tickets legend {
+  margin-bottom: 6px;
+  color: var(--soft);
+}
+.tickets .choice {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  background: rgb(4 20 44 / 0.5);
+}
+@container (width < 1300px) {
+  .tickets .choice {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.readings {
+  display: grid;
+  margin-top: 12px;
+
+  & > article {
+    grid-area: 1 / 1;
+    visibility: hidden;
+  }
+}
+.desk:has([value='office']:checked) [data-key='office'],
+.desk:has([value='laptop']:checked) [data-key='laptop'],
+.desk:has([value='mfa']:checked) [data-key='mfa'],
+.desk:has([value='mixed']:checked):not(:has([name='answer']:checked))
+  [data-key='mixed'],
+.desk:has([value='mixed']:checked):has([value='yes']:checked)
+  [data-key='mixed-yes'],
+.desk:has([value='mixed']:checked):has([value='no']:checked)
+  [data-key='mixed-no'] {
+  visibility: visible;
+}
+
+/* The ticket is the label on the crate. */
+.slip {
+  padding: 0 14px 12px;
+  border-radius: 3px;
+  overflow: clip;
+  color: var(--on-signal);
+  background: #e6ebf1;
+  font-size: 0.95em;
+
+  & .kind {
+    margin: 0 -14px 9px;
+    padding: 3px 14px 2px;
+    background: #ee7433;
+    font-size: 0.8125rem;
+    font-weight: 700;
+  }
+  & h3 {
+    font-weight: 700;
+  }
+  & h3 ~ p {
+    margin-top: 5px;
+    text-wrap: pretty;
+  }
+  & mark {
+    margin-inline: -2px;
+    padding-inline: 2px;
+    border-radius: 2px;
+    color: inherit;
+    background: #ffc887;
+    box-decoration-break: clone;
+    transition: background-color 0.2s;
+  }
+  & .by {
+    display: block;
+    margin-top: 1px;
+    color: #7d3a05;
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+}
+.result {
+  display: grid;
+  margin-top: 12px;
+
+  & > * {
+    grid-area: 1 / 1;
+  }
+  & strong,
+  & .progress > :first-child {
+    font-size: 1.12em;
+    font-weight: 700;
+  }
+}
+.progress,
+.desk[data-checking] .outcome {
+  visibility: hidden;
+}
+.desk[data-checking] {
+  & article mark {
+    background: transparent;
+  }
+  & article .by {
+    visibility: hidden;
+  }
+}
+.question {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+  visibility: hidden;
+
+  & legend {
+    float: left;
+    width: 100%;
+    margin-bottom: 10px;
+    text-wrap: pretty;
+  }
+  & label {
+    position: relative;
+    display: grid;
+    place-content: center;
+    min-width: 92px;
+    min-height: var(--target);
+    border: 1px solid var(--signal);
+    border-radius: 4px;
+    color: var(--signal);
+    font-weight: 700;
+    cursor: pointer;
+  }
+  & label:has(:checked) {
+    color: var(--on-signal);
+    background: var(--signal);
+  }
+}
+.desk:has([value='mixed']:checked) .question {
+  visibility: visible;
+}
+.desk[data-checking]:not(:has([name='answer']:checked)) .question {
+  visibility: hidden;
+}
+/* Below the rules above, which would show it with its hidden ticket. */
+.desk[data-checking] article .progress {
+  visibility: inherit;
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Say hello: one way that is meant, and the others. */
+.ways {
+  & .mail {
+    left: calc(var(--x) + 64 * var(--u));
+    top: calc(676 * var(--u));
+    font-size: calc(46 * var(--u));
+    font-weight: 700;
+    line-height: 1.2;
+  }
+  & ul {
+    left: calc(var(--x) + 64 * var(--u));
+    top: calc(766 * var(--u));
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px calc(40 * var(--u));
+    font-size: max(1.125rem, 21 * var(--u));
+  }
+  & a {
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentcolor 40%, transparent);
+    text-decoration-thickness: max(1px, 0.045em);
+    text-underline-offset: 0.18em;
+  }
+  & li a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+    min-height: var(--target);
+  }
+  & a:hover {
+    text-decoration-color: currentcolor;
+  }
+}
+.arrow {
+  flex: none;
+  width: 0.72em;
+  height: 0.72em;
+}
+
 /* What somebody says they are doing, next to them. */
 .word {
-  z-index: 5;
+  position: absolute;
+  z-index: 6;
   left: 0;
   top: 0;
   max-width: min(20rem, 80cqw);
@@ -366,12 +675,6 @@ html:not([data-live]) .tools {
   padding: 0;
   color: var(--soft);
 }
-.choice {
-  display: flex;
-  flex: 1;
-  border: 1px solid var(--edge);
-  border-radius: 4px;
-}
 .choice label {
   position: relative;
   display: flex;
@@ -383,7 +686,7 @@ html:not([data-live]) .tools {
   border-radius: 3px;
   cursor: pointer;
 }
-.choice input {
+:is(.choice, .question) input {
   position: absolute;
   inset: 0;
   margin: 0;
@@ -395,7 +698,7 @@ html:not([data-live]) .tools {
   background: var(--soft);
   font-weight: 700;
 }
-.choice label:has(:focus-visible) {
+:is(.choice, .question) label:has(:focus-visible) {
   outline: 2px solid var(--signal);
   outline-offset: 2px;
 }
@@ -403,6 +706,11 @@ html:not([data-live]) .tools {
   display: flex;
   gap: 6px;
   margin-top: 4px;
+}
+.tools [aria-disabled='true'] {
+  color: #8496b0;
+  background: transparent;
+  cursor: default;
 }
 .tools .acts button {
   flex: 1 1 auto;
@@ -428,19 +736,20 @@ html:not([data-live]) .tools {
     gap: 20px;
   }
   .set {
+    --most: 860;
+    --u: max(
+      min(100cqw / var(--w), 100svh / var(--most)),
+      100cqw / var(--wide)
+    );
     container-type: inline-size;
     height: auto;
   }
-  .stage,
-  .words {
-    --u: max(min(100cqw / 1440, 100svh / 860), 100cqw / 2040);
-  }
-  .stage {
+  .set .stage {
     position: relative;
-    height: calc(900 * var(--u));
+    height: calc(var(--h) * var(--u));
   }
   /* Into the page's own color. */
-  .stage::after {
+  .set .stage::after {
     content: '';
     position: absolute;
     inset: auto 0 0;
@@ -499,6 +808,44 @@ html:not([data-live]) .tools {
     font-size: 1.0625rem;
     line-height: 1.25;
   }
+
+  /* What it is, the shed, and the tickets right under it. */
+  [data-set='triage'] {
+    --most: 500;
+    display: block;
+    min-height: 0;
+  }
+  :is(.about, .desk) {
+    width: auto;
+    max-width: 34rem;
+    margin: 0 20px;
+    font-size: 1.0625rem;
+  }
+  .about {
+    padding: 40px 0 12px;
+
+    & h2 {
+      font-size: 3.25rem;
+    }
+  }
+  .desk {
+    padding: 4px 0 40px;
+  }
+  .ways {
+    gap: 12px;
+    padding-top: 8px;
+
+    & > * {
+      position: static;
+    }
+    & .mail {
+      font-size: clamp(1.5rem, 7cqw, 2.5rem);
+    }
+    & ul {
+      gap: 0 28px;
+      font-size: 1.125rem;
+    }
+  }
   .approve {
     padding: 0 20px;
     font-size: 1rem;
@@ -546,13 +893,37 @@ html:not([data-live]) .tools {
   nav .more {
     display: none;
   }
-  .stage,
-  .words {
-    --u: max(min(100cqw / 390, (100svh - 64px) / 600), 100cqw / 430);
-    --x: calc((100cqw - 390 * var(--u)) / 2);
+  .set {
+    --w: 390;
+    --h: 600;
+    --left: -20;
+    --top: -20;
+    --wide: 430;
+    --high: 680;
+    --u: max(
+      min(100cqw / var(--w), (100svh - 64px) / var(--h)),
+      100cqw / var(--wide)
+    );
   }
-  .stage {
-    height: calc(600 * var(--u));
+  [data-set='triage'] {
+    --h: 380;
+    --left: -45;
+    --wide: 480;
+    --high: 490;
+  }
+  [data-set='hello'] {
+    --h: 470;
+    --high: 530;
+  }
+  .boards {
+    --first: 12;
+    --bay: 122;
+
+    & li {
+      top: calc(105.5 * var(--u));
+    }
+  }
+  .set .stage {
     background: linear-gradient(
       #0a2a55,
       #2c477a 18%,
@@ -561,10 +932,13 @@ html:not([data-live]) .tools {
       var(--deep) 60%
     );
   }
+  [data-set='triage'] .stage {
+    background: linear-gradient(#0b2850, #1d3a66 60%, var(--deep) 82%);
+  }
   .fold {
     display: inline;
   }
-  h1 {
+  :is(h1, #contact-title) {
     left: calc(var(--x) + 16 * var(--u));
     top: calc(43.2 * var(--u));
     font-size: calc(136 * var(--u));
@@ -575,11 +949,5 @@ html:not([data-live]) .tools {
     top: calc(112.5 * var(--u));
     font-size: calc(100 * var(--u));
     line-height: 1.04;
-  }
-  .poster {
-    left: calc(var(--x) - 20 * var(--u));
-    top: calc(-20 * var(--u));
-    width: calc(430 * var(--u));
-    height: calc(680 * var(--u));
   }
 }

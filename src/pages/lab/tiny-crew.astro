@@ -1,18 +1,29 @@
 ---
 /**
- * /lab/tiny-crew: a crew of small robots that looks after the headline and brings its full stop, once the
- * visitor approves it. A study: not linked from the nav, not in sitemap.xml, and noindex.
+ * /lab/tiny-crew: a crew of small robots that looks after the headline, checks tickets and waits for a
+ * person's word. A study: not linked from the nav, not in sitemap.xml, and noindex.
  *
- * All text is this page's own HTML and readable before anything is drawn. A picture of the scene, with the
- * same letters in the same places, covers the headline when it has loaded; the scene itself then covers the
- * picture (src/scripts/tiny-crew/main.ts). Without JavaScript or WebGL 2 the picture stays.
+ * All text is this page's own HTML and readable before anything is drawn. A picture of each scene covers its
+ * part of the page when it has loaded; the scene itself then covers the picture
+ * (src/scripts/tiny-crew/main.ts). Without JavaScript or WebGL 2 the pictures stay.
  */
-import { Font, getImage } from 'astro:assets';
-import tall from '../../assets/lab/tiny-crew/posters/when-tall.webp';
-import wide from '../../assets/lab/tiny-crew/posters/when-wide.webp';
+import { Font } from 'astro:assets';
+import helloTall from '../../assets/lab/tiny-crew/posters/hello-tall.webp';
+import helloWide from '../../assets/lab/tiny-crew/posters/hello-wide.webp';
+import triageTall from '../../assets/lab/tiny-crew/posters/triage-tall.webp';
+import triageWide from '../../assets/lab/tiny-crew/posters/triage-wide.webp';
+import whenTall from '../../assets/lab/tiny-crew/posters/when-tall.webp';
+import whenWide from '../../assets/lab/tiny-crew/posters/when-wide.webp';
+import CrewPoster from '../../components/lab/CrewPoster.astro';
+import Arrow from '../../components/ui/Arrow.astro';
+import ResumeLink from '../../components/ui/ResumeLink.astro';
 import dataset from '../../data/commits.json';
-import { TALL } from '../../scripts/tiny-crew/layouts';
+import { getProfile } from '../../lib/content';
+import { TEAMS, TICKETS, type Check } from '../../scripts/tiny-crew/tickets';
 import '../../styles/tiny-crew.css';
+
+const { contactLinks, resume } = await getProfile();
+const [email, ...elsewhere] = contactLinks;
 
 // The job at the gate: a real commit, shown as written, that shipped long ago. The page replays it and
 // says so. Only repositories with a public name.
@@ -28,21 +39,16 @@ const date = day.toLocaleDateString('en-US', {
   timeZone: 'UTC',
 });
 
-// The first picture of each set, as wide as its margins make it: see .poster in tiny-crew.css.
-const posters = await Promise.all(
-  [
-    { src: tall, media: TALL, widths: [860, 1290], sizes: 'max(100vw, min(111vw, 72vh))' }, // prettier-ignore
-    { src: wide, media: undefined, widths: [1280, 2040, 3060], sizes: 'max(100vw, min(142vw, 227vh))' }, // prettier-ignore
-  ].map(async ({ src, media, widths, sizes }) => {
-    const [avif, webp] = await Promise.all(
-      (['avif', 'webp'] as const).map((format) =>
-        getImage({ src, format, widths, quality: format === 'avif' ? 62 : 82 }),
-      ),
-    );
-    return { src, media, sizes, avif: avif!, webp: webp! };
-  }),
-);
-const [, fallback] = posters;
+// Every ticket as it reads before and after an answer. CSS shows the one that is chosen (see desk.ts).
+const readings = TICKETS.flatMap((ticket) => {
+  const { id, summary, question } = ticket;
+  const read = (key: string, check: Check, answer?: 'yes' | 'no') => ({ key, summary, answer, ...check }); // prettier-ignore
+  return [
+    read(id, ticket),
+    ...(question ? [read(`${id}-yes`, question.yes, 'yes'), read(`${id}-no`, question.no, 'no')] : []), // prettier-ignore
+  ];
+});
+const asks = TICKETS.find(({ question }) => question)?.question;
 
 const options = [
   {
@@ -100,41 +106,29 @@ const options = [
         Zachary Kralec
       </a>
       <nav aria-label="Primary">
-        <a href="/#work">Work</a>
+        <a href="#work">Work</a>
         <a class="more" href="/#experience">
           Experience
         </a>
         <a class="more" href="/#skills">
           Skills
         </a>
-        <a href="/#contact">Contact</a>
+        <a href="#contact">Contact</a>
       </nav>
     </header>
     <main id="main-content" tabindex="-1">
       <section class="set" data-set="hero" aria-labelledby="headline">
         <div class="stage">
-          <picture class="poster">
-            {posters.flatMap(({ src, media, sizes, avif, webp }) =>
-              [avif, webp].map(({ srcSet, options }) => (
-                <source
-                  media={media}
-                  type={`image/${options.format}`}
-                  srcset={srcSet.attribute}
-                  sizes={sizes}
-                  width={src.width}
-                  height={src.height}
-                />
-              )),
-            )}
-            <img
-              src={fallback!.webp.src}
-              width={wide.width}
-              height={wide.height}
-              fetchpriority="high"
-              decoding="async"
-              alt="The headline stands on a quay at dusk like a row of lit buildings. Small orange robots look after it, and a crane sets a glass room down on a barge."
-            />
-          </picture>
+          <CrewPoster
+            first
+            tall={whenTall}
+            wide={whenWide}
+            sizes={[
+              'max(100vw, min(111vw, 72vh))',
+              'max(100vw, min(142vw, 227vh))',
+            ]}
+            alt="The headline stands on a quay at dusk like a row of lit buildings. Small orange robots look after it, and a crane sets a glass room down on a barge."
+          />
           <canvas class="scene" aria-hidden="true"></canvas>
           <canvas class="ghost" aria-hidden="true"></canvas>
           <h1 id="headline">
@@ -147,7 +141,6 @@ const options = [
               to work.
             </span>
           </h1>
-          <p class="word" role="status"></p>
         </div>
         <div class="words">
           <p class="lead">
@@ -178,6 +171,181 @@ const options = [
             </div>
           </div>
         </div>
+        <p class="word" role="status"></p>
+      </section>
+
+      <section
+        class="set"
+        id="work"
+        data-set="triage"
+        aria-labelledby="triage-title"
+      >
+        <div class="about">
+          <h2 id="triage-title">Ticket Triage</h2>
+          <p>
+            My Jira app suggests which support team should take a ticket. Each
+            team has one written rule, and no AI model decides. The app never
+            assigns the ticket. A person does.
+          </p>
+          <p>
+            <a class="plain" href="/work/ticket-triage">
+              Read the case study
+            </a>
+          </p>
+        </div>
+        <div class="stage">
+          <CrewPoster
+            tall={triageTall}
+            wide={triageWide}
+            sizes={[
+              'max(100vw, min(123vw, 126vh))',
+              'max(100vw, min(135vw, 216vh))',
+            ]}
+            alt="A long shed on the quay with three closed doors, one for each support team. A small orange robot waits beside each door."
+          />
+          <canvas class="scene" aria-hidden="true"></canvas>
+          <canvas class="ghost" aria-hidden="true"></canvas>
+          <ul class="boards" aria-label="The three teams">
+            {TEAMS.map(({ board: [first, second] }, k) => (
+              <li style={`--k: ${k}`}>
+                {first} <br />
+                {second}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div class="desk">
+          <fieldset class="tickets">
+            <legend>Try a ticket</legend>
+            <div class="choice">
+              {TICKETS.map(({ id, name }, k) => (
+                <label>
+                  <input
+                    type="radio"
+                    name="ticket"
+                    value={id}
+                    checked={k === 0}
+                  />
+                  {name}
+                </label>
+              ))}
+            </div>
+          </fieldset>
+          <div class="readings">
+            {readings.map(({ key, summary, text, matches, answer }) => (
+              <article data-key={key}>
+                <div class="slip">
+                  <p class="kind">Example ticket</p>
+                  <h3>{summary}</h3>
+                  {text.map((sentence, k) => {
+                    const match = matches.find(({ by }) => by.includes(k));
+                    return (
+                      <p>
+                        {answer && k === text.length - 1 && (
+                          <b>Your answer: </b>
+                        )}
+                        {match ? <mark>{sentence}</mark> : sentence}
+                        {match && matches.length > 1 && (
+                          <span class="by">
+                            Matches {TEAMS[match.team]!.name}
+                          </span>
+                        )}
+                      </p>
+                    );
+                  })}
+                </div>
+                <div class="result">
+                  <div class="outcome">
+                    {matches.length === 1 ? (
+                      <>
+                        <p>
+                          <strong>
+                            Recommended: {TEAMS[matches[0]!.team]!.name}
+                          </strong>
+                        </p>
+                        <p>{TEAMS[matches[0]!.team]!.rule}</p>
+                      </>
+                    ) : answer ? (
+                      <>
+                        <p>
+                          <strong>Both rules still match</strong>
+                        </p>
+                        <p>So no team is recommended. A person decides.</p>
+                      </>
+                    ) : (
+                      <>
+                        <p>
+                          <strong>Two rules match, so the crew stops</strong>
+                        </p>
+                        <p>It asks one question instead of guessing.</p>
+                      </>
+                    )}
+                  </div>
+                  <div class="progress" aria-hidden="true">
+                    <p></p>
+                    <p></p>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+          <fieldset class="question">
+            <legend>{asks!.text}</legend>
+            <label>
+              <input type="radio" name="answer" value="yes" />
+              Yes
+            </label>
+            <label>
+              <input type="radio" name="answer" value="no" />
+              No
+            </label>
+          </fieldset>
+          <p class="unseen" role="status"></p>
+        </div>
+        <p class="word" role="status"></p>
+      </section>
+
+      <section
+        class="set"
+        id="contact"
+        data-set="hello"
+        aria-labelledby="contact-title"
+      >
+        <div class="stage">
+          <CrewPoster
+            tall={helloTall}
+            wide={helloWide}
+            sizes={[
+              'max(100vw, min(111vw, 92vh))',
+              'max(100vw, min(142vw, 227vh))',
+            ]}
+            alt="The words stand on a quiet canal at dusk like lit buildings. Their full stop, a small glass room, is in place."
+          />
+          <canvas class="scene" aria-hidden="true"></canvas>
+          <canvas class="ghost" aria-hidden="true"></canvas>
+          <h2 id="contact-title">
+            Say <br class="fold" />
+            hello.
+          </h2>
+        </div>
+        <div class="words ways">
+          <p class="mail">
+            <a href={email!.href}>{email!.value}</a>
+          </p>
+          <ul>
+            {elsewhere.map(({ label, href }) => (
+              <li>
+                <a href={href}>
+                  {label} <Arrow direction="up-right" />
+                </a>
+              </li>
+            ))}
+            <li>
+              <ResumeLink resume={resume} class="" />
+            </li>
+          </ul>
+        </div>
+        <p class="word" role="status"></p>
       </section>
     </main>
 

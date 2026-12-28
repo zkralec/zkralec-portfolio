@@ -59,8 +59,8 @@ export class Player {
   ) {
     this.size = new ResizeObserver(() => this.fit());
     this.size.observe(box);
-    this.watch = new IntersectionObserver(([entry]) => {
-      this.seen = !!entry?.isIntersecting;
+    this.watch = new IntersectionObserver((entries) => {
+      this.seen = !!entries.at(-1)?.isIntersecting;
       this.wake();
     });
     this.watch.observe(box);

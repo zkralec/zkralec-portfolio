@@ -207,6 +207,8 @@ export class Light {
     uNoise: { value: grain() } as IUniform<Texture>,
     uTime: { value: 0 },
     uWater: { value: -1.3 },
+    /** The edge of the lowest quay. */
+    uBrim: { value: 1 },
     /** Page pixels: left, top, page pixels to a canvas pixel, canvas height. */
     uPage: { value: new Vector4(0, 0, 1, 900) },
     /** The design's frame, for the vignette. */
@@ -317,10 +319,16 @@ export class Light {
     }); // prettier-ignore
   }
 
-  /** Where the lock's banks are: the water lies still along them. */
-  shore(water: Material, left: number, right: number, front: number): void {
+  /** Where its banks are, on both sides, at the back and before the reader: it lies still along them. */
+  shore(
+    water: Material,
+    left: number,
+    right: number,
+    back: number,
+    front = 99,
+  ): void {
     const { uShore } = (water as ShaderMaterial).uniforms;
-    (uShore!.value as Vector4).set(left, right, front, 0);
+    (uShore!.value as Vector4).set(left, right, back, front);
   }
 
   blobs(): ShaderMaterial {
@@ -585,7 +593,7 @@ void main() {
 }`;
 
 const crewFragment = /* glsl */ `
-uniform vec4 uCoat[28], uBody[28]; uniform mat4 uRoom;
+uniform vec4 uCoat[28], uBody[28]; uniform mat4 uRoom; uniform float uBrim;
 ${crewVaryings}
 ${lighting}
 void main() {
@@ -612,6 +620,9 @@ void main() {
   c = film(c);
   float deep = max(vWorld.y - uWater, 0.), broken = grime(vec3(vWorld.x * .9, vWorld.y * 2.6 + uTime * .05, vWorld.z));
   float k = .8 * exp(-deep * .34) * smoothstep(.12, .5, broken + .25);
+  // Somebody ashore: the quay's edge hides their lower half from the water, and ripples blur where it ends.
+  float eye = 2. * uWater - cameraPosition.y, over = eye + (vWorld.y - eye) * (cameraPosition.z - uBrim) / (cameraPosition.z - vWorld.z);
+  k *= mix(1., .7 * smoothstep(0., .5, over + .16 * (broken - .5)), step(vWorld.z, uBrim));
   gl_FragColor = vec4(c * k * .72, k);
   #else
   #ifdef STRAND
@@ -678,7 +689,7 @@ varying vec3 vWorld, vNormal;
 void main() { vWorld = position; vNormal = normal; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`;
 
 const setFragment = /* glsl */ `
-uniform sampler2D uBase, uBare, uShare; uniform float uFold; uniform vec4 uGlow;
+uniform sampler2D uBase, uBare, uShare; uniform float uFold, uBrim; uniform vec4 uGlow;
 varying vec3 vWorld, vNormal;
 #ifdef WATER
 uniform vec4 uShore;
@@ -688,11 +699,16 @@ ${shadow}
 ${lamps}
 void main() {
   vec2 page = pagePoint();
-  #ifdef WATER
-  // Slow rings and a fine ripple push the picture about, less so along the banks.
+  #ifndef WATER
+  // Under water a wall only hides what is behind it. The water itself is drawn later, all over it but for
+  // a hair at the top, or there would be a gap between the two.
+  if (vWorld.y < uWater - .015 && vWorld.z > uBrim - .01) { gl_FragColor = vec4(0.); return; }
+  #else
+  // Slow rings and a fine ripple push the picture about, less so along the banks: next to the quay they
+  // would pull its wall into the water.
   vec2 p = vWorld.xz;
   vec4 a = texture(uNoise, p * vec2(.11, .3) + uTime * vec2(.006, .011)), b = texture(uNoise, p * vec2(.33, .8) - uTime * vec2(.013, .009));
-  float calm = smoothstep(0., .5, p.x - uShore.x) * smoothstep(0., .5, uShore.y - p.x) * smoothstep(0., .5, p.y - uShore.z);
+  float calm = smoothstep(0., .5, p.x - uShore.x) * smoothstep(0., .5, uShore.y - p.x) * smoothstep(0., 1.6, p.y - uShore.z) * smoothstep(0., .5, uShore.w - p.y);
   vec2 push = (a.rg + b.gr - 1.) * vec2(13., 34.) * calm;
   page += push;
   #endif
