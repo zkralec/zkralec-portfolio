@@ -443,6 +443,10 @@ async function start(
       light.vx = 1500;
       yield* build(ticket);
       yield* wait(0.06);
+      // What comes next is worth seeing, so it waits for the sentence and the name to be on screen.
+      const lowest = Math.max(ticket.plan?.foot ?? 0, team.plan?.foot ?? 0);
+      while (lowest + 8 > scroll + innerHeight)
+        steer(shown(endOf(ticket)), yield);
       light.vx = 700;
       const [first] = again.passes;
       if (first) {
@@ -730,13 +734,14 @@ async function start(
   // ----------------------------------------------------------------------------------- Every frame
   let clock = 0;
   let last = performance.now();
-  let lastScroll = -Infinity;
+  /** How fast the page is scrolling, in px a second. */
+  let pace = 0;
   const pluck = { shift: 0, speed: 0 };
   const color: Color = [...pieces[0].color];
 
-  function direct(now: number) {
+  function direct(dt: number) {
     const at = scrollY;
-    if (Math.abs(at - scroll) > 0.5) lastScroll = now;
+    pace += (Math.abs(at - scroll) / dt - pace) * (1 - Math.exp(-dt * 10));
     scroll = at;
     const line = scroll + innerHeight * LEAVES;
     active = pieces.findLast((item) => item.top <= line) ?? pieces[0];
@@ -761,7 +766,8 @@ async function start(
       Math.max(scroll, active.top);
     if (
       scroll >= begins(active) ||
-      (seen > innerHeight * 0.4 && now - lastScroll > 160)
+      // It doesn't wait out the slow end of a flick.
+      (seen > innerHeight * 0.42 && pace < 150)
     ) {
       active.started = true;
       running = active;
@@ -776,7 +782,7 @@ async function start(
     last = now;
     clock += dt;
     born += dt;
-    direct(now);
+    direct(dt);
 
     if (still.matches) {
       const goal = link
