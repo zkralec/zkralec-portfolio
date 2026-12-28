@@ -17,6 +17,7 @@ import {
 } from 'three';
 import { SKY } from '../glsl';
 import type { Site } from '../site';
+import { breath } from './math';
 import type { Light } from './paint';
 
 export interface Window {
@@ -96,13 +97,20 @@ export class View {
     light.uniforms.uPage.value.set(window.x, window.y, window.width / width, height); // prettier-ignore
   }
 
-  /** Builds the shaders without holding up the page. */
+  /** Builds the shaders and hands over the pictures, one at a time, without holding up the page. */
   async prepare(): Promise<void> {
-    const { renderer, scene, casters, site, sun } = this;
+    const { renderer, scene, casters, site, sun, light } = this;
+    await breath();
     await Promise.all([
       renderer.compileAsync(casters, sun),
       renderer.compileAsync(scene, site.lens.camera),
     ]);
+    const { uBase, uBare } = light.uniforms;
+    for (const { value } of [uBase, uBare]) {
+      await breath();
+      if (value) renderer.initTexture(value);
+    }
+    await breath();
   }
 
   render(): void {

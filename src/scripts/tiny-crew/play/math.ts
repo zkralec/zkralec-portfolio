@@ -16,6 +16,10 @@ export const wrap = (angle: number): number =>
 export const toward = (a: number, b: number, step: number): number =>
   a + clamp(b - a, -step, step);
 
+/** Lets the page draw a frame. Between two long steps, so that it never stands still for both of them. */
+export const breath = (): Promise<void> =>
+  new Promise((done) => requestAnimationFrame(() => setTimeout(done)));
+
 /** Repeatable chance: the crew's day is different every time, but never by accident. */
 export class Chance {
   constructor(private seed = 7) {}

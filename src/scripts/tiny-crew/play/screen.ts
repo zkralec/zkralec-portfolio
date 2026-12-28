@@ -61,6 +61,7 @@ export abstract class Screen<P extends Place = Place> {
     await this.open();
     this.area.dataset['live'] = '';
     this.tall.addEventListener('change', () => this.change(), { signal: this.stop.signal }); // prettier-ignore
+    this.change(); // In case it was turned meanwhile
   }
 
   private async open(): Promise<void> {

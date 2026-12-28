@@ -354,9 +354,22 @@ export class Light {
   }
 }
 
-/** A small sheet of soft noise that tiles. */
+const GRAIN = 128;
+let grains: Uint8Array<ArrayBuffer> | undefined;
+
+/** A small sheet of soft noise that tiles. It is made once, for all sets. */
 function grain(): Texture {
-  const size = 128;
+  grains ??= sheet(GRAIN);
+  const texture = new DataTexture(grains, GRAIN, GRAIN, RGBAFormat, UnsignedByteType); // prettier-ignore
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function sheet(size: number): Uint8Array<ArrayBuffer> {
   const chance = new Chance(41);
   const out = new Uint8Array(size * size * 4);
   for (let channel = 0; channel < 4; channel++) {
@@ -388,13 +401,7 @@ function grain(): Texture {
       out[k * 4 + channel] = ((v - low) / (high - low)) * 255;
     });
   }
-  const texture = new DataTexture(out, size, size, RGBAFormat, UnsignedByteType); // prettier-ignore
-  texture.wrapS = texture.wrapT = RepeatWrapping;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.magFilter = LinearFilter;
-  texture.generateMipmaps = true;
-  texture.needsUpdate = true;
-  return texture;
+  return out;
 }
 
 /** How much of the headline is standing, along the page: the set shows its light only where it is. */

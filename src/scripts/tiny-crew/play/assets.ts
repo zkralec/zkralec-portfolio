@@ -21,6 +21,7 @@ import workWide from '../../../assets/lab/tiny-crew/plates/work-wide.webp?url';
 import workWideBare from '../../../assets/lab/tiny-crew/plates/work-wide-bare.webp?url';
 import { layouts, type Name } from '../layouts';
 import { Pack } from './pack';
+import { fetchPicture } from './picture';
 
 const plates: Record<Name, [base: string, bare: string]> = {
   'when-wide': [whenWide, whenWideBare],
@@ -50,13 +51,7 @@ export interface Assets {
 }
 
 async function picture(url: string): Promise<Texture> {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`No picture at ${url}`);
-  const bitmap = await createImageBitmap(await response.blob(), {
-    colorSpaceConversion: 'none',
-    premultiplyAlpha: 'none',
-  });
-  const texture = new Texture(bitmap);
+  const texture = new Texture(await fetchPicture(url));
   texture.flipY = false; // Its first row is the top
   texture.minFilter = LinearMipmapLinearFilter;
   texture.magFilter = LinearFilter;

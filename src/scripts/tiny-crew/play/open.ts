@@ -3,6 +3,7 @@ import type { Name } from '../layouts';
 import { load } from './assets';
 import { Hello } from './hello';
 import { Hero } from './hero';
+import { breath } from './math';
 import { Triage } from './triage';
 
 type Which<N extends Name> = N extends `triage-${string}`
@@ -18,6 +19,7 @@ export async function open<N extends Name>(
   keep = false,
 ): Promise<Which<N>> {
   const assets = await load(name);
+  await breath();
   const Set = name.startsWith('triage') ? Triage : name.startsWith('hello') ? Hello : Hero; // prettier-ignore
   return new Set(canvas, name, assets, keep) as Which<N>;
 }
