@@ -24,9 +24,11 @@ TAU = 2 * math.pi
 # What a point belongs to. The page's shader draws veins, pollen and the like from this and (u, v).
 KINDS = [
     "tepal_in", "tepal_out", "tepal_rim", "leaf_in", "leaf_out", "stem", "filament", "anther", "style",
-    "stigma", "ovary", "bud", "papilla", "support", "raft",
+    "stigma", "ovary", "bud", "papilla", "support", "raft", "sepal_in", "sepal_out",
 ]  # fmt: skip
 KIND = {name: k for k, name in enumerate(KINDS)}
+# Veins across a blade, and how high they stand in millimetres: the shader draws the same ones.
+VEINS = dict(tepal=11, sepal=7, leaf=5)
 
 # Points along and across a blade, and around a tube, for each level of detail.
 DETAIL = {
@@ -613,7 +615,9 @@ def build(level="web", seed=11):
             name = f"{'petal' if inner else 'sepal'}-{k}"
             spec = tepal_spec(dice(name, seed), k, inner)
             spots = plan_spots(spec, 62 if inner else 30, dice(name + "-spots", seed))
-            tepal = blade(name, spec, detail, (KIND["tepal_in"], KIND["tepal_out"], KIND["tepal_rim"]), 11 if inner else 7, spots)
+            # The outer three are sepals in all but colour, and carry fewer veins: the page's shader has to know.
+            kinds = ("tepal_in", "tepal_out", "tepal_rim") if inner else ("sepal_in", "sepal_out", "tepal_rim")
+            tepal = blade(name, spec, detail, tuple(KIND[kind] for kind in kinds), VEINS["tepal" if inner else "sepal"], spots)
             parts.append(tepal)
             if not detail["relief"]:
                 parts.append(papillae(f"{name}-spots", tepal, spots, detail))
@@ -664,14 +668,14 @@ def build(level="web", seed=11):
         away = unit(np.array([math.cos(turn), math.sin(turn), 0]))
         away = unit(away - tangent * np.dot(away, tangent))
         spec = leaf_spec(rng, at + away * 1.15 - tangent * 1.2, tangent, away, length, widest)
-        parts.append(blade(f"leaf-{k}", spec, detail, (KIND["leaf_in"], KIND["leaf_out"], KIND["tepal_rim"]), 5))
+        parts.append(blade(f"leaf-{k}", spec, detail, (KIND["leaf_in"], KIND["leaf_out"], KIND["tepal_rim"]), VEINS["leaf"]))
 
     # The bud's stalk grows from the angle between the stem and a small leaf that spreads wide below it.
     at, tangent = stem_at(stem, BRANCH)
     toward = unit([BUD_BASE[0] - at[0], BUD_BASE[1] - at[1], 0])
     below, below_tangent = stem_at(stem, BRANCH - 2.2)
     spec = leaf_spec(rng, below + toward * 1.1 - below_tangent * 0.8, below_tangent, toward, 25, 3.2, spread=(46, 74, 102))
-    parts.append(blade("leaf-bract", spec, detail, (KIND["leaf_in"], KIND["leaf_out"], KIND["tepal_rim"]), 5))
+    parts.append(blade("leaf-bract", spec, detail, (KIND["leaf_in"], KIND["leaf_out"], KIND["tepal_rim"]), VEINS["leaf"]))
     stalk = spline([at - toward * 0.3, at + toward * 2.2 + UP * 4.2, BUD_BASE - BUD_AXIS * 6.5 + toward * 0.4, BUD_BASE + BUD_AXIS * 0.8], count_for(22, detail) * 2)
     s = np.linspace(0, 1, len(stalk))
     parts.append(tube("bud-stalk", stalk, 1.2 - 0.2 * s + 0.45 * (1 - smooth(s / 0.12)) + 0.5 * smooth((s - 0.8) / 0.2), detail["around"] + 4, KIND["stem"], 0.8))

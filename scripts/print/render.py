@@ -42,7 +42,7 @@ VIEWS = {
     "throat": (lily.ORIGIN + lily.AXIS * 118 + LIFT * 22 + np.array([0, 14, 0]), lily.ORIGIN + lily.AXIS * 12, 85),
     "back": (FLOWER - lily.AXIS * 95 + np.array([-70, 115, -18]), FLOWER + [-2, 0, -2], 85),
     "anthers": (lily.ORIGIN + lily.AXIS * 62 + LIFT * 24 + np.array([0, -50, 0]), lily.ORIGIN + lily.AXIS * 30 + LIFT * 3.5, 100),
-    "plant": (np.array([120.0, -285.0, 95.0]), np.array([3.0, 0.0, 47.0]), 150),
+    "plant": (np.array([120.0, -285.0, 95.0]), np.array([3.0, 0.0, 47.0]), 112),
     "bud": (np.array([-95.0, -85.0, 78.0]), np.array([-9.0, 3.0, 52.0]), 100),
 }
 

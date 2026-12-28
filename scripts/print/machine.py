@@ -32,7 +32,7 @@ MATERIALS = ["anodized", "plate", "steel", "black", "rubber", "glass", "film"]
 
 # Heights, all from the vat floor.
 BASE_TOP = -76.0
-VAT_TOP = 20.0
+VAT_TOP = 13.0
 COLUMN_TOP = 252.0
 RAIL_Y, SCREW_X, SCREW_Y = 80.0, 25.0, 73.0
 VAT_INNER = (150.0, 100.0)

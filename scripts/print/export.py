@@ -81,6 +81,7 @@ def main():
         pack.save(
             ASSETS / f"{name}.bin",
             kinds=lily.KINDS,
+            veins=lily.VEINS,
             thickest=THICKEST,
             lift=lift,
             height=float(hi[2]),

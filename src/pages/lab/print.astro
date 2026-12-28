@@ -1,0 +1,95 @@
+---
+/**
+ * /lab/print: one lily, printed in resin as the page scrolls. A study of one object: not linked from the
+ * nav, not in sitemap.xml, and noindex.
+ *
+ * The page's text is its own HTML. The scene is a canvas fixed behind it (src/scripts/print/main.ts) that
+ * reads how far the tall, empty track below has scrolled. Without JavaScript or WebGL 2 there is no track,
+ * and a picture of the finished lily (a Cycles render of the same model) takes the canvas's place.
+ */
+import { Image } from 'astro:assets';
+import layers from '../../assets/lab/print/layers.json';
+import poster from '../../assets/lab/print/poster.jpg';
+import Arrow from '../../components/ui/Arrow.astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import '../../styles/lab-print.css';
+
+// The real print, as PrusaSlicer sliced it. The readout starts at its last layer, which is what the
+// picture shows; the script then counts from wherever the page is.
+const { total, layerHeight } = layers;
+---
+
+<BaseLayout
+  title="A lily, printed in resin | Lab | Zachary Kralec"
+  description="One lily, modeled from a script and printed in orange resin as you scroll, layer by real layer."
+  noindex
+>
+  <main id="main-content" class="print" data-print tabindex="-1">
+    <div class="print-stage">
+      <Image
+        class="print-poster"
+        src={poster}
+        alt="A lily in clear orange resin: six petals curled back at their tips, six stamens and a pistil, and a closed bud beside it."
+        widths={[640, 1200]}
+        sizes="min(100vw, 100vh)"
+        loading="lazy"
+      />
+      <canvas data-print-canvas aria-hidden="true"></canvas>
+    </div>
+
+    <div class="print-copy">
+      <h1>Artata</h1>
+      <p>Give it a spreadsheet and every row becomes one glowing particle.</p>
+    </div>
+
+    <p class="print-readout label">
+      <span>
+        Layer <span data-print-layer>{total}</span> / {total}
+      </span>
+      <span>
+        <span data-print-height>{(total * layerHeight).toFixed(2)}</span> mm
+      </span>
+    </p>
+
+    <div class="print-controls">
+      <button
+        type="button"
+        data-print-step="-1"
+        aria-label="Earlier in the print"
+      >
+        <Arrow direction="left" />
+      </button>
+      <button type="button" data-print-step="1" aria-label="Later in the print">
+        <Arrow direction="right" />
+      </button>
+      <input
+        type="range"
+        min="-180"
+        max="180"
+        step="5"
+        value="0"
+        aria-label="Turn the lily"
+        data-print-turn
+      />
+    </div>
+
+    <div class="print-track" aria-hidden="true"></div>
+    <noscript>
+      <style>
+        .print-track {
+          display: none;
+        }
+        .print-poster {
+          display: block;
+        }
+        .print-controls {
+          display: none;
+        }
+      </style>
+    </noscript>
+  </main>
+</BaseLayout>
+
+<script>
+  import '../../scripts/print/main';
+</script>
