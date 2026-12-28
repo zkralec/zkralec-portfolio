@@ -9,7 +9,6 @@ const pages = [
   '/',
   ...caseStudies.map((slug) => `/work/${slug}/`),
   '/styleguide/',
-  '/lab/archive/',
   '/lab/hero/',
   '/lab/hero-motion/',
 ];

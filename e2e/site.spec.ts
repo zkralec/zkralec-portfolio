@@ -98,8 +98,8 @@ test('resume PDF and images stay at their public URLs', async ({
   }
 });
 
-// /lab/archive is a working study: reachable by URL only.
-test('the archive study stays out of the nav, the sitemap and search', async ({
+// Prototypes under /lab are reachable by URL only.
+test('nothing under /lab is in the home page’s links or the sitemap', async ({
   page,
   request,
 }) => {
@@ -111,31 +111,6 @@ test('the archive study stays out of the nav, the sitemap and search', async ({
   expect(await (await request.get('/sitemap.xml')).text()).not.toContain(
     '/lab',
   );
-
-  await page.goto('/lab/archive/');
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
-    'content',
-    'noindex',
-  );
-});
-
-test('the archive study draws every figure on canvas 2D without errors', async ({
-  page,
-}) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
-  });
-  await page.goto('/lab/archive/');
-  const canvases = page.locator('canvas[data-layout]');
-  await expect(canvases).toHaveCount(9);
-  for (const canvas of await canvases.all()) {
-    await canvas.scrollIntoViewIfNeeded();
-    await expect(canvas).toHaveAttribute('data-state', 'drawn');
-    await expect(canvas).toHaveAttribute('aria-hidden', 'true');
-  }
-  expect(errors).toEqual([]);
 });
 
 test('without a current resume PDF, the resume button asks for one by email', async ({
@@ -301,7 +276,6 @@ const scrollPages = [
   '/',
   ...caseStudies.map((slug) => `/work/${slug}/`),
   '/styleguide/',
-  '/lab/archive/',
   '/lab/hero/',
 ];
 

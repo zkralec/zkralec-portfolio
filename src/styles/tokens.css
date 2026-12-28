@@ -190,7 +190,6 @@
   /* Particle field (colors are in @theme above). */
   --particle-star-alpha: 1;
   --particle-line-alpha: 0.32;
-  --particle-star-size: 3px; /* The largest star in the flat study at /lab/archive. */
   --particle-line-size: 1px; /* A line never draws thinner than this. */
 
   /* The hero's rings (src/lib/archive-form.ts). Diameters and the halo are shares of the disc's

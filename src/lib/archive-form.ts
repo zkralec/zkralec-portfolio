@@ -1,6 +1,6 @@
 /**
  * The commit archive in its hero form: one ring per repo, earliest first commit innermost, chosen
- * from the study at /lab/archive. Each line a commit added or deleted is a particle, and each
+ * from a study of three layouts. Each line a commit added or deleted is a particle, and each
  * commit is a star. This module turns src/data/commits.json into the plain arrays a renderer
  * needs: scripts/poster draws the static poster from them, and the particle engine will take them
  * as its rest pose. It has no DOM, no clock and no Math.random, so the same data and style always

@@ -3,14 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
-import {
-  fromRows,
-  makeParticles,
-  measure,
-  ringsLayout,
-  toRows,
-  type ArchiveDataset,
-} from './archive.ts';
+import { toRows, type ArchiveDataset } from './archive.ts';
 import {
   archiveForm,
   parseParticleId,
@@ -244,23 +237,9 @@ describe('every star stays visible', () => {
     assert.ok(clearance(run).toStar > 0);
   });
 
-  test('in the real archive, where the study lost about half of them', () => {
-    const rows = toRows(real());
-    const form = archiveForm(rows, style);
-    const { toLine, toStar } = clearance(form);
+  test('in the real archive', () => {
+    const { toLine, toStar } = clearance(build(real()));
     assert.ok(toLine >= style.halo * kept, `a line is ${toLine} from a star`);
     assert.ok(toStar > 0, `two stars overlap by ${-toStar}`);
-
-    // The study's own measure: stars on a pixel that holds four lines or more, at 720 px.
-    const archive = fromRows(rows);
-    const particles = makeParticles(archive);
-    const flat = ({ positions, count }: ParticleArrays) =>
-      Float32Array.from({ length: count * 2 }, (_, i) =>
-        i % 2 ? -positions[(i >> 1) * 3 + 1] : positions[(i >> 1) * 3],
-      );
-    const lost = (layout: ReturnType<typeof ringsLayout>) =>
-      measure(archive, particles, layout, 720, 4).starsLost;
-    assert.ok(lost(ringsLayout(archive, particles)) > 0.4);
-    assert.equal(lost({ lines: flat(form.lines), stars: flat(form.stars) }), 0);
   });
 });
