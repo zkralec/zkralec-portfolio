@@ -23,10 +23,6 @@ interface Props {
   resume: Profile['resume'];
   commits: number;
   lines: number;
-  /** False only for the lab's second and third compositions, further down their page. */
-  priority?: boolean;
-  /** The headline's level: h1 where the composition is the page's own hero. */
-  heading?: 'h1' | 'h3';
   headingId?: string;
   /** The path of the home page, for links to its sections from elsewhere. */
   home?: '' | '/';
@@ -39,8 +35,6 @@ const {
   resume,
   commits,
   lines,
-  priority = true,
-  heading: Heading = 'h1',
   headingId,
   home = '',
 } = Astro.props;
@@ -87,17 +81,17 @@ const number = new Intl.NumberFormat('en-US');
         width={fallback.width}
         height={fallback.height}
         alt=""
-        fetchpriority={priority ? 'high' : undefined}
-        loading={priority ? 'eager' : 'lazy'}
-        decoding={priority ? 'sync' : 'async'}
+        fetchpriority="high"
+        loading="eager"
+        decoding="sync"
       />
     </picture>
   </div>
   <div class="container comp-text">
     <div class="comp-core">
-      <Heading id={headingId} class="comp-title">
+      <h1 id={headingId} class="comp-title">
         {hero.title}
-      </Heading>
+      </h1>
       <p class="comp-lead">{hero.specialization}</p>
       <a class="button button-primary" href={`${home}${hero.primaryCta.href}`}>
         {hero.primaryCta.label}

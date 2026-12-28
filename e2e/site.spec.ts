@@ -271,12 +271,11 @@ test('native scroll only: no scroll-snap and nothing can intercept the wheel', a
   expect(errors).toEqual([]);
 });
 
-// Pages whose scrolling is tested end to end: every page that ships, plus the studies.
+// Pages whose scrolling is tested end to end: every page that ships.
 const scrollPages = [
   '/',
   ...caseStudies.map((slug) => `/work/${slug}/`),
   '/styleguide/',
-  '/lab/hero/',
 ];
 
 /** Opens `path` once its client:load islands have hydrated and attached their listeners. */

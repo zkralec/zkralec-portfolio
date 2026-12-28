@@ -9,7 +9,6 @@ const pages = [
   '/',
   ...caseStudies.map((slug) => `/work/${slug}/`),
   '/styleguide/',
-  '/lab/hero/',
   '/lab/hero-motion/',
 ];
 const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
