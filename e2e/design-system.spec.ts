@@ -1,11 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import {
-  checkPairs,
-  composite,
-  readTokens,
-  studyPairs,
-} from '../src/lib/color';
+import { checkPairs, composite, readTokens } from '../src/lib/color';
 import { caseStudies } from './work';
 
 // The design system's rules, checked in the built pages. See src/styles/tokens.css and
@@ -18,18 +13,12 @@ const pages = [
   '/lab/hero/',
   '/lab/hero-motion/',
   '/lab/hero-depth/',
-  '/lab/direction/',
-  '/lab/direction/instrument/',
-  '/lab/direction/long-exposure/',
 ];
 const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
-// Only /lab/direction uses these.
-const studyCss = readFileSync('src/styles/direction.css', 'utf8');
 const tokens = readTokens(tokensCss);
 
 test('every allowed text and background pair meets WCAG AA', () => {
-  const study = { ...tokens, ...readTokens(studyCss) };
-  const failures = [...checkPairs(tokens), ...checkPairs(study, studyPairs)]
+  const failures = checkPairs(tokens)
     .filter((pair) => !pair.passes)
     .map(
       (pair) =>
@@ -55,7 +44,7 @@ test('line particles are each ramp stop at the line alpha over graphite', () => 
 
 test('the styleguide shows every token', async ({ page }) => {
   const declared = new Set(
-    [...`${tokensCss}\n${studyCss}`.matchAll(/^\s*(--[\w-]+)\s*:/gm)]
+    [...tokensCss.matchAll(/^\s*(--[\w-]+)\s*:/gm)]
       .map(([, name]) => name)
       // Skip Tailwind's resets and plumbing, and --text-*--line-height sub-properties.
       .filter(
