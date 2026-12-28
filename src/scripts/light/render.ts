@@ -1,0 +1,570 @@
+/**
+ * Draws what the light has built so far. Every letter pixel and every particle knows when the light passed
+ * it, so its heat is only a matter of how long ago that was. Plain WebGL 2; light adds up by keeping the
+ * brighter of two colors (MAX), which stays crisp where glows would pile up.
+ */
+import type { Lily } from '../../lib/lily';
+import type { Ink } from './ink';
+import { RAMP, type Pass, type Plan } from './path';
+
+export type Color = [number, number, number];
+
+const UNEASE = `
+const float RAMP = ${RAMP.toFixed(3)};
+const float TOP = 1. / (1. - RAMP);
+float unease(float x) {
+  x = clamp(x, 0., 1.);
+  float edge = TOP * RAMP * .5;
+  if (x < edge) return sqrt(2. * RAMP * x / TOP);
+  if (x > 1. - edge) return 1. - sqrt(2. * RAMP * (1. - x) / TOP);
+  return x / TOP + RAMP * .5;
+}
+float since(vec4 pass, float clock, float x) {
+  return clock - pass.x - pass.y * unease((x - pass.z) / (pass.w - pass.z));
+}`;
+
+const LETTERS_VERTEX = `#version 300 es
+uniform vec4 uBox;
+uniform vec3 uView;
+uniform float uDensity;
+out vec2 vAt;
+out vec2 vUv;
+void main() {
+  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  vAt = uBox.xy + corner * uBox.zw;
+  vUv = corner;
+  vec2 origin = floor((uBox.xy - vec2(0., uView.z)) * uDensity + .5) / uDensity;
+  vec2 at = (origin + corner * uBox.zw) / uView.xy;
+  gl_Position = vec4(at.x * 2. - 1., 1. - at.y * 2., 0., 1.);
+}`;
+
+const LETTERS_FRAGMENT = `#version 300 es
+precision highp float;
+uniform sampler2D uInk;
+uniform vec4 uBox;
+uniform float uFoot, uTop, uPitch, uReach, uClock, uCool, uCut, uGap;
+uniform int uCount;
+uniform vec4 uPass[64];
+uniform vec4 uAgain[12];
+uniform vec4 uAgainAt[12];
+uniform int uAgainCount;
+uniform float uAgainClock, uDim, uOut;
+uniform vec3 uColor, uHot;
+uniform vec3 uLight;
+uniform vec4 uPluck;
+in vec2 vAt;
+in vec2 vUv;
+out vec4 color;
+${UNEASE}
+float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+void main() {
+  float row = floor((uFoot - vAt.y) / uPitch);
+  float mid = uFoot - (row + .5) * uPitch;
+  int i = clamp(int((row + .5) * uPitch / uReach), 0, uCount - 1);
+  float old = since(uPass[i], uClock, vAt.x);
+  if (old < 0.) discard;
+  // The pointer plucks the rows sideways, each a little differently.
+  vec2 away = (vec2(vAt.x, mid) - uPluck.xy) / vec2(uPluck.w, uPluck.w * .42);
+  float shift = uPluck.z * exp(-dot(away, away)) * (.7 + .5 * hash(row));
+  vec2 uv = vec2(vUv.x - shift / uBox.z, uCut > .5 ? (mid - uBox.y) / uBox.w : vUv.y);
+  vec2 ink = textureLod(uInk, uv, 0.).rg;
+  if (uCut > .5) ink.r = smoothstep(.46, .54, ink.r);
+  float across = abs(fract((uFoot - vAt.y) / uPitch) - .5) * 2.;
+  float bead = 1. - uGap * smoothstep(.42, .95, across);
+  float heat = exp(-old / uCool);
+  float strength = 1.;
+  vec3 base = uColor;
+  if (uAgainCount > 0) {
+    float marked = step(.02, ink.g);
+    strength = mix(1., .63, uDim * (1. - marked));
+    if (marked > .5) for (int k = 0; k < uAgainCount; k++) {
+      vec4 line = uAgainAt[k];
+      if (vAt.y < line.x || vAt.y > line.y || vAt.x < line.z - 1. || vAt.x > line.w + 1.) continue;
+      float again = since(uAgain[k], uAgainClock, vAt.x);
+      if (again > 0.) {
+        heat = max(heat, exp(-again / (uCool * 1.6)));
+        base = mix(uColor, vec3(1.), .62);
+      }
+    }
+  }
+  float d = distance(vAt, uLight.xy);
+  float near = uLight.z * exp(-d * d / 5200.);
+  vec3 c = mix(base, uHot, max(smoothstep(.03, .7, heat), near * .8)) * strength;
+  // Just lit rows glow a little past the letters' edges.
+  float halo = textureLod(uInk, vUv, 4.2).r * heat * heat * .62 + textureLod(uInk, vUv, 2.6).r * heat * .22;
+  float rows = (uFoot - uTop) / uPitch;
+  float out_ = 1. - smoothstep(0., .12, uOut * 1.12 - (1. - row / rows));
+  c = max(c * ink.r * bead, mix(uColor, uHot, .4) * halo) * out_;
+  color = vec4(c, 1.);
+}`;
+
+/** Where a particle of the lily is on the page: flat on it at first, then off it and turning. */
+const POSE = `
+uniform vec3 uPlace; // center x, center y (page px), radius (px)
+uniform float uLift, uSpin, uTilt;
+vec3 pose(vec3 p) {
+  // The lowest rows let go first.
+  float l = clamp((uLift - (p.y * .5 + .5) * .4) / .6, 0., 1.);
+  l = l * l * (3. - 2. * l);
+  float a = uSpin * l, b = uTilt * l;
+  p.z *= l;
+  p = vec3(p.x * cos(a) + p.z * sin(a), p.y, p.z * cos(a) - p.x * sin(a));
+  p = vec3(p.x, p.y * cos(b) - p.z * sin(b), p.z * cos(b) + p.y * sin(b));
+  float near = 3.3 / (3.3 - p.z - .26 * l);
+  return vec3(uPlace.xy + vec2(p.x, -p.y - .03 * l) * uPlace.z * near, p.z * l);
+}`;
+
+const PUSH_VERTEX = `#version 300 es
+layout(location = 0) in vec3 aPlace;
+layout(location = 3) in vec4 aState;
+uniform vec4 uPointer; // page x, y, strength, radius
+uniform vec2 uSweep;   // the pointer's speed, px/s
+uniform float uStep;
+out vec4 vState;
+${POSE}
+void main() {
+  vec2 at = pose(aPlace).xy + aState.xy;
+  vec2 away = at - uPointer.xy;
+  float d = length(away);
+  float hold = exp(-d * d / (uPointer.w * uPointer.w));
+  float own = fract(sin(float(gl_VertexID) * 12.9898) * 43758.5453);
+  vec2 force = away / max(d, 6.) * hold * uPointer.z * (5200. + 5200. * own)
+    + uSweep * hold * uPointer.z * (3. + 5. * own)
+    - aState.xy * (44. + 50. * own) - aState.zw * (6. + 4. * own);
+  vec2 speed = aState.zw + force * uStep;
+  vState = vec4(aState.xy + speed * uStep, speed);
+}`;
+
+const NOTHING = `#version 300 es
+precision mediump float;
+out vec4 color;
+void main() { color = vec4(0.); }`;
+
+const LILY_VERTEX = `#version 300 es
+layout(location = 0) in vec3 aPlace;
+layout(location = 1) in float aLit;
+layout(location = 2) in vec3 aColor;
+layout(location = 3) in vec4 aState;
+uniform vec3 uView;
+uniform float uDensity, uClock, uSize, uShine, uPushed;
+uniform vec3 uColor, uHot, uLight;
+out vec3 vColor;
+${POSE}
+void main() {
+  vec3 at = pose(aPlace);
+  at.xy += aState.xy * uPushed;
+  float old = uClock - aLit;
+  float heat = exp(-max(old, 0.) / .42);
+  float shade = dot(aColor, vec3(.35, .5, .15));
+  vec3 c = mix(uColor * (.42 + .95 * shade), aColor * vec3(1.22, .84, .42), .4);
+  c *= .96 + .72 * at.z + min(.5, length(aState.zw) * uPushed * .0011);
+  float d = distance(at.xy, uLight.xy);
+  c = mix(c, uHot, max(smoothstep(.03, .75, heat), uLight.z * .7 * exp(-d * d / 4200.)));
+  vColor = c * uShine;
+  gl_PointSize = old < 0. ? 0. : uSize * uDensity * (1. + at.z * .5) * (1. + heat * .7);
+  vec2 screen = (at.xy - vec2(0., uView.z)) / uView.xy;
+  gl_Position = old < 0. ? vec4(2., 2., 2., 1.) : vec4(screen.x * 2. - 1., 1. - screen.y * 2., 0., 1.);
+}`;
+
+const LILY_FRAGMENT = `#version 300 es
+precision mediump float;
+in vec3 vColor;
+out vec4 color;
+void main() {
+  vec2 at = (gl_PointCoord - .5) * vec2(2., 2.5);
+  float d = length(at);
+  color = vec4(vColor * (1. - smoothstep(.62, 1., d)), 1.);
+}`;
+
+const STROKE_VERTEX = `#version 300 es
+layout(location = 0) in vec4 aEnds;  // page px
+layout(location = 1) in vec4 aStyle; // half width at each end, brightness at each end
+uniform vec3 uView;
+uniform float uGlow;
+out vec2 vAt;
+flat out vec4 vEnds;
+flat out vec4 vStyle;
+void main() {
+  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1) * 2. - 1.;
+  vec2 along = aEnds.zw - aEnds.xy;
+  float far = length(along);
+  vec2 u = far > .001 ? along / far : vec2(1., 0.);
+  float room = max(aStyle.x, aStyle.y) + 2. + uGlow;
+  vAt = (aEnds.xy + aEnds.zw) * .5 + u * corner.x * (far * .5 + room) + vec2(-u.y, u.x) * corner.y * room;
+  vEnds = aEnds;
+  vStyle = aStyle;
+  vec2 screen = (vAt - vec2(0., uView.z)) / uView.xy;
+  gl_Position = vec4(screen.x * 2. - 1., 1. - screen.y * 2., 0., 1.);
+}`;
+
+const STROKE_FRAGMENT = `#version 300 es
+precision highp float;
+uniform float uGlow, uDensity;
+uniform vec3 uColor;
+in vec2 vAt;
+flat in vec4 vEnds;
+flat in vec4 vStyle;
+out vec4 color;
+void main() {
+  vec2 along = vEnds.zw - vEnds.xy;
+  float h = clamp(dot(vAt - vEnds.xy, along) / max(dot(along, along), .0001), 0., 1.);
+  float d = length(vAt - mix(vEnds.xy, vEnds.zw, h)) - mix(vStyle.x, vStyle.y, h);
+  float power = mix(vStyle.z, vStyle.w, h);
+  float solid = 1. - smoothstep(-.6 / uDensity, .6 / uDensity, d);
+  if (uGlow > 0.) {
+    d = max(d, 0.);
+    float edge = 1. - smoothstep(uGlow * .5, uGlow, d);
+    vec3 halo = mix(uColor, vec3(1.), .3) * (.62 * exp(-d / 5.) + .13 * exp(-d / 20.)) * edge;
+    color = vec4((vec3(solid) + halo) * power, 1.);
+  } else {
+    color = vec4(mix(uColor, vec3(1.), smoothstep(.25, 1., power)) * power * solid, 1.);
+  }
+}`;
+
+export interface Letters {
+  ink: Ink;
+  plan: Plan;
+  pitch: number;
+  texture: WebGLTexture;
+  passes: Float32Array;
+}
+
+export interface LettersLook {
+  clock: number;
+  color: Color;
+  /** Rows cut the letters' edges into steps. Only big letters stay legible that way. */
+  big: boolean;
+  /** 0 to 1: rows going dark, from the top. */
+  out: number;
+  again?: { plan: Pass[]; clock: number; dim: number };
+  pluck: [number, number, number, number];
+}
+
+export interface LilyLook {
+  clock: number;
+  color: Color;
+  lift: number;
+  spin: number;
+  tilt: number;
+  place: [number, number, number];
+  imprint: number;
+  size: number;
+  pointer: [number, number, number, number];
+  sweep: [number, number];
+  step: number;
+}
+
+export function createRenderer(canvas: HTMLCanvasElement) {
+  const context = canvas.getContext('webgl2', {
+    alpha: false,
+    antialias: false,
+    depth: false,
+    powerPreference: 'high-performance',
+  });
+  if (!context) return null;
+  const gl = context;
+
+  function program(vertex: string, fragment: string, keep?: string) {
+    const made = gl.createProgram();
+    for (const [type, source] of [
+      [gl.VERTEX_SHADER, vertex],
+      [gl.FRAGMENT_SHADER, fragment],
+    ] as const) {
+      const shader = gl.createShader(type);
+      if (!shader) continue;
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS))
+        console.error(gl.getShaderInfoLog(shader), source);
+      gl.attachShader(made, shader);
+    }
+    if (keep) gl.transformFeedbackVaryings(made, [keep], gl.SEPARATE_ATTRIBS);
+    gl.linkProgram(made);
+    const places = new Map<string, WebGLUniformLocation | null>();
+    return {
+      use: () => gl.useProgram(made),
+      at(name: string) {
+        if (!places.has(name))
+          places.set(name, gl.getUniformLocation(made, name));
+        return places.get(name) ?? null;
+      },
+    };
+  }
+
+  const letters = program(LETTERS_VERTEX, LETTERS_FRAGMENT);
+  const push = program(PUSH_VERTEX, NOTHING, 'vState');
+  const lily = program(LILY_VERTEX, LILY_FRAGMENT);
+  const stroke = program(STROKE_VERTEX, STROKE_FRAGMENT);
+  const empty = gl.createVertexArray();
+
+  let width = 1;
+  let height = 1;
+  let density = 1;
+  let scroll = 0;
+  let lightX = 0;
+  let lightY = 0;
+  let lightPower = 1;
+  const hot: Color = [1, 0.985, 0.95];
+
+  // Strokes: the trail, the thread to the team's name, the underline and the light itself.
+  const STROKES = 420;
+  const strokes = new Float32Array(STROKES * 8);
+  let strokeCount = 0;
+  const strokeBuffer = gl.createBuffer();
+  const strokeArray = gl.createVertexArray();
+  gl.bindVertexArray(strokeArray);
+  gl.bindBuffer(gl.ARRAY_BUFFER, strokeBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER, strokes.byteLength, gl.DYNAMIC_DRAW);
+  for (const place of [0, 1]) {
+    gl.enableVertexAttribArray(place);
+    gl.vertexAttribPointer(place, 4, gl.FLOAT, false, 32, place * 16);
+    gl.vertexAttribDivisor(place, 1);
+  }
+  gl.bindVertexArray(null);
+
+  // The lily: what never changes in one buffer each, and how far each particle is pushed in two that swap.
+  let lilyCount = 0;
+  let turn = 0;
+  const placeBuffer = gl.createBuffer();
+  const litBuffer = gl.createBuffer();
+  const colorBuffer = gl.createBuffer();
+  const states = [gl.createBuffer(), gl.createBuffer()];
+  const arrays = [gl.createVertexArray(), gl.createVertexArray()];
+  const feedback = gl.createTransformFeedback();
+  arrays.forEach((array, i) => {
+    gl.bindVertexArray(array);
+    const attribute = (
+      place: number,
+      buffer: WebGLBuffer | null,
+      size: number,
+      type: number,
+      normalized = false,
+    ) => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.enableVertexAttribArray(place);
+      gl.vertexAttribPointer(place, size, type, normalized, 0, 0);
+    };
+    attribute(0, placeBuffer, 3, gl.FLOAT);
+    attribute(1, litBuffer, 1, gl.FLOAT);
+    attribute(2, colorBuffer, 3, gl.UNSIGNED_BYTE, true);
+    attribute(3, states[i], 4, gl.FLOAT);
+  });
+  gl.bindVertexArray(null);
+
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.enable(gl.BLEND);
+
+  function view(at: (name: string) => WebGLUniformLocation | null) {
+    gl.uniform3f(at('uView'), width, height, scroll);
+    gl.uniform1f(at('uDensity'), density);
+  }
+
+  return {
+    gl,
+    resize(w: number, h: number, d: number) {
+      width = w;
+      height = h;
+      density = d;
+      canvas.width = Math.round(w * d);
+      canvas.height = Math.round(h * d);
+    },
+
+    letters(ink: Ink, plan: Plan, pitch: number, old?: Letters): Letters {
+      const texture = old?.texture ?? gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RG8,
+        ink.columns,
+        ink.rows,
+        0,
+        gl.RG,
+        gl.UNSIGNED_BYTE,
+        ink.pixels,
+      );
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(
+        gl.TEXTURE_2D,
+        gl.TEXTURE_MIN_FILTER,
+        gl.LINEAR_MIPMAP_LINEAR,
+      );
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return { ink, plan, pitch, texture, passes: flat(plan.passes, 64) };
+    },
+
+    lily(source: Lily, lit: Float32Array) {
+      lilyCount = lit.length;
+      const fill = (buffer: WebGLBuffer | null, data: BufferSource) => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+        gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+      };
+      fill(placeBuffer, source.positions as BufferSource);
+      fill(litBuffer, lit as BufferSource);
+      fill(colorBuffer, source.colors as BufferSource);
+      for (const state of states) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, state);
+        gl.bufferData(gl.ARRAY_BUFFER, lilyCount * 16, gl.DYNAMIC_COPY);
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, null);
+    },
+
+    begin(
+      at: number,
+      light: { x: number; y: number },
+      power: number,
+      back: Color,
+    ) {
+      scroll = at;
+      lightX = light.x;
+      lightY = light.y;
+      lightPower = power;
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.clearColor(...back, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.blendEquation(gl.MAX);
+    },
+
+    drawLetters(
+      { ink, plan, pitch, texture, passes }: Letters,
+      look: LettersLook,
+    ) {
+      if (ink.y - scroll > height || ink.y + ink.height < scroll) return;
+      letters.use();
+      const { at } = letters;
+      view(at);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.uniform4f(at('uBox'), ink.x, ink.y, ink.width, ink.height);
+      gl.uniform1f(at('uFoot'), plan.foot);
+      gl.uniform1f(at('uTop'), ink.top);
+      gl.uniform1f(at('uPitch'), pitch);
+      gl.uniform1f(at('uReach'), plan.reach);
+      gl.uniform1i(at('uCount'), plan.passes.length);
+      gl.uniform4fv(at('uPass'), passes);
+      gl.uniform1f(at('uClock'), look.clock);
+      gl.uniform1f(at('uCool'), look.big ? 0.34 : 0.26);
+      gl.uniform1f(at('uCut'), look.big ? 1 : 0);
+      gl.uniform1f(at('uGap'), look.big ? 0.82 : 0.4);
+      gl.uniform1f(at('uOut'), look.out);
+      gl.uniform3f(at('uColor'), ...look.color);
+      gl.uniform3f(at('uHot'), ...hot);
+      gl.uniform3f(at('uLight'), lightX, lightY, lightPower);
+      gl.uniform4f(at('uPluck'), ...look.pluck);
+      gl.uniform1i(at('uAgainCount'), look.again?.plan.length ?? 0);
+      if (look.again) {
+        gl.uniform4fv(at('uAgain'), flat(look.again.plan, 12));
+        const lines = new Float32Array(48);
+        ink.marked.slice(0, 12).forEach((line, i) => {
+          lines.set([line.top, line.bottom, line.left, line.right], i * 4);
+        });
+        gl.uniform4fv(at('uAgainAt'), lines);
+        gl.uniform1f(at('uAgainClock'), look.again.clock);
+        gl.uniform1f(at('uDim'), look.again.dim);
+      }
+      gl.bindVertexArray(empty);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    },
+
+    drawLily(look: LilyLook) {
+      const [, y, radius] = look.place;
+      if (
+        !lilyCount ||
+        y - radius * 1.3 - scroll > height ||
+        y + radius * 1.3 < scroll
+      )
+        return;
+      const posed = (
+        at: (name: string) => WebGLUniformLocation | null,
+        lift: number,
+      ) => {
+        gl.uniform3f(at('uPlace'), ...look.place);
+        gl.uniform1f(at('uLift'), lift);
+        gl.uniform1f(at('uSpin'), look.spin);
+        gl.uniform1f(at('uTilt'), look.tilt);
+      };
+      if (look.step > 0) {
+        push.use();
+        posed(push.at, look.lift);
+        gl.uniform4f(push.at('uPointer'), ...look.pointer);
+        gl.uniform2f(push.at('uSweep'), ...look.sweep);
+        gl.uniform1f(push.at('uStep'), look.step);
+        gl.bindVertexArray(arrays[turn]);
+        gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, feedback);
+        gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, states[1 - turn]);
+        gl.enable(gl.RASTERIZER_DISCARD);
+        gl.beginTransformFeedback(gl.POINTS);
+        gl.drawArrays(gl.POINTS, 0, lilyCount);
+        gl.endTransformFeedback();
+        gl.disable(gl.RASTERIZER_DISCARD);
+        gl.bindBufferBase(gl.TRANSFORM_FEEDBACK_BUFFER, 0, null);
+        gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);
+        turn = 1 - turn;
+      }
+      lily.use();
+      const { at } = lily;
+      view(at);
+      gl.uniform1f(at('uClock'), look.clock);
+      gl.uniform1f(at('uSize'), look.size);
+      gl.uniform3f(at('uColor'), ...look.color);
+      gl.uniform3f(at('uHot'), ...hot);
+      gl.uniform3f(at('uLight'), lightX, lightY, lightPower);
+      gl.bindVertexArray(arrays[turn]);
+      // What it leaves on the page when it lifts off.
+      if (look.imprint > 0) {
+        posed(at, 0);
+        gl.uniform1f(at('uShine'), look.imprint);
+        gl.uniform1f(at('uPushed'), 0);
+        gl.drawArrays(gl.POINTS, 0, lilyCount);
+      }
+      posed(at, look.lift);
+      gl.uniform1f(at('uShine'), 1);
+      gl.uniform1f(at('uPushed'), 1);
+      gl.drawArrays(gl.POINTS, 0, lilyCount);
+    },
+
+    /** Adds a stroke from a to b: half widths and brightness at each end. */
+    stroke(
+      ax: number,
+      ay: number,
+      bx: number,
+      by: number,
+      wideA: number,
+      wideB: number,
+      powerA: number,
+      powerB: number,
+    ) {
+      if (strokeCount === STROKES) return;
+      strokes.set(
+        [ax, ay, bx, by, wideA, wideB, powerA, powerB],
+        strokeCount++ * 8,
+      );
+    },
+
+    /** Draws the strokes added since the last call, plainly or with the light's tight glow. */
+    drawStrokes(color: Color, glow: number) {
+      if (strokeCount === 0) return;
+      stroke.use();
+      view(stroke.at);
+      gl.uniform1f(stroke.at('uGlow'), glow);
+      gl.uniform3f(stroke.at('uColor'), ...color);
+      gl.blendEquation(glow > 0 ? gl.FUNC_ADD : gl.MAX);
+      gl.blendFunc(gl.ONE, gl.ONE);
+      gl.bindVertexArray(strokeArray);
+      gl.bindBuffer(gl.ARRAY_BUFFER, strokeBuffer);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, strokes, 0, strokeCount * 8);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, strokeCount);
+      strokeCount = 0;
+    },
+  };
+}
+
+export type Renderer = NonNullable<ReturnType<typeof createRenderer>>;
+
+function flat(passes: Pass[], room: number) {
+  const out = new Float32Array(room * 4);
+  passes.slice(0, room).forEach(({ at, lasts, from, to }, i) => {
+    out.set([at, lasts, from, to], i * 4);
+  });
+  return out;
+}

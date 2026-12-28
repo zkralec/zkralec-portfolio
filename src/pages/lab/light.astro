@@ -1,0 +1,345 @@
+---
+/**
+ * /lab/light: one point of light builds the whole page, row by row from the bottom up, like a 3D print.
+ * A rough prototype: not linked from the nav, not in sitemap.xml, and noindex.
+ *
+ * All text here is ordinary HTML. When the canvas (src/scripts/light/main.ts) runs it draws the same
+ * letters in the same places and the HTML turns transparent; without JavaScript or WebGL 2 the HTML shows.
+ */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getProfile } from '../../lib/content';
+
+const profile = await getProfile();
+const links = profile.contactLinks.filter(({ label }) =>
+  ['GitHub', 'LinkedIn'].includes(label),
+);
+
+// The README's conflicting ticket with its follow-up sentence added. src/frontend/issue-triage.js in
+// zkralec/ticket-triage, run on exactly this summary and description, recommends Network Operations and
+// quotes the last sentence as its evidence.
+const ticket = {
+  summary: 'VPN disconnects every ten minutes',
+  before:
+    'Five employees on the same office Wi-Fi lose their VPN connection at the same time. So far, failures are limited to laptops that installed a recent VPN client update.',
+  evidence:
+    'Four coworkers on the same office Wi-Fi disconnect at the same time on laptops with and without the recent VPN client update.',
+  team: 'Network Operations',
+};
+---
+
+<BaseLayout
+  title="One light | Lab | Zack Kralec"
+  description="One point of light builds the whole page, row by row."
+  noindex
+>
+  <script is:inline slot="head">
+    // Before the first paint: hide the HTML letters the canvas is about to draw. The script takes this
+    // back if WebGL 2 isn't there, and so does the timer if the script never arrives.
+    if (window.WebGL2RenderingContext) {
+      document.documentElement.classList.add('lit');
+      setTimeout(function () {
+        if (!document.documentElement.dataset.light)
+          document.documentElement.classList.remove('lit');
+      }, 4000);
+    }
+  </script>
+  <canvas class="light-canvas" data-light-canvas aria-hidden="true"></canvas>
+  <main id="main-content" class="light" tabindex="-1">
+    <section class="piece piece-name" data-piece="name">
+      <h1 data-ink="title">
+        <span>Zack</span> <span>Kralec</span>
+      </h1>
+      <p class="line" data-ink="line">
+        I build software.
+      </p>
+    </section>
+
+    <section
+      class="piece piece-artata"
+      data-piece="artata"
+      aria-labelledby="artata"
+    >
+      <div class="lily" data-lily aria-hidden="true"></div>
+      <div class="words" data-ink="words">
+        <h2 id="artata">Artata</h2>
+        <p class="line">
+          Give it a spreadsheet and every row becomes one glowing particle.
+        </p>
+      </div>
+    </section>
+
+    <section
+      class="piece piece-triage"
+      data-piece="triage"
+      aria-labelledby="triage"
+    >
+      <div class="words" data-ink="words">
+        <h2 id="triage">Ticket Triage</h2>
+        <p class="line">
+          It reads a support ticket and shows the sentence that decided who gets
+          it.
+        </p>
+      </div>
+      <div class="ticket" data-ink="ticket">
+        <p>{ticket.summary}</p>
+        <p>
+          {ticket.before} <mark data-evidence>{ticket.evidence}</mark>
+        </p>
+      </div>
+      <p class="team" data-ink="team">
+        {ticket.team}
+      </p>
+    </section>
+
+    <section
+      class="piece piece-sprint"
+      data-piece="sprint"
+      aria-labelledby="sprint"
+    >
+      <div class="words" data-ink="words">
+        <h2 id="sprint">Sprint Start Pro</h2>
+        <p class="line" id="sprint-how">
+          Hold, wait for the flash, let go.
+        </p>
+      </div>
+      <button
+        type="button"
+        class="track"
+        id="sprint-track"
+        data-track
+        aria-label="Reaction test"
+        aria-describedby="sprint-how"
+      ></button>
+      <output class="time" data-ink="time" for="sprint-track"></output>
+    </section>
+
+    <section class="piece piece-links" data-piece="links" aria-label="Links">
+      <ul data-ink="links">
+        {links.map(({ label, href }) => (
+          <li>
+            <a class="out" href={href}>
+              {label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  </main>
+</BaseLayout>
+
+<script>
+  import '../../scripts/light/main';
+</script>
+
+<style is:global>
+  :root {
+    --light-void: #060709;
+    --light-name: #cfc4b0;
+    --light-artata: var(--color-ramp-0);
+    --light-triage: #4c97ff;
+    --light-sprint: #34d980;
+  }
+  html,
+  body {
+    background: var(--light-void);
+  }
+  .light-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    max-width: none;
+    height: 100lvh;
+    pointer-events: none;
+    display: none;
+  }
+  .lit .light-canvas {
+    display: block;
+  }
+
+  .light {
+    position: relative;
+  }
+  .piece {
+    --ink: var(--light-name);
+    position: relative;
+    box-sizing: border-box;
+    min-height: 100svh;
+    padding: var(--spacing-gutter);
+    color: var(--ink);
+  }
+  .piece h1,
+  .piece h2,
+  .piece p,
+  .piece mark {
+    color: inherit;
+    background: none;
+  }
+  .lit .piece :is(h1, h2, p, mark, a, output) {
+    color: transparent;
+  }
+  .piece h2 {
+    font-size: clamp(2.5rem, 1.9rem + 2.4vw, 4rem);
+  }
+  .line {
+    max-width: 21em;
+    margin-top: var(--spacing-4);
+    font-size: clamp(1.25rem, 1.05rem + 0.85vw, 1.875rem);
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+
+  .piece-name {
+    display: grid;
+    align-content: center;
+    padding-bottom: 14svh;
+  }
+  .piece-name h1 {
+    font-size: 29vw;
+    line-height: 0.84;
+    letter-spacing: -0.02em;
+  }
+  .piece-name h1 span {
+    display: block;
+  }
+  .piece-name .line {
+    margin-top: var(--spacing-6);
+  }
+
+  .piece-artata {
+    --ink: var(--light-artata);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  .lily {
+    flex: 1;
+    min-height: 0;
+    margin: 0 calc(-1 * var(--spacing-gutter));
+    touch-action: pan-y;
+  }
+
+  .piece-triage {
+    --ink: var(--light-triage);
+    display: grid;
+    align-content: center;
+    gap: var(--spacing-6);
+  }
+  .ticket {
+    display: grid;
+    gap: 0.6em;
+    font-size: clamp(1.0625rem, 0.95rem + 0.75vw, 1.625rem);
+    line-height: 1.5;
+  }
+  .ticket p {
+    max-width: 29em;
+  }
+  .team {
+    max-width: none;
+    font-family: var(--font-display);
+    font-weight: var(--display-weight);
+    font-size: clamp(2.5rem, 5.4vw, 5.5rem);
+    line-height: 1;
+    letter-spacing: var(--tracking-display);
+  }
+
+  .piece-sprint {
+    --ink: var(--light-sprint);
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .piece-sprint .words {
+    padding-top: 6svh;
+  }
+  .track {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    border: 0;
+    background: none;
+    touch-action: pan-y;
+  }
+  .track:focus-visible {
+    outline-offset: calc(-1 * var(--spacing-3));
+  }
+  .time {
+    position: absolute;
+    inset: 24svh 0 0;
+    display: grid;
+    place-content: center;
+    pointer-events: none;
+    font-family: var(--font-display);
+    font-weight: var(--display-weight);
+    font-size: 28.5vw;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .time[data-false] {
+    font-size: 14vw;
+  }
+
+  .piece-links {
+    display: grid;
+    align-content: center;
+    min-height: 90svh;
+  }
+  .piece-links ul {
+    display: grid;
+    justify-items: start;
+    gap: 0.2em;
+    font-family: var(--font-display);
+    font-weight: var(--display-weight);
+    font-size: clamp(3.5rem, 9vw, 9rem);
+    line-height: 1.12;
+    letter-spacing: var(--tracking-display);
+  }
+  .piece-links li {
+    max-width: none;
+  }
+  html:not(.lit) .out:is(:hover, :focus-visible) {
+    text-decoration: underline;
+    text-decoration-thickness: 3px;
+    text-underline-offset: 0.12em;
+  }
+
+  @media (min-width: 48rem) {
+    .piece-name h1 {
+      font-size: 16.3vw;
+      white-space: nowrap;
+    }
+    .piece-name h1 span {
+      display: inline;
+    }
+    .piece-artata .words {
+      position: relative;
+      width: 21rem;
+      padding-bottom: 6svh;
+    }
+    .piece-artata .words .line {
+      max-width: none;
+    }
+    .lily {
+      position: absolute;
+      inset: 0 0 0 30%;
+      margin: 0;
+    }
+    .piece-triage {
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+      column-gap: var(--spacing-9);
+      row-gap: var(--spacing-8);
+    }
+    .piece-triage .words {
+      grid-column: 1 / -1;
+    }
+    .team {
+      align-self: end;
+      width: min-content;
+    }
+    .time {
+      font-size: 25vw;
+    }
+    .time[data-false] {
+      font-size: 11vw;
+    }
+  }
+</style>
