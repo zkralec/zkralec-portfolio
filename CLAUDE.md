@@ -86,6 +86,14 @@ for new UI.
 - Navigation is src/components/ui/SiteNav.astro: plain HTML and CSS that works with JavaScript off
   at every width.
 
+## Lab prototypes
+
+- Each prototype lives at /lab/<name> on its own `lab/<name>` branch and isn't merged until the user
+  picks it. Dropped ones are kept as `archive/*` tags.
+- On /lab pages three.js is allowed. The "no three.js" rule, the 250 KB script budget and the full
+  definition of done don't apply there.
+- Native scroll, reduced motion, keyboard use and `noindex` still do.
+
 ## Definition of done (show evidence)
 
 1. Checks above pass.
