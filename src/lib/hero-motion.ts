@@ -1,7 +1,7 @@
 /**
  * How the hero's particles move, as plain numbers: when each one arrives, where it comes from, and
  * how fast its ring turns. No DOM, clock or Math.random, so a load-in plays the same way every
- * time. The canvas on /lab/hero-motion interpolates these arrays; so could any other renderer.
+ * time. The hero's canvas interpolates these arrays; so could any other renderer.
  *
  * Everything moves in polar coordinates around the disc's center and stays between its hole and
  * its rim. The hero's text sits outside that band, so no motion here can run into it. And everything
@@ -12,7 +12,7 @@ import type { ArchiveForm, ParticleArrays } from './archive-form.ts';
 import { random, type Row } from './archive.ts';
 import { projector, type Crop } from './hero-views.ts';
 
-/** The first is the one chosen for the hero; the others stay for comparison. */
+/** The first is the one chosen for the hero; the others were compared with it. */
 export const loadIns = {
   timeline: {
     title: 'Timeline',

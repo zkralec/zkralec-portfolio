@@ -9,7 +9,6 @@ const pages = [
   '/',
   ...caseStudies.map((slug) => `/work/${slug}/`),
   '/styleguide/',
-  '/lab/hero-motion/',
 ];
 const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
 const tokens = readTokens(tokensCss);
@@ -242,8 +241,6 @@ for (const path of pages) {
     expect(text.match(/.{0,20}[←→↑↓↗↘].{0,20}/g) ?? []).toEqual([]);
   });
 
-  // /lab/hero-motion shows no dates.
-  if (path === '/lab/hero-motion/') continue;
   test(`${path} formats every date from its data`, async ({ page }) => {
     await page.goto(path);
     const dates = await page.locator('time[datetime]').evaluateAll((times) =>

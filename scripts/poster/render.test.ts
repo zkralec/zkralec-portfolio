@@ -86,7 +86,7 @@ describe('the painter', () => {
     assert.equal(lost([], [star, ice]).halo, 1);
   });
 
-  test('loses no star in the shipped posters, but for a few on the far rim of a leaning disc', () => {
+  test('loses no star in the shipped posters', () => {
     const dataset = JSON.parse(read('data/commits.json')) as ArchiveDataset;
     const archive = archiveForm(toRows(dataset), styleFromTokens(tokens));
     for (const [name, crops] of Object.entries(views))
@@ -97,8 +97,9 @@ describe('the painter', () => {
           { ...view, scale: view.designed },
           paint,
         );
-        assert.ok(
-          poster.lost <= (view.tilt ? poster.stars * 0.02 : 0),
+        assert.equal(
+          poster.lost,
+          0,
           `${name}-${size} loses ${poster.lost} of ${poster.stars} stars`,
         );
       }

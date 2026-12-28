@@ -18,7 +18,7 @@ import {
   type LoadInName,
   type Stage,
 } from './hero-motion.ts';
-import { projector, unprojector, views } from './hero-views.ts';
+import { projector, unprojector, views, type Crop } from './hero-views.ts';
 
 const read = (path: string) =>
   readFileSync(new URL(path, import.meta.url), 'utf8');
@@ -40,6 +40,22 @@ const eye: Stage = {
   width: 1440,
   height: 764,
 };
+/** A camera leaning back in perspective, and one turned in the disc's plane: the Eye does neither. */
+const leaning: Crop = {
+  ...views.eye.wide,
+  tilt: 66,
+  roll: 18,
+  distance: 2.4,
+};
+const closeUp: Crop = {
+  left: -0.78,
+  right: 0.12,
+  top: 0.68,
+  bottom: 1.01,
+  scale: 2475,
+  designed: 1650,
+  spin: 300,
+};
 /** The whole disc in view. */
 const whole: Stage = { ...eye, x: 800, y: 800, width: 1600, height: 1600 };
 
@@ -51,17 +67,16 @@ const landing = ({ start, travel }: Arrivals, i: number) =>
 
 describe('the camera', () => {
   test('finds the point of the disc under any point on screen', () => {
-    for (const crops of Object.values(views))
-      for (const crop of Object.values(crops))
-        for (const [x, y] of [
-          [0.5, 0.2],
-          [-0.7, 0.6],
-          [0.1, -0.9],
-        ]) {
-          const on = projector(crop)(x, y);
-          const back = unprojector(crop)(on.x, on.y);
-          assert.ok(Math.hypot(back[0] - x, back[1] - y) < 1e-9);
-        }
+    for (const crop of [...Object.values(views.eye), leaning, closeUp])
+      for (const [x, y] of [
+        [0.5, 0.2],
+        [-0.7, 0.6],
+        [0.1, -0.9],
+      ]) {
+        const on = projector(crop)(x, y);
+        const back = unprojector(crop)(on.x, on.y);
+        assert.ok(Math.hypot(back[0] - x, back[1] - y) < 1e-9);
+      }
   });
 });
 
@@ -206,7 +221,7 @@ describe('the spiral', () => {
   test('spends no time on commits nobody can see', () => {
     const { stars } = loadIn('spiral', form, polar, {
       ...eye,
-      crop: views['close-up'].wide,
+      crop: closeUp,
       x: 1250,
       y: -1155,
       radius: 1650,

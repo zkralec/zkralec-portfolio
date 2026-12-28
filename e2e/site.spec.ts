@@ -336,8 +336,7 @@ test.describe('native scroll on a touch screen', () => {
     hasTouch: true,
   });
 
-  // /lab/hero-motion is too short for three screens of scrolling; its own spec has the rest.
-  for (const path of [...scrollPages, '/lab/hero-motion/']) {
+  for (const path of scrollPages) {
     test(`native scroll only: touch swipes scroll ${path} down`, async ({
       page,
     }) => {

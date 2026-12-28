@@ -1,6 +1,6 @@
 /**
- * The hero study's three compositions (/lab/hero), as cameras on the archive form. Each has a crop
- * for phones and one for wider screens. scripts/poster renders the posters from these numbers and
+ * The hero's composition, as cameras on the archive form: a crop for phones and one for wider
+ * screens. scripts/poster renders the posters from these numbers and
  * the page places them with the same numbers, so a poster and its text can't drift apart.
  */
 
@@ -27,7 +27,7 @@ export interface Crop {
   distance?: number;
 }
 
-export type ViewName = 'eye' | 'orbit' | 'close-up';
+export type ViewName = 'eye';
 export type CropName = 'phone' | 'wide';
 
 export const views: Record<ViewName, Record<CropName, Crop>> = {
@@ -48,52 +48,6 @@ export const views: Record<ViewName, Record<CropName, Crop>> = {
       bottom: 0.66,
       scale: 1200,
       designed: 800,
-    },
-  },
-  // Leaning back in perspective, the near edge under the viewer: text in the dark above it.
-  orbit: {
-    phone: {
-      left: -0.72,
-      right: 0.3,
-      top: -0.66,
-      bottom: 0.32,
-      scale: 1040,
-      designed: 520,
-      tilt: 62,
-      roll: 28,
-      distance: 2.4,
-    },
-    wide: {
-      left: -1.12,
-      right: 0.44,
-      top: -0.52,
-      bottom: 0.42,
-      scale: 1440,
-      designed: 960,
-      tilt: 66,
-      roll: 18,
-      distance: 2.4,
-    },
-  },
-  // Twice as close, hung from the top right: single lines and stars, text under the arc.
-  'close-up': {
-    phone: {
-      left: -0.42,
-      right: 0.08,
-      top: 0.55,
-      bottom: 1.01,
-      scale: 1640,
-      designed: 820,
-      spin: 300,
-    },
-    wide: {
-      left: -0.78,
-      right: 0.12,
-      top: 0.68,
-      bottom: 1.01,
-      scale: 2475,
-      designed: 1650,
-      spin: 300,
     },
   },
 };

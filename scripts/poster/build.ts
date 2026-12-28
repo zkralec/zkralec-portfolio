@@ -1,10 +1,9 @@
-// Renders the hero posters from src/data/commits.json: every crop in src/lib/hero-views.ts, as AVIF
+// Renders the hero's posters from src/data/commits.json: every crop in src/lib/hero-views.ts, as AVIF
 // and WebP, into src/assets/hero, with a JSON file per composition saying what its posters show. The
 // same input gives the same picture.
 //
-// The home hero's posters (eye) aren't in git: `npm run dev`, `check` and `build` draw them first, so
-// they always match the data, here, in CI and on Vercel. The lab's other two compositions are
-// committed; redraw those by hand.
+// They aren't in git: `npm run dev`, `check` and `build` draw them first, so they always match the
+// data, here, in CI and on Vercel.
 //
 //   npm run poster              every composition
 //   npm run poster -- eye       only the ones named
