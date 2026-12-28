@@ -40,7 +40,8 @@ void main() {
 
 const LETTERS_FRAGMENT = `#version 300 es
 precision highp float;
-uniform sampler2D uInk;
+uniform sampler2D uInk, uRows;
+uniform float uRowCount;
 uniform vec4 uBox;
 uniform float uFoot, uTop, uPitch, uReach, uClock, uCool, uCut, uGap;
 uniform int uCount;
@@ -66,9 +67,11 @@ void main() {
   // The pointer plucks the rows sideways, each a little differently.
   vec2 away = (vec2(vAt.x, mid) - uPluck.xy) / vec2(uPluck.w, uPluck.w * .42);
   float shift = uPluck.z * exp(-dot(away, away)) * (.7 + .5 * hash(row));
-  vec2 uv = vec2(vUv.x - shift / uBox.z, uCut > .5 ? (mid - uBox.y) / uBox.w : vUv.y);
+  vec2 uv = vec2(vUv.x - shift / uBox.z, vUv.y);
   vec2 ink = textureLod(uInk, uv, 0.).rg;
-  if (uCut > .5) ink.r = smoothstep(.46, .54, ink.r);
+  // Outside its rows the texture would repeat the outermost one.
+  bool printed = row >= 0. && row < uRowCount;
+  if (uCut > .5) ink.r = printed ? textureLod(uRows, vec2(uv.x, (row + .5) / uRowCount), 0.).r : 0.;
   float across = abs(fract((uFoot - vAt.y) / uPitch) - .5) * 2.;
   float bead = 1. - uGap * smoothstep(.42, .95, across);
   float heat = exp(-old / uCool);
@@ -226,6 +229,9 @@ export interface Letters {
   plan: Plan;
   pitch: number;
   texture: WebGLTexture;
+  /** Big letters only: their printed rows. */
+  rows: WebGLTexture | null;
+  rowCount: number;
   passes: Float32Array;
 }
 
@@ -369,7 +375,13 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       canvas.height = Math.round(h * d);
     },
 
-    letters(ink: Ink, plan: Plan, pitch: number, old?: Letters): Letters {
+    letters(
+      ink: Ink,
+      plan: Plan,
+      pitch: number,
+      cut: { printed: Uint8Array; count: number } | null,
+      old?: Letters,
+    ): Letters {
       const texture = old?.texture ?? gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texImage2D(
@@ -391,7 +403,34 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       );
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      return { ink, plan, pitch, texture, passes: flat(plan.passes, 64) };
+      let rows = old?.rows ?? null;
+      if (cut) {
+        rows ??= gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, rows);
+        gl.texImage2D(
+          gl.TEXTURE_2D,
+          0,
+          gl.R8,
+          ink.columns,
+          cut.count,
+          0,
+          gl.RED,
+          gl.UNSIGNED_BYTE,
+          cut.printed,
+        );
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      }
+      return {
+        ink,
+        plan,
+        pitch,
+        texture,
+        rows,
+        rowCount: cut?.count ?? 1,
+        passes: flat(plan.passes, 64),
+      };
     },
 
     lily(source: Lily, lit: Float32Array) {
@@ -427,14 +466,19 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     },
 
     drawLetters(
-      { ink, plan, pitch, texture, passes }: Letters,
+      { ink, plan, pitch, texture, rows, rowCount, passes }: Letters,
       look: LettersLook,
     ) {
       if (ink.y - scroll > height || ink.y + ink.height < scroll) return;
       letters.use();
       const { at } = letters;
       view(at);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, rows ?? texture);
+      gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.uniform1i(at('uRows'), 1);
+      gl.uniform1f(at('uRowCount'), rowCount);
       gl.uniform4f(at('uBox'), ink.x, ink.y, ink.width, ink.height);
       gl.uniform1f(at('uFoot'), plan.foot);
       gl.uniform1f(at('uTop'), ink.top);

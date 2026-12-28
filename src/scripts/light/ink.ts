@@ -14,6 +14,8 @@ export interface Ink extends Shape {
   /** The end of the last line, where the light rests. */
   end: { x: number; y: number };
   size: number;
+  /** Where the last line's letters stand. */
+  baseline: number;
   /** The marked sentence, line by line. */
   marked: { left: number; right: number; top: number; bottom: number }[];
 }
@@ -128,6 +130,42 @@ export function inkOf(element: HTMLElement, density: number): Ink | null {
       y: end.top + end.ascent - Math.min(end.size * 0.24, 9),
     },
     size: Math.max(...words.map((word) => word.size)),
+    baseline: end.top + end.ascent,
     marked,
   };
+}
+
+/**
+ * Big letters as printed rows, one line of bytes each, from the lowest up. A row prints where most of its
+ * height is letter, and never in a piece narrower than a stem: those would sit on round letters like dots.
+ */
+export function rowsOf(ink: Ink, foot: number, pitch: number, density: number) {
+  const { columns, pixels } = ink;
+  const tall = Math.round(pitch * density);
+  const from = Math.round((foot - ink.y) * density);
+  const count = Math.ceil((foot - ink.top) / pitch);
+  const stem = ink.size * density * 0.085;
+  const printed = new Uint8Array(columns * count);
+  for (let row = 0; row < count; row++) {
+    const top = Math.max(0, from - (row + 1) * tall);
+    const bottom = Math.min(ink.rows, from - row * tall);
+    let run = 0;
+    for (let column = 0; column <= columns; column++) {
+      let cover = 0;
+      if (column < columns)
+        for (let y = top; y < bottom; y++)
+          cover += pixels[(y * columns + column) * 2];
+      if (cover > 255 * tall * 0.56) run++;
+      else {
+        if (run >= stem)
+          printed.fill(
+            255,
+            row * columns + column - run,
+            row * columns + column,
+          );
+        run = 0;
+      }
+    }
+  }
+  return { printed, count };
 }

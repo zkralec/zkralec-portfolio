@@ -5,7 +5,7 @@
  */
 import lilyFile from '../../assets/lab/artata-lily.bin?url';
 import { unpackLily, type Lily } from '../../lib/lily';
-import { inkOf } from './ink';
+import { inkOf, rowsOf } from './ink';
 import { along, litAt, plan, type Pass, type Plan } from './path';
 import { createRenderer, type Color, type Letters } from './render';
 
@@ -124,18 +124,29 @@ async function start(
       return;
     }
     const oneLine = ink.bottom - ink.top < ink.size * 1.25;
+    // Small words get finer rows, or the dot of an i melts into its stem.
+    const finest = Math.min(3, ink.size / 17);
+    const wanted = item.big
+      ? Math.min(5.5, Math.max(finest, ink.size / 44))
+      : 2.5;
+    const pitch = Math.round(wanted * density) / density;
+    // Big letters stand on a whole row, whatever hangs below it.
+    const baseline = Math.round(ink.baseline * density) / density;
+    const foot = item.big
+      ? baseline + Math.ceil((ink.bottom - baseline) / pitch) * pitch
+      : ink.bottom;
     item.plan = plan(
-      ink,
+      { top: ink.top, bottom: foot, ink: ink.ink },
       item.seconds,
       item.startRight,
       oneLine ? ink.end.x : undefined,
       begin,
     );
-    const pitch = item.big ? Math.min(5.5, Math.max(3, ink.size / 44)) : 2.5;
     item.letters = renderer.letters(
       ink,
       item.plan,
-      Math.round(pitch * density) / density,
+      pitch,
+      item.big ? rowsOf(ink, foot, pitch, density) : null,
       item.letters,
     );
   }
@@ -396,10 +407,16 @@ async function start(
   }
 
   function* build(item: Build): Script {
-    if (!item.plan) return;
-    yield* goTo(() => entry(item.plan));
-    item.clock = entry(item.plan).at;
-    yield* follow(item.plan, item);
+    const { plan: path } = item;
+    if (!path) return;
+    // It keeps to the row it set out for, unless that one leaves the screen.
+    let first = entry(path);
+    yield* goTo(() => {
+      if (first.y > scroll + height - 6) first = entry(path);
+      return first;
+    });
+    item.clock = first.at;
+    yield* follow(path, item);
     item.done = true;
   }
   function* wait(seconds: number): Script {
@@ -415,7 +432,7 @@ async function start(
       yield* build(line);
     },
     *artata() {
-      while (!lily.plan) yield;
+      while (!lily.plan) steer(shown(light), yield);
       yield* build(lily);
       lily.lifted = 0;
       light.vx = 1500;
@@ -557,7 +574,7 @@ async function start(
         }
       } else steer({ x: linkTo, y: link.y }, dt, 1.9);
     } else {
-      const goal = active.started ? rest(active) : entry(next(active)?.plan);
+      const goal = active.started ? rest(active) : travel(active);
       steer(shown(goal), dt);
     }
     if (tail.out && !linked) {
@@ -569,6 +586,34 @@ async function start(
   }
   const next = (item: Piece): Build | undefined =>
     item.name === 'artata' ? lily : item.blocks[0];
+  /** It sets off for a piece once a good third of it shows. */
+  const LEAVES = 0.62;
+  /** The scroll position a piece begins at: enough of it shows, and so does its lowest row. */
+  function begins(item: Piece) {
+    const lowest = (next(item)?.plan?.passes[0].y ?? item.top) + 24;
+    const enough = item.top + innerHeight * 0.6;
+    return (
+      Math.max(enough, Math.min(lowest, item.top + innerHeight)) - innerHeight
+    );
+  }
+  /** Until then it goes down the page at the visitor's own pace, and arrives as the lowest row does. */
+  function travel(item: Piece): Place {
+    const first = entry(next(item)?.plan);
+    const index = pieces.indexOf(item);
+    const row = next(item)?.plan?.passes[0];
+    if (index < 1 || !row) return first;
+    const from = rest(pieces[index - 1]);
+    const leaves = item.top - innerHeight * LEAVES;
+    const part = Math.min(
+      1,
+      Math.max(0, (scroll - leaves) / (begins(item) - leaves)),
+    );
+    const across = part * part * (3 - 2 * part);
+    return {
+      x: from.x + (row.from - from.x) * across,
+      y: from.y + (row.y - from.y) * part,
+    };
+  }
 
   // --------------------------------------------------------------------------- Hold, flash, let go
   let held = false;
@@ -693,8 +738,7 @@ async function start(
     const at = scrollY;
     if (Math.abs(at - scroll) > 0.5) lastScroll = now;
     scroll = at;
-    // It sets off for the next piece as soon as a good third of it shows, and so leads the way down.
-    const line = scroll + innerHeight * 0.62;
+    const line = scroll + innerHeight * LEAVES;
     active = pieces.findLast((item) => item.top <= line) ?? pieces[0];
     if (still.matches) return;
     rate = 1;
@@ -716,8 +760,8 @@ async function start(
       Math.min(scroll + innerHeight, active.top + active.height) -
       Math.max(scroll, active.top);
     if (
-      seen > innerHeight * 0.6 ||
-      (seen > innerHeight * 0.45 && now - lastScroll > 110)
+      scroll >= begins(active) ||
+      (seen > innerHeight * 0.4 && now - lastScroll > 160)
     ) {
       active.started = true;
       running = active;
@@ -925,7 +969,7 @@ async function start(
   root.dataset.light = 'on';
   if (still.matches) pieces.forEach(finish);
   active =
-    pieces.findLast((item) => item.top <= scrollY + innerHeight * 0.62) ??
+    pieces.findLast((item) => item.top <= scrollY + innerHeight * LEAVES) ??
     pieces[0];
   Object.assign(light, shown(entry(next(active)?.plan)));
   for (let i = 0; i < TRAIL; i++) trail.set([light.x, light.y], i * 2);
