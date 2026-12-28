@@ -16,6 +16,21 @@ const scrollTo = (page: Page, share: number) =>
     window.scrollTo({ top: reach * share, behavior: 'instant' });
   }, share);
 
+/** The layer the readout shows once it has held still for ten frames: it counts up to its value. */
+function settledLayer(page: Page) {
+  return page.evaluate(async () => {
+    const readout = document.querySelector('[data-print-layer]')!;
+    let last = '';
+    let still = 0;
+    while (still < 10) {
+      await new Promise(requestAnimationFrame);
+      still = readout.textContent === last ? still + 1 : 0;
+      last = readout.textContent!;
+    }
+    return Number(last);
+  });
+}
+
 async function open(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -61,7 +76,7 @@ test('scrolling prints the lily and scrolling back unprints it', async ({
 
   await scrollTo(page, 0.4);
   await expect(main).toHaveAttribute('data-print-stage', 'print');
-  const middle = Number(await layer(page).textContent());
+  const middle = await settledLayer(page);
   expect(middle).toBeGreaterThan(800);
   expect(middle).toBeLessThan(1300);
   await expect(page.locator('[data-print-height]')).toHaveText(

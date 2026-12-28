@@ -202,7 +202,7 @@ const fragmentLight = /* glsl */ `
   {
     // Light that reaches the eye through the resin: from the room behind this point and from each lamp
     // on its far side, less of it and redder the more resin is in the way.
-    vec3 through = vec3(.97, .6 * mix(.8, 1., uCure), .1) * exp(-vec3(.09, .6, 1.2) * thick);
+    vec3 through = vec3(.97, .52 * mix(.8, 1., uCure), .07) * exp(-vec3(.09, .6, 1.2) * thick);
     vec3 behind = vec3(0.);
     #ifdef USE_ENVMAP
       behind += getIBLIrradiance(-geometryNormal) * RECIPROCAL_PI;
@@ -223,7 +223,7 @@ const fragmentLight = /* glsl */ `
         behind += lamp.color * wrap * RECIPROCAL_PI;
       }
     #endif
-    totalEmissiveRadiance += through * behind * open * .5;
+    totalEmissiveRadiance += through * behind * open * .46;
     reflectedLight.indirectDiffuse *= open;
     reflectedLight.indirectSpecular *= mix(1., open, .65);
     // The layer that is curing glows while the light is on.
@@ -302,7 +302,7 @@ export function resin(facts: ResinFacts, layerHeight: number): Resin {
       clearcoat: 1,
       clearcoatRoughness: 0.04,
       // The room's soft boxes would lay a white veil over every petal at full strength.
-      envMapIntensity: 0.55,
+      envMapIntensity: 0.5,
       side: DoubleSide,
     });
     if (breaks) material.defines = { ...material.defines, BREAKS: '' };
