@@ -72,8 +72,8 @@ const SHOTS: Shot[] = [
   { at: ACTS.print, target: [0, 0, 66], around: 24, up: 10, wide: 300, tall: 245 }, // prettier-ignore
   { at: ACTS.rise, target: [4, 0, 78], around: 32, up: 6, wide: 235, tall: 235 }, // prettier-ignore
   { at: ACTS.breakaway, target: [4, 0, 72], around: 38, up: 6, wide: 225, tall: 225 }, // prettier-ignore
-  { at: ACTS.turn, target: [SHOWN.x, SHOWN.y, SHOWN.z + 2], around: 54, up: 17, wide: 112, tall: 104 }, // prettier-ignore
-  { at: 1, target: [SHOWN.x, SHOWN.y, SHOWN.z + 2], around: 48, up: 15, wide: 106, tall: 98 }, // prettier-ignore
+  { at: ACTS.turn, target: [SHOWN.x, SHOWN.y, SHOWN.z - 3], around: 54, up: 17, wide: 114, tall: 112 }, // prettier-ignore
+  { at: 1, target: [SHOWN.x, SHOWN.y, SHOWN.z - 3], around: 48, up: 15, wide: 108, tall: 106 }, // prettier-ignore
 ];
 
 // Bright orange has to stay orange, and a dark cold grey has to stay grey. This is the Khronos neutral
@@ -193,7 +193,7 @@ async function start(root: HTMLElement): Promise<void> {
   const back = new DirectionalLight(0xe8eeff, 3.4);
   const backFrom = new Vector3(0.42, 0.8, 0.42).normalize();
   // The lamp under the vat, as the room sees it: its light has come through orange resin.
-  const under = new PointLight(new Color(1, 0.66, 0.36), 0, 0, 2);
+  const under = new PointLight(new Color(1, 0.6, 0.3), 0, 0, 2);
   under.position.set(0, 0, 3);
   scene.add(key, key.target, back, back.target, under);
 
@@ -277,12 +277,16 @@ async function start(root: HTMLElement): Promise<void> {
     const around = (mix(a.around, b.around) * Math.PI) / 180;
     const up = (mix(a.up, b.up) * Math.PI) / 180;
     const half = Math.tan((FOV * Math.PI) / 360);
-    // On a tall screen the width decides; a little more room there so nothing touches the edge.
+    // On a tall screen the width decides. The lily can then come closer, and everything sits a little
+    // lower, clear of the words at the top.
+    const tall = camera.aspect < 1;
+    const near = tall ? 1 - 0.2 * ease((p - ACTS.breakaway) / (ACTS.turn - ACTS.breakaway)) : 1; // prettier-ignore
     const far = Math.max(
       mix(a.tall, b.tall) / 2 / half,
-      mix(a.wide, b.wide) / 2 / (half * camera.aspect),
+      (mix(a.wide, b.wide) * near) / 2 / (half * camera.aspect),
     );
     spot.set(mix(a.target[0], b.target[0]), mix(a.target[1], b.target[1]), mix(a.target[2], b.target[2])); // prettier-ignore
+    if (tall) spot.z += 0.14 * far * half;
     camera.position.set(
       spot.x + far * Math.sin(around) * Math.cos(up),
       spot.y - far * Math.cos(around) * Math.cos(up),
@@ -315,8 +319,8 @@ async function start(root: HTMLElement): Promise<void> {
     dim.value = fade;
     printer.plate(m.plate);
     printer.root.visible = table.visible = pool.group.visible = scaffold.visible = fade > 0; // prettier-ignore
-    printer.lens.emissiveIntensity = flash * 2.2;
-    under.intensity = flash * fade * 9000;
+    printer.lens.emissiveIntensity = flash * 6;
+    under.intensity = flash * fade * 20000;
 
     // The print.
     const layer = Math.min(total, Math.round(m.grown / layerHeight));

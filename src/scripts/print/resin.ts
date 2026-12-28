@@ -100,7 +100,7 @@ const vertexMove = /* glsl */ `
   #ifdef BREAKS
     transformed = pieceCentre + pieceTurn * (transformed - pieceCentre);
     vec2 away = pieceCentre.xy - uStem;
-    transformed.xy += away / max(length(away), 1e-3) * pieceT * (5. + 12. * pieceH);
+    transformed.xy += away / max(length(away), 1e-3) * pieceT * (12. + 20. * pieceH);
     transformed.z += pieceT * pieceT * ${FALL.toFixed(1)};
   #endif
 `;
@@ -183,7 +183,7 @@ const fragmentColor = (facts: ResinFacts) => /* glsl */ `
   if (isKind(floor(vTag.x * 255. + .5), ${facts.kinds.indexOf('tepal_rim').toFixed(1)})) thick = .3;
   float open = cut ? 1. : mix(.3, 1., vTag.w * vTag.w);
   // Thin resin looks pale, a thick body deep.
-  diffuseColor.rgb = mix(vec3(1., .36, .04), vec3(.7, .1, .006), 1. - exp(-thick * .8)) * .42;
+  diffuseColor.rgb = mix(vec3(1., .42, .05), vec3(.75, .14, .008), 1. - exp(-thick * .8)) * .42;
 `;
 
 const fragmentNormal = /* glsl */ `
@@ -202,7 +202,7 @@ const fragmentLight = /* glsl */ `
   {
     // Light that reaches the eye through the resin: from the room behind this point and from each lamp
     // on its far side, less of it and redder the more resin is in the way.
-    vec3 through = exp(-vec3(.1, 1.9, 5.) * mix(1.5, 1., uCure) * (thick + .4));
+    vec3 through = vec3(.97, .6 * mix(.8, 1., uCure), .1) * exp(-vec3(.09, .6, 1.2) * thick);
     vec3 behind = vec3(0.);
     #ifdef USE_ENVMAP
       behind += getIBLIrradiance(-geometryNormal) * RECIPROCAL_PI;

@@ -86,7 +86,8 @@ const poolFragment = /* glsl */ `
     float lit = textureLod(tMask, uv, 1.5).r * inside;
     float halo = textureLod(tMask, clamp(uv, 0., 1.), 4.5).r + .6 * textureLod(tMask, clamp(uv, 0., 1.), 6.5).r;
     vec3 body = vec3(.05, .011, .0012);
-    vec3 glow = (vec3(1., .36, .05) * (lit * 1.5 + halo * 1.4) + vec3(1., .8, .55) * lit * lit * .7) * uFlash;
+    // Some of the light scatters through the whole pool.
+    vec3 glow = (vec3(1., .36, .05) * (lit * 2.4 + halo * 3.2 + .1) + vec3(1., .8, .55) * lit * lit * 1.2) * uFlash;
     gl_FragColor = vec4((mix(body + glow, mirror, fresnel)) * uDim, 1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -112,7 +113,7 @@ const beamFragment = /* glsl */ `
   void main() {
     // Out of focus near the lens, sharp at the floor.
     float lit = textureLod(tMask, vUv, 4.5 - 3.5 * vLevel).r;
-    gl_FragColor = vec4(vec3(.72, .8, 1.) * lit * uFlash * uDim * .034, 1.);
+    gl_FragColor = vec4(vec3(.72, .8, 1.) * lit * uFlash * uDim * .07, 1.);
     #include <colorspace_fragment>
   }
 `;
@@ -254,13 +255,13 @@ export function vat(layers: Layers, facts: MachineFacts): Vat {
 
   // ---- strands and drops ----------------------------------------------------------------------
   const wet = new MeshPhysicalMaterial({
-    color: new Color(0.6, 0.16, 0.012),
+    color: new Color(0.62, 0.24, 0.025),
     roughness: 0.1,
     metalness: 0,
     clearcoat: 1,
     clearcoatRoughness: 0.03,
     emissive: new Color(1, 0.3, 0.04),
-    emissiveIntensity: 0.12,
+    emissiveIntensity: 0.22,
   });
   const perStrand = 2 * RINGS * SIDES;
   const strandPosition = new Float32Array(STRANDS * perStrand * 3);
@@ -348,7 +349,7 @@ export function vat(layers: Layers, facts: MachineFacts): Vat {
       beamMaterial.uniforms.uFlash!.value = state.flash;
       beamMaterial.uniforms.uDim!.value = state.dim;
       beam.visible = state.flash > 0.002 && state.dim > 0;
-      wet.emissiveIntensity = (0.12 + 0.9 * state.flash) * state.dim;
+      wet.emissiveIntensity = (0.22 + 0.9 * state.flash) * state.dim;
       drawStrands(state);
     },
     drip(x, y, z, now) {
@@ -360,7 +361,7 @@ export function vat(layers: Layers, facts: MachineFacts): Vat {
       for (let k = falling.length - 1; k >= 0; k--) {
         const drop = falling[k]!;
         const age = now - drop.born;
-        let z = drop.z;
+        let z: number;
         let size = drop.size;
         if (age < drop.hang) {
           // Still on the print: it goes where the print goes.
