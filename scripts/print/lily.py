@@ -182,13 +182,17 @@ def blade(name, spec, detail, kinds, vein_count):
     lean = N * np.cos(arc)[..., None] - B * np.sin(arc)[..., None]
 
     # The furrow down the middle, deepest at the claw.
-    furrow = spec["furrow"] * (1 - 0.8 * U) * np.exp(-((x / spec["furrow_width"]) ** 2))
-    # Ruffles: waves that grow toward the margin, with their own rhythm on each side.
+    furrow = spec["furrow"] * spec["furrow_along"](u)[:, None] * np.exp(-((x / spec["furrow_width"]) ** 2))
+    # Ruffles: folds that grow toward the margin, each side with its own rhythm, never evenly spaced.
     wave = np.zeros_like(x)
     for amp, freq, left, right, power in spec["ruffles"]:
         phase = np.where(V < 0, left, right)
-        wave += amp * np.abs(V) ** power * np.sin(TAU * (freq * U + phase))
+        wander = 0.05 * np.sin(TAU * (1.7 * U + 3 * phase)) + 0.025 * np.sin(TAU * (4.3 * U + 7 * phase))
+        wave += amp * np.abs(V) ** power * np.sin(TAU * (freq * (U + wander) + phase))
     wave *= spec["ruffle_along"](u)[:, None]
+    # Pleats: shallow folds that run the length of the blade on either side of the midrib.
+    amp, count, left, right = spec["pleats"]
+    wave += amp * np.sin(TAU * (count * np.abs(V) + np.where(V < 0, left, right))) * smooth(np.abs(V) * 3.5) * smooth((1 - np.abs(V)) * 5) * spec["pleat_along"](u)[:, None]
     # A slow roll of the whole blade from side to side.
     wave += spec["sway"][0] * V * np.sin(TAU * (spec["sway"][1] * U + spec["sway"][2])) * smooth(U * 3)
     mid = centre + B * across[..., None] + N * rise[..., None] + lean * (wave - furrow)[..., None]
@@ -196,17 +200,23 @@ def blade(name, spec, detail, kinds, vein_count):
     normal = grid_normals(mid)
     if np.sum(normal * lean) < 0:
         normal = -normal
+    # Thin at the margin, an even blade inside it, and a thick rib down the middle.
     edge = spec["edge"]
-    body = edge + (spec["thick"](u)[:, None] - edge) * (1 - V**2) ** 1.4
-    keel = spec["keel"] * (1 - U) ** 0.7 * np.exp(-((x / (spec["furrow_width"] * 1.3)) ** 2))
-    lift_in = np.zeros_like(x)
+    # At its root the blade thins to nothing, so it grows out of the stem instead of ending in a cut.
+    margin = smooth((1 - np.abs(V)) * w / spec["margin"]) * smooth(U / spec["root"])
+    body = edge + (spec["blade"](u)[:, None] - edge) * margin
+    body = body + (spec["thick"](u)[:, None] - spec["blade"](u)[:, None]) * np.exp(-((x / spec["rib"]) ** 2)) * margin
+    keel = spec["keel"] * (1 - U) ** 0.7 * np.exp(-((x / (spec["furrow_width"] * 1.3)) ** 2)) * smooth(U / spec["root"])
+    # The furrow's two lips stand up on the inner face.
+    lips = spec["lips"] * spec["furrow_along"](u)[:, None] * np.exp(-(((np.abs(x) - spec["furrow_width"] * 1.7) / (spec["furrow_width"] * 0.8)) ** 2))
+    lift_in = lips
     lift_out = keel
     if detail["relief"]:
         fade = smooth((1 - np.abs(V)) * 6) * smooth(U * 12) * (1 - 0.45 * U)
         ribs = veins(U, V * 0.5 + 0.5, vein_count, spec["seed"]) * fade
         lift_in = lift_in - spec["vein"] * 0.7 * ribs
         lift_out = lift_out + spec["vein"] * ribs
-    part = shell(name, mid, normal, body, lift_in, lift_out, kinds, spec["seed"])
+    part = shell(name, mid, normal, body, lift_in, lift_out, kinds, spec["seed"], rim=0.3)
     part.inner = mid + normal * (body / 2 + lift_in)[..., None]
     part.normal = normal
     part.width = w
@@ -228,36 +238,45 @@ def at_uv(grid, u, v):
 
 
 def papillae(name, petal, count, rng, detail):
-    """Raised spots on the inner face near the throat: low warts further out, small fingers at the base."""
+    """
+    Raised spots on the inner face near the throat. Close to the furrow at the base they are short
+    fingers; further out they flatten into low warts and thin out. Each grows out of the face on a skirt.
+    """
     sides, rings = detail["spot"]
     found = []
     tries = 0
-    while len(found) < count and tries < count * 60:
+    while len(found) < count and tries < count * 80:
         tries += 1
-        u = 0.07 + 0.36 * rng.random() ** 1.5
-        v = (0.14 + 0.72 * rng.random()) * rng.choice([-1, 1])
-        if abs(v) > 0.9 - 0.9 * u:
+        u = 0.05 + 0.4 * rng.random() ** 1.7
+        # Most stand in rows beside the furrow; the rest scatter toward the margin as the blade widens.
+        near = rng.random() < 0.55
+        v = (0.1 + 0.16 * rng.random() if near else 0.2 + (0.25 + 1.3 * u) * rng.random()) * rng.choice([-1, 1])
+        if abs(v) > 0.86:
             continue
         p = at_uv(petal.inner, u, v)
-        if all(np.linalg.norm(p - q) > 0.95 + 1.2 * u for q, *_ in found):
+        if all(np.linalg.norm(p - q) > 0.75 + 1.6 * u for q, *_ in found):
             found.append((p, u, v))
     points, faces, uvs = [], [], []
     for p, u, v in found:
         normal = unit(at_uv(petal.normal, u, v))
-        tall = (1.25 - 2.0 * u) * (0.75 + 0.5 * rng.random())
-        height = max(0.32, tall)
-        radius = (0.3 + 0.16 * rng.random()) * (1.0 if height < 0.7 else 0.82)
+        finger = rng.random() < 1.15 - 5.5 * u
+        height = rng.uniform(0.75, 1.35) * (1 - 1.8 * u) if finger else rng.uniform(0.2, 0.42)
+        radius = rng.uniform(0.24, 0.34) if finger else rng.uniform(0.36, 0.62)
+        oval = rng.uniform(0.75, 1.3)
         side = unit(np.cross(normal, [0.3, 0.5, 0.8]))
         other = np.cross(normal, side)
-        lean = unit(normal + 0.25 * (rng.random() - 0.5) * side + 0.25 * (rng.random() - 0.5) * other)
+        turn = rng.random() * TAU
+        side, other = side * math.cos(turn) + other * math.sin(turn), other * math.cos(turn) - side * math.sin(turn)
+        lean = unit(normal + (0.5 if finger else 0.15) * ((rng.random() - 0.5) * side + (rng.random() - 0.5) * other))
         base = len(points)
         for k in range(rings + 1):
             s = k / (rings + 1)
-            r = radius * (1 - s**2.2) ** 0.6 * (1.25 - 0.25 * smooth(s * 4))
-            centre = p + lean * (height * s) - normal * 0.12 * (k == 0)
+            # A wide skirt at the foot, then a rounded body.
+            r = radius * ((1 - s**2) ** 0.5 * (0.72 if finger else 0.6) + (1 - s) ** 3 * (0.9 if finger else 1.1))
+            centre = p + (normal * (1 - s) + lean * s) * (height * s) - normal * 0.15 * (k == 0)
             for j in range(sides):
                 a = TAU * j / sides
-                points.append(centre + (side * math.cos(a) + other * math.sin(a)) * r)
+                points.append(centre + (side * math.cos(a) * oval + other * math.sin(a) / oval) * r)
                 uvs.append((u, v * 0.5 + 0.5))
         points.append(p + lean * height)
         uvs.append((u, v * 0.5 + 0.5))
@@ -350,7 +369,7 @@ OUT = unit(np.cross([0, 1, 0], AXIS))  # across the flower, toward its low side
 ALONG = np.cross(AXIS, OUT)
 UP = np.array([0.0, 0.0, 1.0])
 
-STEM = [(0, 0, 0), (0.9, 0.5, 13), (-0.5, -0.4, 28), (0.7, 0.2, 40), ORIGIN - AXIS * 9 + [-0.3, 0, 0], ORIGIN - AXIS * 0.5]
+STEM = [(0, 0, 0), (0.9, 0.5, 13), (-0.5, -0.4, 28), (0.7, 0.2, 40), ORIGIN - AXIS * 9 + [-0.3, 0, 0], ORIGIN + AXIS * 1.0]
 
 
 def tepal_spec(rng, k, inner):
@@ -359,50 +378,60 @@ def tepal_spec(rng, k, inner):
     radial = OUT * math.cos(turn) + ALONG * math.sin(turn)
     start = rad(rng.uniform(4, 8) if inner else rng.uniform(9, 13))
     # Petals stand more upright in the throat, so they lie inside the sepals where the two overlap.
-    half = rad(rng.uniform(50, 58) if inner else rng.uniform(64, 72))
-    back = rad(rng.uniform(128, 150) if inner else rng.uniform(150, 178))
-    curl = rad(rng.uniform(25, 60))
+    half = rad(rng.uniform(50, 58) if inner else rng.uniform(63, 70))
+    back = rad(rng.uniform(116, 138) if inner else rng.uniform(124, 150))
+    curl = rad(rng.uniform(6, 30))
     bend, roll = rad(rng.uniform(-11, 11)), rad(rng.uniform(-24, 24))
     length = rng.uniform(43.5, 47) if inner else rng.uniform(45, 49)
     widest = rng.uniform(9.8, 11.2) if inner else rng.uniform(5.9, 6.8)
-    rise, fall = (rng.uniform(0.74, 0.86), rng.uniform(0.62, 0.72)) if inner else (rng.uniform(0.85, 0.98), rng.uniform(0.74, 0.84))
+    rise, fall = (rng.uniform(0.78, 0.9), rng.uniform(0.84, 0.96)) if inner else (rng.uniform(0.88, 1.0), rng.uniform(0.95, 1.08))
     peak = (rise / (rise + fall)) ** rise * (fall / (rise + fall)) ** fall
-    claw = 1.7 if inner else 1.9
-    cup = [rad(rng.uniform(62, 76)), rad(rng.uniform(13, 22) if inner else rng.uniform(22, 32)), rad(rng.uniform(-16, -4))]
-    ruffle = rng.uniform(1.25, 1.8) if inner else rng.uniform(0.5, 0.85)
+    claw = 2.5 if inner else 2.7
+    cup = [rad(rng.uniform(64, 78)), rad(rng.uniform(13, 22) if inner else rng.uniform(22, 32)), rad(rng.uniform(-16, -4))]
+    ruffle = rng.uniform(1.7, 2.4) if inner else rng.uniform(0.6, 1.0)
+    pleat = rng.uniform(0.3, 0.5) if inner else rng.uniform(0.14, 0.24)
     tangent = AXIS * math.cos(start) + radial * math.sin(start)
     normal = -radial * math.cos(start) + AXIS * math.sin(start)
     return dict(
         seed=rng.random(),
-        length=length,
-        at=ORIGIN + radial * (1.3 if inner else 1.9) + AXIS * (0.5 if inner else -0.2),
+        length=length + 1.8,
+        # The claw starts inside the swelling at the top of the stalk, so no cut end shows.
+        at=ORIGIN + radial * (0.9 if inner else 1.3) + AXIS * (-1.6 if inner else -2.2),
         frame=(tangent, normal, np.cross(tangent, normal)),
-        pitch=lambda u: start + (half - start) * smooth(u / 0.5) ** 0.9 + (back - half) * smooth((u - 0.4) / 0.6) ** 1.25 + curl * smooth((u - 0.82) / 0.18),
+        pitch=lambda u: start + (half - start) * smooth(u / 0.5) ** 0.9 + (back - half) * smooth((u - 0.4) / 0.6) ** 1.25 + curl * smooth((u - 0.78) / 0.22),
         yaw=lambda u: bend * u**1.6,
         twist=lambda u: roll * smooth((u - 0.25) / 0.75) ** 1.3,
-        width=lambda u: 0.14 + claw * (1 - u) ** 0.5 * (1 - smooth(u / 0.32)) + widest * u**rise * (1 - u) ** fall / peak,
+        width=lambda u: 0.12 + claw * (1 - u) ** 0.5 * (1 - smooth(u / 0.3)) + widest * u**rise * (1 - u) ** fall / peak,
         cup=lambda u: cup[0] + (cup[1] - cup[0]) * smooth(u / 0.34) + (cup[2] - cup[1]) * smooth((u - 0.5) / 0.5),
-        furrow=rng.uniform(0.5, 0.68),
-        furrow_width=rng.uniform(0.62, 0.8),
+        furrow=rng.uniform(0.85, 1.05),
+        furrow_along=lambda u: 0.06 + 0.94 * (1 - smooth(u / 0.6)) ** 1.3,
+        furrow_width=rng.uniform(0.6, 0.78),
+        lips=rng.uniform(0.24, 0.36),
         keel=rng.uniform(0.42, 0.6),
         ruffles=[
-            (ruffle, rng.uniform(4.4, 6.4), rng.random(), rng.random(), rng.uniform(2.0, 2.8)),
-            (ruffle * rng.uniform(0.3, 0.5), rng.uniform(9.5, 13.5), rng.random(), rng.random(), rng.uniform(2.6, 3.6)),
-            (ruffle * rng.uniform(0.1, 0.2), rng.uniform(19, 27), rng.random(), rng.random(), 4.0),
+            (ruffle, rng.uniform(3.1, 4.5), rng.random(), rng.random(), rng.uniform(1.9, 2.5)),
+            (ruffle * rng.uniform(0.28, 0.42), rng.uniform(6.8, 9.4), rng.random(), rng.random(), rng.uniform(2.6, 3.4)),
         ],
-        ruffle_along=lambda u: smooth((u - 0.14) / 0.3) * (1 - 0.7 * smooth((u - 0.86) / 0.14)),
+        ruffle_along=lambda u: smooth((u - 0.16) / 0.3) * (1 - smooth((u - 0.8) / 0.19)),
+        pleats=(pleat, rng.uniform(1.3, 2.1), rng.random(), rng.random()),
+        pleat_along=lambda u: smooth((u - 0.06) / 0.2) * (1 - smooth((u - 0.5) / 0.4)),
         sway=(rng.uniform(0.3, 0.9), rng.uniform(0.8, 1.5), rng.random()),
-        thick=lambda u: 1.45 - 0.85 * u,
-        edge=0.42,
-        vein=0.055,
+        thick=lambda u: 1.5 - 0.85 * u,
+        blade=lambda u: 0.72 - 0.26 * u,
+        rib=rng.uniform(1.7, 2.2),
+        margin=1.8,
+        root=0.085,
+        edge=0.3,
+        vein=0.085,
     )
 
 
-def leaf_spec(rng, at, tangent, away, length, widest):
-    start = rad(rng.uniform(28, 40))
-    half, back = rad(rng.uniform(58, 76)), rad(rng.uniform(98, 128))
+def leaf_spec(rng, at, tangent, away, length, widest, spread=None):
+    """A leaf: it clasps the stem with a wide base, then arches away and droops a little at the tip."""
+    start = rad(spread[0] if spread else rng.uniform(16, 26))
+    half, back = rad(spread[1] if spread else rng.uniform(56, 74)), rad(spread[2] if spread else rng.uniform(92, 118))
     bend, roll = rad(rng.uniform(-14, 14)), rad(rng.uniform(-30, 30))
-    cup = [rad(rng.uniform(55, 70)), rad(rng.uniform(26, 38)), rad(rng.uniform(8, 18))]
+    cup = [rad(rng.uniform(60, 74)), rad(rng.uniform(26, 38)), rad(rng.uniform(6, 16))]
     t = tangent * math.cos(start) + away * math.sin(start)
     n = -away * math.cos(start) + tangent * math.sin(start)
     return dict(
@@ -411,20 +440,28 @@ def leaf_spec(rng, at, tangent, away, length, widest):
         length=length,
         at=at,
         frame=(t, n, np.cross(t, n)),
-        pitch=lambda u: start + (half - start) * smooth(u / 0.45) + (back - half) * smooth((u - 0.35) / 0.65) ** 1.4,
+        pitch=lambda u: start + (half - start) * smooth(u / 0.4) + (back - half) * smooth((u - 0.35) / 0.65) ** 1.4,
         yaw=lambda u: bend * u**1.5,
         twist=lambda u: roll * smooth((u - 0.2) / 0.8),
-        width=lambda u: 0.12 + 1.5 * (1 - u) ** 0.6 * (1 - smooth(u / 0.25)) + widest * u**0.62 * (1 - u) ** 0.92 / 0.513,
-        cup=lambda u: cup[0] + (cup[1] - cup[0]) * smooth(u / 0.3) + (cup[2] - cup[1]) * smooth((u - 0.4) / 0.6),
-        furrow=rng.uniform(0.3, 0.42),
-        furrow_width=rng.uniform(0.5, 0.62),
-        keel=rng.uniform(0.4, 0.55),
-        ruffles=[(rng.uniform(0.22, 0.4), rng.uniform(1.8, 3.2), rng.random(), rng.random(), 2.0)],
-        ruffle_along=lambda u: smooth((u - 0.1) / 0.3),
+        width=lambda u: 0.1 + 1.9 * (1 - u) ** 0.6 * (1 - smooth(u / 0.22)) + widest * u**0.62 * (1 - u) ** 1.05 / 0.487,
+        cup=lambda u: cup[0] + (cup[1] - cup[0]) * smooth(u / 0.26) + (cup[2] - cup[1]) * smooth((u - 0.4) / 0.6),
+        furrow=rng.uniform(0.42, 0.55),
+        furrow_along=lambda u: 1 - 0.75 * u,
+        furrow_width=rng.uniform(0.42, 0.52),
+        lips=0.0,
+        keel=rng.uniform(0.45, 0.6),
+        ruffles=[(rng.uniform(0.25, 0.45), rng.uniform(1.6, 2.8), rng.random(), rng.random(), 2.0)],
+        ruffle_along=lambda u: smooth((u - 0.1) / 0.3) * (1 - smooth((u - 0.85) / 0.15)),
+        pleats=(rng.uniform(0.1, 0.18), rng.uniform(1.0, 1.6), rng.random(), rng.random()),
+        pleat_along=lambda u: smooth((u - 0.08) / 0.2) * (1 - smooth((u - 0.6) / 0.35)),
         sway=(rng.uniform(0.2, 0.5), rng.uniform(0.6, 1.1), rng.random()),
-        thick=lambda u: 1.15 - 0.6 * u,
-        edge=0.42,
-        vein=0.05,
+        thick=lambda u: 1.2 - 0.65 * u,
+        blade=lambda u: 0.62 - 0.2 * u,
+        rib=1.1,
+        margin=1.4,
+        root=0.05,
+        edge=0.3,
+        vein=0.09,
     )
 
 
@@ -434,68 +471,85 @@ def stem_at(path, z):
 
 
 def anther(name, at, along, face, detail, rng):
-    """An anther: two long lobes of pollen with a groove between them, held at its middle."""
-    length, wide, deep = rng.uniform(6.6, 8.2), rng.uniform(0.95, 1.15), rng.uniform(0.7, 0.85)
+    """
+    An anther: two long sacs of pollen side by side, a deep groove between them on the open face and a
+    shallower one on the back where the filament holds it at the middle. It tapers to both ends.
+    """
+    length, wide, deep = rng.uniform(6.8, 8.4), rng.uniform(1.0, 1.2), rng.uniform(0.62, 0.76)
     count = count_for(length, detail, 14) * 2
     s = np.linspace(-1, 1, count)
-    bow = rng.uniform(0.25, 0.6)
+    bow = rng.uniform(0.3, 0.7)
     side = unit(np.cross(along, face))
-    path = at + along[None] * (s * length / 2)[:, None] + face[None] * (bow * (s**2 - 0.25))[:, None] + face * deep * 0.8
-    around = detail["around"] + 8
+    path = at + along[None] * (s * length / 2)[:, None] + face[None] * (bow * (s**2 - 0.2))[:, None] + face * deep * 0.75
+    around = detail["around"] + 12
     angle = TAU * np.arange(around) / around
-    body = (1 - np.abs(s) ** 2.6) ** 0.5
-    groove = 1 - 0.3 * np.exp(-(((angle - math.pi / 2 + math.pi) % TAU - math.pi) / 0.42) ** 2) - 0.16 * np.exp(-(((angle + math.pi / 2 + math.pi) % TAU - math.pi) / 0.34) ** 2)
-    radius = np.maximum(body[:, None], 0.08) * groove[None, :]
+    body = (1 - np.abs(s) ** 2.1) ** 0.72 * (1 + 0.06 * np.sin(s * 2.3 + bow * 9))
+
+    def dent(at, width):
+        return np.exp(-((((angle - at + math.pi) % TAU - math.pi) / width) ** 2))
+
+    groove = 1 - 0.46 * dent(math.pi / 2, 0.3) - 0.26 * dent(-math.pi / 2, 0.36) + 0.07 * dent(0, 0.7) + 0.07 * dent(math.pi, 0.7)
+    radius = np.maximum(body[:, None], 0.06) * groove[None, :]
     seed = rng.random()
     if detail["relief"]:
         u, v = np.meshgrid(np.linspace(0, 1, count), np.arange(around) / around, indexing="ij")
-        radius = radius * (1 + 0.07 * pollen(u, v, seed))
+        radius = radius * (1 + 0.13 * pollen(u, v, seed) * np.minimum(body[:, None] * 2, 1))
     return tube(name, path, radius, around, KIND["anther"], seed, start=side, squash=(wide, deep))
 
 
 def stigma(name, at, axis, detail, rng):
-    """Three swollen lobes around a small hollow, wider than the style that carries them."""
-    around, rings = detail["around"] * 2, max(8, detail["around"])
+    """Three swollen lobes, each split by a shallow cleft that runs to a hollow in the middle."""
+    around, rings = detail["around"] * 3, max(10, detail["around"] + 4)
     side = unit(np.cross(axis, [0.2, 1, 0.1]))
     other = np.cross(axis, side)
     turn = rng.random() * TAU
     points, uvs = [], []
     for k in range(rings + 1):
-        lat = math.pi * k / rings  # 0 at the top
+        lat = math.pi * (k / rings) ** 0.85 * 0.9  # 0 at the top; the underside runs into the style
         for j in range(around):
             a = TAU * j / around
-            lobes = 1 + 0.26 * math.cos(3 * a + turn) * math.sin(lat) ** 1.5
-            r = 1.55 * lobes
-            dimple = 0.5 * math.exp(-((lat / 0.5) ** 2))
-            radial = math.sin(lat) * r
-            height = math.cos(lat) * 1.2 * (1 + 0.12 * math.cos(3 * a + turn)) - dimple + 0.5
-            points.append(at + (side * math.cos(a) + other * math.sin(a)) * radial + axis * height)
+            lobe = math.cos(3 * a + turn)
+            swell = 1 + 0.3 * lobe * math.sin(lat) ** 1.2
+            cleft = 0.5 + 0.5 * lobe
+            radial = math.sin(lat) * 1.5 * swell + 0.5 * smooth((lat - 2.0) / 0.8)
+            height = math.cos(lat) * 1.05 * (1 + 0.16 * lobe) - 0.55 * math.exp(-((lat / 0.45) ** 2)) - 0.22 * cleft**6 * math.exp(-(((lat - 0.7) / 0.6) ** 2))
+            if detail["relief"]:
+                radial *= 1 + 0.035 * math.sin(19 * a + 5 * lat) * math.sin(13 * lat + 2 * a) * math.sin(lat)
+            points.append(at + (side * math.cos(a) + other * math.sin(a)) * radial + axis * (height + 0.75))
             uvs.append((k / rings, j / around))
     return Part(name, np.array(points), grid_faces(rings + 1, around, wrap=True), np.array(uvs), KIND["stigma"], rng.random())
 
 
 def bud(name, base, axis, detail, rng):
-    """A closed bud: three sepals edge to edge, a ridge down each and a seam between them."""
-    length = 27.0
+    """A closed bud: three sepals edge to edge, a ridge down each and a seam where two meet."""
+    length = 28.0
     count = count_for(length, detail, 24) * 2
     s = np.linspace(0, 1, count)
     lean = unit(np.cross(axis, [0, 1, 0]))
-    path = base + axis[None] * (s * length)[:, None] + lean[None] * (1.6 * np.sin(s * math.pi * 0.9) * s)[:, None]
+    path = base + axis[None] * (s * length)[:, None] + lean[None] * (1.9 * np.sin(s * math.pi * 0.9) * s)[:, None]
     around = detail["around"] * 3
     angle = TAU * np.arange(around) / around
-    body = 1.45 + 3.15 * np.sin(math.pi * np.clip(s, 0, 1) ** 0.82) ** 0.85 * (1 - 0.25 * s)
-    body = body * (1 - smooth((s - 0.93) / 0.07) * 0.82)
-    third = ((angle[None, :] * 3 / TAU + 0.5 + 0.12 * s[:, None]) % 1) - 0.5  # 0 on a ridge, ±0.5 on a seam
-    ridge = 0.075 * np.exp(-((third / 0.07) ** 2)) + 0.05 * np.cos(TAU * third)
-    seam = -0.11 * np.exp(-(((np.abs(third) - 0.5) / 0.035) ** 2))
-    grow = smooth(s * 6)[:, None]
-    radius = body[:, None] * (1 + (ridge + seam) * grow)
+    # Slim where it leaves the stalk, widest past the middle, closing to a blunt point.
+    body = 1.5 + 3.3 * np.sin(math.pi * s**0.86) ** 1.3 * (1 - 0.2 * s)
+    body = body * np.sqrt(np.maximum(1 - np.clip((s - 0.86) / 0.14, 0, 1) ** 2.4, 0.004))
+    third = ((angle[None, :] * 3 / TAU + 0.5 + 0.2 * s[:, None] + 0.04 * np.sin(5 * s[:, None])) % 1) - 0.5  # 0 on a ridge, ±0.5 on a seam
+    ridge = 0.07 * np.exp(-((third / 0.06) ** 2)) + 0.055 * np.cos(TAU * third) + 0.02 * np.exp(-(((np.abs(third) - 0.22) / 0.05) ** 2))
+    seam = -(0.09 + 0.1 * s[:, None] ** 3) * np.exp(-(((np.abs(third) - 0.5) / 0.035) ** 2))
+    grow = smooth(s * 5)[:, None]
+    lopsided = 1 + 0.035 * np.cos(angle[None, :] + 1.3 + 2 * s[:, None])
+    radius = body[:, None] * (1 + (ridge + seam) * grow) * lopsided
     if detail["relief"]:
         u, v = np.meshgrid(s, np.arange(around) / around, indexing="ij")
-        radius = radius + 0.035 * veins(u, (third + 0.5), 9, 0.37) * grow
+        radius = radius + 0.04 * veins(u, (third + 0.5), 9, 0.37) * grow * np.minimum(body[:, None] / 3, 1)
     part = tube(name, path, radius, around, KIND["bud"], rng.random(), start=lean)
     part.tip = path[-1]
     return part
+
+
+LEAVES = [(4.5, 42, 4.6), (10.5, 40, 4.4), (17, 37, 4.2), (23.5, 34, 3.9), (29.5, 30, 3.6)]  # height, length, half width
+BRANCH = 37.5  # where the bud's stalk leaves the stem
+BUD_AXIS = unit([-0.3, 0.16, 0.94])
+BUD_BASE = np.array([-10.5, 5.6, 53.0])
 
 
 def build(level="web", seed=11):
@@ -503,13 +557,17 @@ def build(level="web", seed=11):
     detail = DETAIL[level]
     parts = []
 
-    # Stem and the stalk under the flower, swelling where the tepals sit.
+    # The stem, a little thicker at each node where a leaf or the bud's stalk leaves it. Under the flower
+    # it widens into the swelling the tepals grow from.
     stem = spline(STEM, count_for(64, detail) * 2)
     s = np.linspace(0, 1, len(stem))
-    radius = 1.8 - 0.45 * s + 0.95 * smooth((s - 0.94) / 0.06) + 0.25 * np.exp(-((s - 0.0) / 0.03) ** 2)
+    radius = 1.8 - 0.5 * s + 0.2 * np.exp(-((s / 0.03) ** 2))
+    for z in [leaf[0] for leaf in LEAVES] + [BRANCH - 2, BRANCH]:
+        radius += 0.2 * np.exp(-(((stem[:, 2] - z) / 1.5) ** 2))
+    radius += 1.75 * smooth((s - 0.87) / 0.1) ** 1.5 * (1 - 0.5 * smooth((s - 0.975) / 0.025))
     around = detail["around"] + 8
     angle = TAU * np.arange(around) / around
-    ribs = 1 + 0.035 * np.cos(6 * angle[None, :] + 4 * s[:, None]) * (1 - smooth((s[:, None] - 0.9) / 0.1))
+    ribs = 1 + 0.03 * np.cos(6 * angle[None, :] + 4 * s[:, None]) * (1 - smooth((s[:, None] - 0.85) / 0.1))
     parts.append(tube("stem", stem, radius[:, None] * ribs, around, KIND["stem"], 0.2))
 
     # Tepals: the sepals first, the petals inside them.
@@ -519,9 +577,10 @@ def build(level="web", seed=11):
             spec = tepal_spec(dice(name, seed), k, inner)
             tepal = blade(name, spec, detail, (KIND["tepal_in"], KIND["tepal_out"], KIND["tepal_rim"]), 11 if inner else 7)
             parts.append(tepal)
-            parts.append(papillae(f"{name}-spots", tepal, 46 if inner else 24, dice(name + "-spots", seed), detail))
+            parts.append(papillae(f"{name}-spots", tepal, 64 if inner else 34, dice(name + "-spots", seed), detail))
 
-    # The pistil: ovary, style, stigma. The style rises a little toward the sky, as on a leaning flower.
+    # The pistil: ovary, style, stigma. The style rises a little toward the sky, as on a leaning flower,
+    # and widens into the stigma.
     ovary_top = ORIGIN + AXIS * 8.2
     ovary = np.linspace(ORIGIN - AXIS * 0.6, ovary_top, count_for(9, detail, 10) * 2)
     s = np.linspace(0, 1, len(ovary))
@@ -534,10 +593,11 @@ def build(level="web", seed=11):
     style_tip = ovary_top + AXIS * 29.0 + lift * 5.5
     style = spline([ovary_top - AXIS * 0.8, ovary_top + AXIS * 9 + lift * 0.3, ovary_top + AXIS * 20 + lift * 2.4, style_tip], count_for(30, detail) * 2)
     s = np.linspace(0, 1, len(style))
-    parts.append(tube("style", style, 0.62 + 0.1 * s + 0.35 * smooth((s - 0.9) / 0.1), detail["around"] + 4, KIND["style"], 0.6))
-    parts.append(stigma("stigma", style_tip - unit(style[-1] - style[-2]) * 0.4, unit(style[-1] - style[-2]), detail, dice("stigma", seed)))
+    parts.append(tube("style", style, 0.5 + 0.14 * s + 0.5 * smooth((s - 0.86) / 0.14) ** 1.5, detail["around"] + 4, KIND["style"], 0.6))
+    end = unit(style[-1] - style[-2])
+    parts.append(stigma("stigma", style_tip - end * 0.5, end, detail, dice("stigma", seed)))
 
-    # Six stamens, one before each tepal.
+    # Six stamens, one before each tepal. A filament thins to a thread where it holds its anther.
     for k in range(6):
         rng = dice(f"stamen-{k}", seed)
         turn = rad(90 + 60 * k + rng.uniform(-9, 9))
@@ -549,34 +609,34 @@ def build(level="web", seed=11):
             knots.append(foot + AXIS * reach * f + radial * spread * f**1.9 + lift * (3.2 * f**2.2) + ALONG * rng.uniform(-0.5, 0.5) * f)
         path = spline(knots, count_for(reach, detail) * 2)
         s = np.linspace(0, 1, len(path))
-        parts.append(tube(f"filament-{k}", path, 0.56 - 0.2 * s, detail["around"], KIND["filament"], rng.random()))
+        parts.append(tube(f"filament-{k}", path, 0.6 - 0.26 * s - 0.14 * smooth((s - 0.82) / 0.18), detail["around"], KIND["filament"], rng.random(), squash=(1.12, 0.88)))
         end = unit(path[-1] - path[-3])
         # An anther lies across its filament and tips whichever way it was last knocked.
         across = unit(np.cross(end, radial) + end * rng.uniform(-0.55, 0.55) + radial * rng.uniform(-0.45, 0.45))
         face = unit(np.cross(across, np.cross(end, across)) * -1)
-        parts.append(anther(f"anther-{k}", path[-1] - end * 0.15, across, -face, detail, rng))
+        parts.append(anther(f"anther-{k}", path[-1] - end * 0.1, across, -face, detail, rng))
 
-    # Leaves up the stem, a third of a turn and a little more apart, shorter toward the top.
+    # Leaves up the stem, a little more than a third of a turn apart, shorter toward the top.
     rng = dice("leaves", seed)
     turn = rng.random() * TAU
-    for k, (z, length, widest) in enumerate([(6.5, 41, 4.5), (14.5, 39, 4.3), (23, 35, 4.0), (30.5, 31, 3.7), (37.5, 22, 3.0)]):
+    for k, (z, length, widest) in enumerate(LEAVES):
         at, tangent = stem_at(stem, z)
         turn += rad(137.5) + rng.uniform(-0.2, 0.2)
-        if k == 4:
-            turn = rad(152)  # the bract under the bud's stalk
-        away = unit(np.array([math.cos(turn), math.sin(turn), 0]) - tangent * tangent[2] * 0)
+        away = unit(np.array([math.cos(turn), math.sin(turn), 0]))
         away = unit(away - tangent * np.dot(away, tangent))
-        spec = leaf_spec(rng, at + away * 1.0, tangent, away, length, widest)
-        parts.append(blade(f"leaf-{k}", spec, detail, (KIND["leaf_in"], KIND["leaf_out"], KIND["tepal_rim"]), 4))
+        spec = leaf_spec(rng, at + away * 0.7 - tangent * 0.8, tangent, away, length, widest)
+        parts.append(blade(f"leaf-{k}", spec, detail, (KIND["leaf_in"], KIND["leaf_out"], KIND["tepal_rim"]), 5))
 
-    # The bud on its own stalk.
-    at, tangent = stem_at(stem, 38.5)
-    bud_axis = unit([-0.3, 0.16, 0.94])
-    bud_base = np.array([-10.5, 5.6, 53.5])
-    stalk = spline([at, at + [-3.2, 1.7, 3.4], bud_base - bud_axis * 6.5 + [-0.6, 0.3, 0], bud_base + bud_axis * 0.8], count_for(22, detail) * 2)
+    # The bud's stalk grows from the angle between the stem and a small leaf that spreads wide below it.
+    at, tangent = stem_at(stem, BRANCH)
+    toward = unit([BUD_BASE[0] - at[0], BUD_BASE[1] - at[1], 0])
+    below, below_tangent = stem_at(stem, BRANCH - 2.2)
+    spec = leaf_spec(rng, below + toward * 0.7 - below_tangent * 0.6, below_tangent, toward, 25, 3.2, spread=(46, 74, 102))
+    parts.append(blade("leaf-bract", spec, detail, (KIND["leaf_in"], KIND["leaf_out"], KIND["tepal_rim"]), 5))
+    stalk = spline([at - toward * 0.3, at + toward * 2.2 + UP * 4.2, BUD_BASE - BUD_AXIS * 6.5 + toward * 0.4, BUD_BASE + BUD_AXIS * 0.8], count_for(22, detail) * 2)
     s = np.linspace(0, 1, len(stalk))
-    parts.append(tube("bud-stalk", stalk, 1.25 - 0.2 * s + 0.5 * smooth((s - 0.88) / 0.12), detail["around"] + 4, KIND["stem"], 0.8))
-    parts.append(bud("bud", bud_base, bud_axis, detail, dice("bud", seed)))
+    parts.append(tube("bud-stalk", stalk, 1.2 - 0.2 * s + 0.45 * (1 - smooth(s / 0.12)) + 0.72 * smooth((s - 0.84) / 0.16), detail["around"] + 4, KIND["stem"], 0.8))
+    parts.append(bud("bud", BUD_BASE, BUD_AXIS, detail, dice("bud", seed)))
     return parts
 
 
