@@ -209,7 +209,7 @@ const ports: {
         </p>
       </div>
 
-      <div class="take" data-for="cross">
+      <div class="take" data-for="cross" hidden>
         <div class="scenes" data-cases>
           <div class="scene" data-scene="abc" data-on>
             <div class="case">
@@ -312,7 +312,7 @@ const ports: {
         </div>
       </div>
 
-      <div class="take" data-for="next">
+      <div class="take" data-for="next" hidden>
         <div class="scenes" data-tickets>
           {tickets.map(({ says, decided, team, asks }, i) => (
             <div class="scene" data-scene={i} data-on={i === 0}>
@@ -345,7 +345,7 @@ const ports: {
           </button>
         </p>
       </div>
-      <div class="take" data-for="cross next">
+      <div class="take" data-for="cross next" hidden>
         <p class="sr-only" role="status" data-heard></p>
       </div>
     </section>
@@ -363,7 +363,7 @@ const ports: {
           </a>
         </p>
       </div>
-      <div class="take" data-for="push">
+      <div class="take" data-for="push" hidden>
         <button
           type="button"
           class="reach"
@@ -371,7 +371,7 @@ const ports: {
           aria-label="Push the next one in"
         ></button>
       </div>
-      <div class="take" data-for="peek">
+      <div class="take" data-for="peek" hidden>
         <button
           type="button"
           class="reach"
@@ -379,7 +379,7 @@ const ports: {
           aria-label="Pat the next one"
         ></button>
       </div>
-      <div class="take" data-for="push peek">
+      <div class="take" data-for="push peek" hidden>
         <p class="sr-only" role="status" data-status></p>
       </div>
     </section>
@@ -428,7 +428,7 @@ const ports: {
           </a>
         </p>
       </div>
-      <div class="take" data-for="chessie">
+      <div class="take" data-for="chessie" hidden>
         <button
           type="button"
           class="reach"
@@ -436,7 +436,7 @@ const ports: {
           aria-label="Call Chessie"
         ></button>
       </div>
-      <div class="take" data-for="sail">
+      <div class="take" data-for="sail" hidden>
         <button
           type="button"
           class="reach"

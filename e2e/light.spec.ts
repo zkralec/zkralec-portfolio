@@ -304,6 +304,14 @@ async function openTest(page: Page) {
   await open(page);
   await jumpTo(page, 'sprint');
   await expectBuilt(page, 'sprint');
+  // With reduced motion it's built from the start, but the light is only there a frame after the jump. A
+  // press before that doesn't count.
+  await page.evaluate(
+    () =>
+      new Promise((there) =>
+        requestAnimationFrame(() => requestAnimationFrame(there)),
+      ),
+  );
 }
 const aTime = /^\d\.\d{3} seconds$/;
 
