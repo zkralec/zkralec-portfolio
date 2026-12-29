@@ -9,6 +9,7 @@ const pages = [
   '/',
   ...caseStudies.map((slug) => `/work/${slug}/`),
   '/styleguide/',
+  '/lab/light/',
 ];
 const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
 const tokens = readTokens(tokensCss);
@@ -232,7 +233,7 @@ function prose(page: Page) {
   });
 }
 
-for (const path of pages) {
+for (const path of pages)
   test(`${path} uses curly quotes and SVG arrows`, async ({ page }) => {
     await page.goto(path);
     const text = await prose(page);
@@ -241,6 +242,8 @@ for (const path of pages) {
     expect(text.match(/.{0,20}[←→↑↓↗↘].{0,20}/g) ?? []).toEqual([]);
   });
 
+// /lab/light gives years only, so it has no dates to format.
+for (const path of pages.filter((path) => path !== '/lab/light/'))
   test(`${path} formats every date from its data`, async ({ page }) => {
     await page.goto(path);
     const dates = await page.locator('time[datetime]').evaluateAll((times) =>
@@ -262,7 +265,6 @@ for (const path of pages) {
       );
     }
   });
-}
 
 for (const path of pages.filter((path) => path !== '/styleguide/'))
   test(`${path} avoids the template patterns from the design review`, async ({

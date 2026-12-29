@@ -1,0 +1,579 @@
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import sharp from 'sharp';
+
+// /lab/light: one point of light builds the page, piece by piece, as the visitor comes to each. A
+// piece's section says how far it is in `data-state`: "building", "built", or nothing at first.
+const path = '/lab/light/';
+const pieces = [
+  'name',
+  'artata',
+  'triage',
+  'sprint',
+  'cmmc',
+  'bay',
+  'experience',
+  'more',
+  'contact',
+];
+const github = 'https://github.com/zkralec';
+/** Each project's one link: to its case study, or to the App Store. */
+const projects = [
+  ['artata', 'How it works (Artata)', '/work/artata/'],
+  ['triage', 'How it works (Ticket Triage)', '/work/ticket-triage/'],
+  [
+    'sprint',
+    'App Store (Sprint Start Pro)',
+    'https://apps.apple.com/us/app/sprint-start-pro/id6760863199',
+  ],
+  ['cmmc', 'How it works (CMMC audit program)', '/work/cmmc-audit/'],
+  [
+    'bay',
+    'How it works (Chesapeake Community Connect)',
+    '/work/chesapeake-community-connect/',
+  ],
+] as const;
+/** The menu: each link's section, and the piece that starts there. */
+const menuLinks = [
+  ['Work', 'work', 'artata'],
+  ['Experience', 'experience', 'experience'],
+  ['Contact', 'contact', 'contact'],
+] as const;
+
+const piece = (page: Page, name: string) =>
+  page.locator(`[data-piece='${name}']`);
+const menu = (page: Page) => page.getByRole('navigation', { name: 'Primary' });
+const track = (page: Page) =>
+  page.getByRole('button', { name: 'Reaction test' });
+const time = (page: Page) => page.getByRole('status');
+const scrolled = (page: Page) => page.evaluate(() => scrollY);
+
+/** Opens the page, once the light has taken over from the HTML. */
+async function open(page: Page) {
+  await page.goto(path);
+  await expect(page.locator('html')).toHaveAttribute('data-light', 'on');
+}
+/** Puts a spot in the page at the top of the screen, at once. */
+const jump = (page: Page, to: number) =>
+  page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), to);
+const topOf = (section: Locator) =>
+  section.evaluate((element) => element.getBoundingClientRect().top + scrollY);
+const jumpTo = async (page: Page, name: string) =>
+  jump(page, await topOf(piece(page, name)));
+const expectBuilt = (page: Page, name: string) =>
+  expect(piece(page, name)).toHaveAttribute('data-state', 'built', {
+    timeout: 10_000,
+  });
+
+test.describe('links', () => {
+  test('every project has one link, and each leads somewhere', async ({
+    page,
+    request,
+  }) => {
+    await page.goto(path);
+    for (const [name, label, href] of projects) {
+      const link = piece(page, name).getByRole('link');
+      await expect(link).toHaveCount(1);
+      await expect(link).toHaveAccessibleName(label);
+      await expect(link).toHaveAttribute('href', href);
+      if (href.startsWith('/'))
+        expect((await request.get(href)).status(), href).toBe(200);
+    }
+  });
+
+  test('more work lists titles, and links those with somewhere to go', async ({
+    page,
+  }) => {
+    await page.goto(path);
+    const more = piece(page, 'more');
+    await expect(more.getByRole('listitem')).toHaveText([
+      'Knowledge Base Review Automation',
+      'Infrastructure & Endpoint Automation',
+      'personal-dot',
+      'AI Interview Simulator',
+      'Everything else on GitHub',
+    ]);
+    const links = await more
+      .getByRole('link')
+      .evaluateAll((all) => all.map((link) => link.getAttribute('href')));
+    expect(links).toEqual([
+      `${github}/personal-dot`,
+      `${github}/ai-interview-simulator`,
+      github,
+    ]);
+  });
+
+  test('contact has the email, GitHub, LinkedIn and the résumé', async ({
+    page,
+    request,
+  }) => {
+    await page.goto(path);
+    const contact = piece(page, 'contact');
+    for (const [name, href] of [
+      ['zkralec@icloud.com', 'mailto:zkralec@icloud.com'],
+      ['GitHub', github],
+      ['LinkedIn', /^https:\/\/www\.linkedin\.com\/in\//],
+      ['Résumé', '/Zachary-Kralec-Resume.pdf'],
+    ] as const)
+      await expect(
+        contact.getByRole('link', { name, exact: true }),
+      ).toHaveAttribute('href', href);
+    await expect(contact.getByRole('link', { name: 'Résumé' })).toHaveAttribute(
+      'download',
+      'Zachary-Kralec-Resume.pdf',
+    );
+    const resume = await request.get('/Zachary-Kralec-Resume.pdf');
+    expect(resume.headers()['content-type']).toContain('application/pdf');
+  });
+
+  test('links off the site open a new tab and are protected', async ({
+    page,
+  }) => {
+    await page.goto(path);
+    const outside = page.locator('main a[href^="https:"]');
+    await expect(outside).toHaveCount(6);
+    for (const link of await outside.all()) {
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', 'noreferrer');
+    }
+  });
+
+  test('the light becomes the underline of the link with the focus', async ({
+    page,
+  }) => {
+    await open(page);
+    /** How bright the line under a link's words is, at its darkest: 0 to 255. */
+    const underline = async (link: Locator) => {
+      const { x, y, width, height } = await link.evaluate((element) => {
+        const words = document.createRange();
+        words.selectNodeContents(element.firstChild!);
+        return words.getBoundingClientRect().toJSON() as DOMRect;
+      });
+      const { data, info } = await sharp(
+        // A little in from both ends, and from the letters' lower half down.
+        await page.screenshot({
+          clip: {
+            x: x + 4,
+            y: y + height * 0.6,
+            width: width - 8,
+            height: height * 0.6,
+          },
+        }),
+      )
+        .greyscale()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      let darkest = 255;
+      for (let column = 0; column < info.width; column++) {
+        let brightest = 0;
+        for (let row = 0; row < info.height; row++)
+          brightest = Math.max(
+            brightest,
+            data[(row * info.width + column) * info.channels],
+          );
+        darkest = Math.min(darkest, brightest);
+      }
+      return darkest;
+    };
+    // The email's comes by itself, once the page has come to its end.
+    await jumpTo(page, 'contact');
+    await expectBuilt(page, 'contact');
+    const contact = piece(page, 'contact');
+    const email = contact.getByRole('link', { name: 'zkralec@icloud.com' });
+    await expect.poll(() => underline(email)).toBeGreaterThan(230);
+
+    const linkedIn = contact.getByRole('link', { name: 'LinkedIn' });
+    expect(await underline(linkedIn)).toBeLessThan(200);
+    await linkedIn.focus();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(linkedIn).toBeFocused();
+    await expect.poll(() => underline(linkedIn)).toBeGreaterThan(230);
+    expect(await underline(email)).toBeLessThan(230);
+  });
+
+  test('tabbing to a link brings its whole piece on screen and builds it', async ({
+    page,
+  }) => {
+    test.slow();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await open(page);
+    await menu(page).getByRole('link', { name: 'Contact' }).focus();
+    for (const [name, label] of projects) {
+      await page.keyboard.press('Tab');
+      // The reaction test is a stop of its own, after the App Store link.
+      if (name === 'cmmc') await page.keyboard.press('Tab');
+      await expect(page.getByRole('link', { name: label })).toBeFocused();
+      await expectBuilt(page, name);
+      const { top, bottom } = await piece(page, name).evaluate((section) => {
+        const box = section.getBoundingClientRect();
+        return { top: box.top, bottom: box.bottom - innerHeight };
+      });
+      expect(Math.abs(top), `${name}'s top`).toBeLessThan(80);
+      expect(Math.abs(bottom), `${name}'s bottom`).toBeLessThan(80);
+    }
+  });
+});
+
+test.describe('menu', () => {
+  for (const width of [390, 1440]) {
+    test(`each link goes to its section, which the light then builds, at ${width}px`, async ({
+      page,
+    }) => {
+      test.slow();
+      await page.setViewportSize({ width, height: 844 });
+      await open(page);
+      await expect(menu(page).getByRole('link')).toHaveText(
+        menuLinks.map(([label]) => label),
+      );
+      for (const [label, id, name] of menuLinks) {
+        await jump(page, 0);
+        await menu(page).getByRole('link', { name: label }).click();
+        await expect(page).toHaveURL(new RegExp(`#${id}$`));
+        const section = page.locator(`#${id}`);
+        await expect(section).toBeFocused();
+        await expect
+          .poll(async () =>
+            Math.round((await topOf(section)) - (await scrolled(page))),
+          )
+          .toBe(0);
+        await expectBuilt(page, name);
+      }
+    });
+  }
+
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+
+    for (const width of [390, 1440]) {
+      test(`each link shows and goes to its section at ${width}px`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 844 });
+        for (const [label, id] of menuLinks) {
+          await page.goto(path);
+          const link = menu(page).getByRole('link', { name: label });
+          await expect(link).toBeVisible();
+          await expect(link).toBeInViewport();
+          await link.click();
+          await expect(page).toHaveURL(new RegExp(`#${id}$`));
+          await expect(page.locator(`#${id}`)).toBeFocused();
+          await expect(page.locator(`#${id}`).locator('h2')).toBeInViewport();
+        }
+      });
+    }
+  });
+});
+
+/** The light's flash is a line across the whole page. This tells when one is on the canvas. */
+type Watched = Window & { flash: () => Promise<void> };
+async function watchFlash(page: Page) {
+  await page.addInitScript(() => {
+    const waiting: (() => void)[] = [];
+    const next = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (draw) =>
+      next((now) => {
+        draw(now);
+        if (waiting.length === 0) return;
+        const canvas = document.querySelector('canvas')!;
+        const gl = canvas.getContext('webgl2')!;
+        // Near the left edge, where there's nothing else.
+        const column = new Uint8Array(canvas.height * 4);
+        gl.readPixels(
+          3,
+          0,
+          1,
+          canvas.height,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          column,
+        );
+        if (column.some((value, i) => i % 4 !== 3 && value > 160))
+          for (const done of waiting.splice(0)) done();
+      });
+    Object.assign(window, {
+      flash: () => new Promise<void>((resolve) => waiting.push(resolve)),
+    });
+  });
+}
+const flash = (page: Page) =>
+  page.evaluate(() => (window as unknown as Watched).flash());
+
+/** Opens the page at the reaction test, with the light there and waiting. */
+async function openTest(page: Page) {
+  await watchFlash(page);
+  await open(page);
+  await jumpTo(page, 'sprint');
+  await expectBuilt(page, 'sprint');
+}
+const aTime = /^\d\.\d{3} seconds$/;
+
+test.describe('reaction test', () => {
+  test('hold the space bar, wait for the flash, let go', async ({ page }) => {
+    await openTest(page);
+    const at = await scrolled(page);
+    await track(page).focus();
+    await page.keyboard.down('Space');
+    await flash(page);
+    await page.waitForTimeout(150);
+    await page.keyboard.up('Space');
+    await expect(time(page)).toHaveText(aTime);
+    // It's the test's own key now, so the page stays where it is.
+    expect(await scrolled(page)).toBe(at);
+  });
+
+  test('hold the mouse, wait for the flash, let go', async ({ page }) => {
+    await openTest(page);
+    const { width, height } = page.viewportSize()!;
+    await page.mouse.move(width / 2, height / 2);
+    await page.mouse.down();
+    await flash(page);
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+    await expect(time(page)).toHaveText(aTime);
+  });
+
+  test('letting go early, or within 100 ms of the flash, is a false start', async ({
+    page,
+  }) => {
+    await openTest(page);
+    await track(page).focus();
+    await page.keyboard.down('Space');
+    await page.waitForTimeout(300);
+    await page.keyboard.up('Space');
+    await expect(time(page)).toHaveText('False start');
+
+    // Let go by the page itself, in the very frame of the flash.
+    await page.keyboard.down('Space');
+    await page.evaluate(async () => {
+      await (window as unknown as Watched).flash();
+      document
+        .querySelector('[data-track]')!
+        .dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }));
+    });
+    await expect(time(page)).toHaveText('False start');
+    await page.keyboard.up('Space');
+  });
+
+  test('without the focus, the space bar scrolls and leaves the test alone', async ({
+    page,
+  }) => {
+    await openTest(page);
+    const at = await scrolled(page);
+    await page.keyboard.press('Space');
+    await expect.poll(() => scrolled(page)).toBeGreaterThan(at + 300);
+    await expect(time(page)).toHaveText('');
+
+    // A click runs it, but doesn't take the focus either.
+    await page.waitForTimeout(400);
+    await jumpTo(page, 'sprint');
+    await page.waitForTimeout(200);
+    await page.mouse.click(400, 400);
+    await expect(time(page)).toHaveText('False start');
+    await page.keyboard.press('Space');
+    await expect.poll(() => scrolled(page)).toBeGreaterThan(at + 300);
+  });
+
+  test.describe('on a phone', () => {
+    test.use({
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    });
+
+    test('works with a finger, and swiping on leaves the time', async ({
+      page,
+    }) => {
+      await openTest(page);
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: 195, y: 560 }],
+      });
+      await flash(page);
+      await page.waitForTimeout(150);
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchEnd',
+        touchPoints: [],
+      });
+      await expect(time(page)).toHaveText(aTime);
+      const shown = await time(page).textContent();
+
+      const at = await scrolled(page);
+      await cdp.send('Input.synthesizeScrollGesture', {
+        x: 195,
+        y: 560,
+        yDistance: -300,
+        gestureSourceType: 'touch',
+      });
+      await expect.poll(() => scrolled(page)).toBeGreaterThan(at + 200);
+      await expect(time(page)).toHaveText(shown!);
+    });
+  });
+});
+
+test.describe('reduced motion', () => {
+  test.beforeEach(({ page }) => page.emulateMedia({ reducedMotion: 'reduce' }));
+
+  test('everything shows finished, and nothing moves', async ({ page }) => {
+    await open(page);
+    for (const name of pieces)
+      await expect(piece(page, name)).toHaveAttribute('data-state', 'built');
+    for (const name of ['name', 'artata', 'triage', 'cmmc', 'bay', 'contact']) {
+      await jumpTo(page, name);
+      await page.waitForTimeout(150);
+      const before = await page.screenshot();
+      // It's there: the canvas has more on it than the light.
+      const { channels } = await sharp(before).stats();
+      expect(
+        Math.max(...channels.map(({ mean }) => mean)),
+        `${name} is drawn`,
+      ).toBeGreaterThan(8);
+      await page.waitForTimeout(400);
+      expect(
+        before.equals(await page.screenshot()),
+        `${name} holds still`,
+      ).toBe(true);
+    }
+  });
+
+  test('the reaction test still works', async ({ page }) => {
+    await openTest(page);
+    await track(page).focus();
+    await page.keyboard.down('Space');
+    await flash(page);
+    await page.waitForTimeout(150);
+    await page.keyboard.up('Space');
+    await expect(time(page)).toHaveText(aTime);
+  });
+});
+
+test.describe('building', () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test('a piece starts once most of it is in view, and is built once', async ({
+    page,
+  }) => {
+    await open(page);
+    await expectBuilt(page, 'name');
+    const top = await topOf(piece(page, 'artata'));
+    // Less than half of it.
+    await jump(page, top - 540);
+    await page.waitForTimeout(800);
+    await expect(piece(page, 'artata')).not.toHaveAttribute('data-state');
+
+    await jump(page, top);
+    await expect(piece(page, 'artata')).toHaveAttribute(
+      'data-state',
+      'building',
+    );
+    await expectBuilt(page, 'artata');
+    await jump(page, 0);
+    await page.waitForTimeout(300);
+    await jump(page, top);
+    await page.waitForTimeout(300);
+    await expect(piece(page, 'artata')).toHaveAttribute('data-state', 'built');
+  });
+
+  test('a piece left halfway is built again, whole, when the visitor is back', async ({
+    page,
+  }) => {
+    await open(page);
+    await expectBuilt(page, 'name');
+    await jumpTo(page, 'bay');
+    await expect(piece(page, 'bay')).toHaveAttribute('data-state', 'building');
+    await page.waitForTimeout(500);
+    await jumpTo(page, 'triage');
+    await expect(piece(page, 'bay')).toHaveAttribute('data-state', 'waiting');
+    await expectBuilt(page, 'triage');
+    await jumpTo(page, 'bay');
+    await expect(piece(page, 'bay')).toHaveAttribute('data-state', 'building');
+    await expectBuilt(page, 'bay');
+  });
+});
+
+test.describe('the page is its HTML', () => {
+  /** Expects the letters themselves to be showing, not only the canvas's. */
+  async function expectText(page: Page) {
+    await expect(page.locator('html')).not.toHaveClass(/lit/);
+    for (const text of await page
+      .locator('main :is(h1, h2, h3, p, li, mark)')
+      .all()) {
+      await expect(text).toBeVisible();
+      await expect(text).not.toHaveCSS('color', 'rgba(0, 0, 0, 0)');
+    }
+  }
+
+  test('without WebGL 2', async ({ page }) => {
+    await page.addInitScript(() => {
+      const { getContext } = HTMLCanvasElement.prototype;
+      HTMLCanvasElement.prototype.getContext = function (
+        this: HTMLCanvasElement,
+        kind: string,
+        ...rest: unknown[]
+      ) {
+        return kind === 'webgl2'
+          ? null
+          : (getContext as (...all: unknown[]) => RenderingContext | null).call(
+              this,
+              kind,
+              ...rest,
+            );
+      } as typeof getContext;
+    });
+    await page.goto(path);
+    await expectText(page);
+  });
+
+  test('when the canvas is lost', async ({ page }) => {
+    await open(page);
+    await expect(page.locator('html')).toHaveClass(/lit/);
+    await page
+      .locator('canvas')
+      .evaluate((canvas: HTMLCanvasElement) =>
+        canvas
+          .getContext('webgl2')!
+          .getExtension('WEBGL_lose_context')!
+          .loseContext(),
+      );
+    await expectText(page);
+  });
+
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('and all of it is there', async ({ page }) => {
+      await page.goto(path);
+      await expectText(page);
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+        'Zack Kralec',
+      );
+      await expect(page.getByRole('heading', { level: 2 })).toHaveText([
+        'Artata',
+        'Ticket Triage',
+        'Sprint Start Pro',
+        'CMMC audit program',
+        'Chesapeake Community Connect',
+        'Experience',
+        'More work',
+        'Contact',
+      ]);
+      const jobs = await piece(page, 'experience')
+        .getByRole('listitem')
+        .evaluateAll((rows) =>
+          rows.map((row) =>
+            [...row.children].map((each) => each.textContent?.trim()),
+          ),
+        );
+      expect(jobs).toEqual([
+        ['Sinclair', 'Associate Development Engineer', 'From 2027'],
+        [
+          'Resource Management Concepts',
+          'Information Technology Intern, then Corporate IT Analyst',
+          '2025–2026',
+        ],
+        ['LTN Global Communications', 'Software Engineering Intern', '2024'],
+        ['Sinclair', 'Business Systems Analyst Intern', '2023'],
+      ]);
+    });
+  });
+});
