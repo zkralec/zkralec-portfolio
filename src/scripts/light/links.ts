@@ -31,17 +31,18 @@ export function createLinks(menu: HTMLElement, pieces: Piece[]) {
   let to = 0;
   let there = false;
 
+  const shows = ({ y }: Anchor) =>
+    y > view.scroll + 8 && y < view.scroll + view.tall - 6;
   /** The link to be under now: one that's on screen, and whose piece is there. */
   function wanted(active: Piece): Anchor | null {
     for (const element of [pointed, focused]) {
       const place = element && places.get(element);
       if (!place) continue;
       const { anchor, piece } = place;
-      const shows =
-        anchor.y > view.scroll + 8 && anchor.y < view.scroll + view.tall - 6;
-      if (shows && (!piece || piece.state === 'built')) return anchor;
+      if (shows(anchor) && (!piece || piece.state === 'built')) return anchor;
     }
-    return (active.state === 'built' && active.under?.()) || null;
+    const under = active.state === 'built' && active.under?.();
+    return under && shows(under) ? under : null;
   }
   function turnTo(next: Anchor | null) {
     if (next === link) return;
@@ -61,22 +62,27 @@ export function createLinks(menu: HTMLElement, pieces: Piece[]) {
       tail.out && there && link
         ? Math.min(1.9, Math.max(1.2, link.size * 0.055))
         : 0,
+    /** Finds the menu's links, and gives every other one the room of its whole piece. */
     measure() {
       places.clear();
-      const keep = (anchors: Anchor[] = [], piece?: Piece) => {
-        for (const anchor of anchors)
+      for (const anchor of inkOf(menu, 1)?.links ?? [])
+        places.set(anchor.element, { anchor });
+      const rooms = pieces.flatMap(({ element }) => {
+        const { top, bottom } = element.getBoundingClientRect();
+        return [...element.querySelectorAll('a')].map((link) => {
+          const own = link.getBoundingClientRect();
+          return { link, above: own.top - top, below: bottom - own.bottom };
+        });
+      });
+      // So tabbing to one brings all of its piece on screen, and the light can build it.
+      for (const { link, above, below } of rooms)
+        link.style.scrollMarginBlock = `${above}px ${below}px`;
+    },
+    /** Finds a piece's links, once its letters are known. */
+    know(piece: Piece) {
+      for (const { letters } of piece.blocks)
+        for (const anchor of letters?.ink.links ?? [])
           places.set(anchor.element, { anchor, piece });
-      };
-      keep(inkOf(menu, 1)?.links);
-      for (const piece of pieces) {
-        for (const { letters } of piece.blocks) keep(letters?.ink.links, piece);
-        // Tabbing to a link brings all of its piece on screen, so the light can build it.
-        const { top, bottom } = piece.element.getBoundingClientRect();
-        for (const element of piece.element.querySelectorAll('a')) {
-          const own = element.getBoundingClientRect();
-          element.style.scrollMarginBlock = `${own.top - top}px ${bottom - own.bottom}px`;
-        }
-      }
     },
     /** Moves the light when there's nothing to build: under a link, or else to its resting place. */
     roam(active: Piece, spare: Place, dt: number) {

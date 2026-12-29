@@ -2,6 +2,7 @@
  * Ticket Triage. The light writes a ticket's three sentences and reads each one. The two that didn't decide
  * it fade, and it takes the one that did to the middle, where it grows, and runs on to the team's name.
  */
+import { inkOf } from './ink';
 import { build, entry, goTo, light, type Build, type Script } from './light';
 import { passOver, type Crossing } from './path';
 import {
@@ -19,7 +20,7 @@ import {
 } from './piece';
 import type { Again, Renderer } from './render';
 import type { Box } from './rest';
-import { within } from './view';
+import { view, within } from './view';
 
 /** How long a line of it takes to its new place, and how much later than the last the first one leaves. */
 const MOVES = 0.44;
@@ -136,17 +137,17 @@ export function createTriage(renderer: Renderer) {
       measure(renderer, words);
       // The three sentences are only ever on the canvas, so the page takes that shape just to be measured.
       ticket.toggleAttribute('data-list', true);
-      const lines = sentences.map((each) => {
-        measure(renderer, each);
-        return each.letters?.ink.lines.length ?? 0;
-      });
+      const inks = sentences.map(({ element }) => inkOf(element, view.density));
+      const lines = inks.reduce(
+        (sum, ink) => sum + (ink?.lines.length ?? 0),
+        0,
+      );
       // They're written from the side the reading starts on, and back to it.
-      const side = lines.reduce((a, b) => a + b) % 2 ? 'left' : 'right';
-      for (const each of sentences)
-        if (each.ends.from !== side) {
-          each.ends = { from: side, to: side };
-          measure(renderer, each);
-        }
+      const side = lines % 2 ? 'left' : 'right';
+      sentences.forEach((each, i) => {
+        each.ends = { from: side, to: side };
+        measure(renderer, each, inks[i]);
+      });
       Object.assign(
         read,
         passOver(

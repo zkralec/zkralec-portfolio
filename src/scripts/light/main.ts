@@ -93,6 +93,9 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
   let running: Piece = name;
   let active: Piece = name;
 
+  /** Pieces whose letters aren't known yet, or only from before the page changed its size. */
+  const stale = new Set<Piece>();
+  const known = () => pieces.filter((item) => !stale.has(item));
   function layout() {
     view.width = canvas.clientWidth;
     view.height = canvas.clientHeight;
@@ -101,10 +104,31 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
     view.scroll = scrollY;
     view.tall = innerHeight;
     for (const item of pieces) {
-      item.top = item.element.getBoundingClientRect().top + scrollY;
-      item.measure();
+      const { top, height } = item.element.getBoundingClientRect();
+      item.top = top + scrollY;
+      item.tall = height;
+      stale.add(item);
     }
     links.measure();
+    prepare(false);
+  }
+  /**
+   * Takes pieces' letters off the page. That's a good few milliseconds each, so only those near the screen
+   * are done at once. The others follow one a frame while the light holds still, which it first does just
+   * before it sets off.
+   */
+  function prepare(spare: boolean) {
+    for (const item of stale) {
+      const below = item.top - (view.scroll + view.tall);
+      const above = view.scroll - (item.top + item.tall);
+      if (Math.max(below, above) > view.tall / 2) {
+        if (!spare) continue;
+        spare = false;
+      }
+      item.measure();
+      stale.delete(item);
+      links.know(item);
+    }
   }
 
   // ------------------------------------------------------------------------------------- Direction
@@ -145,9 +169,9 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
   /** Until then the light goes down the page at the visitor's own pace, and arrives as the lowest row does. */
   function travel(item: Piece): Place {
     const first = entry(item.first());
-    const index = pieces.indexOf(item);
-    if (index < 1 || !item.first()) return first;
-    const from = pieces[index - 1].rest();
+    const before = pieces[pieces.indexOf(item) - 1];
+    if (!before || stale.has(before) || !item.first()) return first;
+    const from = before.rest();
     const [top, bottom] = item.extent();
     const leaves = item.top - view.tall * LEAVES;
     const begins = Math.min(bottom + 8 - view.tall, top);
@@ -169,7 +193,7 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
       26,
     );
     if (pace > 60) return goal;
-    const written = pieces.flatMap(({ blocks }) =>
+    const written = known().flatMap(({ blocks }) =>
       blocks.flatMap(({ done, letters }) =>
         done && letters ? letters.ink.lines : [],
       ),
@@ -199,6 +223,7 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
     view.scroll = at;
     view.tall = innerHeight;
     active = nearest();
+    prepare(pace < 60 && Math.hypot(light.vx, light.vy) < 20);
     if (still.matches) return;
     // It hurries when the visitor is already on the way to the next piece.
     const leaving = script && running !== active && inView(running) < 0.8;
@@ -214,7 +239,7 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
         item.shine = 1;
       }
     // Where two short ones show at once, the upper one goes first.
-    const next = script ? undefined : pieces.find(starts);
+    const next = script ? undefined : known().find(starts);
     if (!next) return;
     turn(next, 'building');
     running = next;
@@ -271,7 +296,7 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
       color[i] += (active.color[i] - color[i]) * (look.still ? 1 : toward);
     const flash = sprint.test.flash(now);
     renderer.begin(view.scroll, light, 0.75 + flash * 3, back);
-    for (const item of pieces) item.draw(look);
+    for (const item of known()) item.draw(look);
     drawTrail(renderer);
     if (flash > 0.02) {
       const wide = 2.4 * flash;

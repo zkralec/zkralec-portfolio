@@ -49,9 +49,12 @@ export function block(
 }
 
 /** Takes a block's letters off the page, and plans the light's way through them. */
-export function measure(renderer: Renderer, item: Block) {
+export function measure(
+  renderer: Renderer,
+  item: Block,
+  ink = inkOf(item.element, view.density),
+) {
   const { density } = view;
-  const ink = inkOf(item.element, density);
   if (!ink) {
     item.letters = item.plan = undefined;
     return;
@@ -113,8 +116,9 @@ export interface Piece {
   name: string;
   element: HTMLElement;
   color: Color;
-  /** Where its section starts. */
+  /** Where its section starts, and its height. */
   top: number;
+  tall: number;
   /** It's built once, as a whole. If the light has to leave early what there is fades, and it waits again. */
   state: 'waiting' | 'building' | 'built' | 'fading';
   /** How bright it is: 1, or less while it fades. */
@@ -164,6 +168,7 @@ export function piece(
     element,
     color: colorOf(element, '--ink'),
     top: 0,
+    tall: 0,
     state: 'waiting',
     shine: 1,
     blocks,
