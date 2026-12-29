@@ -774,30 +774,19 @@ async function start(
   track.addEventListener('pointercancel', drop);
   track.addEventListener('contextmenu', (event) => event.preventDefault());
   addEventListener('blur', drop);
-  // While the light waits here the space bar is the test's, unless something else has the focus.
-  const isHold = (event: KeyboardEvent) => {
-    const { activeElement } = document;
-    const free =
-      activeElement === track ||
-      activeElement === document.body ||
-      activeElement?.id === 'main-content';
-    return (
-      active === sprintPiece &&
-      free &&
-      (event.code === 'Space' ||
-        (event.code === 'Enter' && activeElement === track))
-    );
-  };
-  addEventListener('keydown', (event) => {
+  // The keys are the test's only while it has the focus. Everywhere else the space bar scrolls.
+  const isHold = ({ code }: KeyboardEvent) =>
+    code === 'Space' || code === 'Enter';
+  track.addEventListener('keydown', (event) => {
     if (!isHold(event) || event.metaKey || event.ctrlKey || event.altKey)
       return;
     event.preventDefault();
     if (!event.repeat) press();
   });
-  addEventListener('keyup', (event) => {
-    if (held && (event.code === 'Space' || event.code === 'Enter'))
-      release(event.timeStamp);
+  track.addEventListener('keyup', (event) => {
+    if (held && isHold(event)) release(event.timeStamp);
   });
+  track.addEventListener('blur', drop);
 
   function sprintFrame(now: number, dt: number) {
     if (clearing) {
@@ -808,7 +797,12 @@ async function start(
         time.out = 0;
       }
     }
-    if (held && active !== sprintPiece) drop();
+    if (active !== sprintPiece) {
+      if (held) drop();
+      // Scrolled on, so the space bar scrolls again. Tab still goes on from here.
+      if (document.activeElement === track && inView(sprintPiece) <= 0)
+        track.blur();
+    }
     const there = Math.hypot(light.x - waiting.x, light.y - waiting.y) < 6;
     if (held && !armed && !script && !clearing && there) {
       armed = true;
