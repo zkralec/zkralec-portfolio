@@ -4,8 +4,8 @@
  * brighter of two colors (MAX), which stays crisp where glows would pile up.
  */
 import type { Lily } from '../../lib/lily';
-import type { Ink } from './ink';
-import { RAMP, type Pass, type Plan } from './path';
+import type { Ink, Picture } from './ink';
+import { RAMP, type Crossing, type Pass, type Plan } from './path';
 import type { Box } from './rest';
 
 export type Color = [number, number, number];
@@ -51,13 +51,16 @@ precision highp float;
 uniform sampler2D uInk, uRows;
 uniform float uRowCount;
 uniform vec4 uBox;
-uniform float uFoot, uTop, uPitch, uReach, uClock, uCool, uCut, uGap;
+uniform float uFoot, uTop, uPitch, uReach, uClock, uCool, uCut;
+uniform vec3 uGap;   // the gap between two rows: how dark, and where it starts and ends
+uniform float uWhole; // how much of the gap what's marked goes without
+uniform vec3 uSwell; // water: how far its rows rise and fall, the time, and how much the pointer stirs it
 uniform int uCount;
 uniform vec4 uPass[64];
-uniform vec4 uAgain[12];
-uniform vec2 uAgainAt[12];
+uniform vec4 uAgain[24];
+uniform vec2 uAgainAt[24];
 uniform int uAgainCount;
-uniform float uAgainClock, uRest, uHeat, uHalo, uOut, uShine;
+uniform float uAgainClock, uRest, uTint, uHeat, uHalo, uOut, uShine;
 uniform vec3 uColor, uHot;
 uniform vec3 uLight;
 uniform vec4 uPluck;
@@ -68,7 +71,16 @@ out vec4 color;
 ${UNEASE}
 float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
 void main() {
-  float row = floor((uFoot - vAt.y) / uPitch);
+  float y = vAt.y;
+  float crest = 0.;
+  if (uSwell.x > 0.) {
+    // Two slow waves cross, and the pointer sends rings out. The shore stays where it is.
+    crest = sin(vAt.x * .017 + vAt.y * .011 - uSwell.y * .8) + .7 * sin(vAt.x * .031 - vAt.y * .019 + uSwell.y * .55);
+    float off = distance(vAt, uPluck.xy);
+    crest += uSwell.z * exp(-off * off / 9000.) * sin(off * .11 - uSwell.y * 6.5);
+    y += uSwell.x * crest;
+  }
+  float row = floor((uFoot - y) / uPitch);
   float mid = uFoot - (row + .5) * uPitch;
   int i = clamp(int((row + .5) * uPitch / uReach), 0, uCount - 1);
   float old = since(uPass[i], uClock, vAt.x);
@@ -82,20 +94,22 @@ void main() {
   // Outside its rows the texture would repeat the outermost one.
   bool printed = row >= 0. && row < uRowCount;
   if (uCut > .5) ink.r = printed ? textureLod(uRows, vec2(uv.x, (row + .5) / uRowCount), 0.).r : 0.;
-  float across = abs(fract((uFoot - vAt.y) / uPitch) - .5) * 2.;
-  float bead = 1. - uGap * smoothstep(.42, .95, across);
+  float across = abs(fract((uFoot - y) / uPitch) - .5) * 2.;
+  float bead = 1. - uGap.x * smoothstep(uGap.y, uGap.z, across) * (1. - uWhole * marked);
   float heat = max(uHeat, exp(-old / uCool));
-  float strength = 1.;
+  float strength = 1. + .3 * crest * min(1., uSwell.x) * (1. - marked);
   vec3 base = uColor;
   // Where the light has gone over it a second time, what's marked stays lit and the rest goes dark.
+  float again = uAgainCount < 0 ? old : -1.;
   for (int k = 0; k < uAgainCount; k++) {
     if (vAt.y < uAgainAt[k].x || vAt.y >= uAgainAt[k].y) continue;
-    float again = since(uAgain[k], uAgainClock, vAt.x);
-    if (again < 0.) break;
-    heat = max(heat, exp(-again / (uCool * 1.6)));
-    base = mix(uColor, vec3(1.), .62 * marked);
-    strength = mix(mix(uRest, 1., marked), 1., exp(-again / .15));
+    again = since(uAgain[k], uAgainClock, vAt.x);
     break;
+  }
+  if (again >= 0.) {
+    heat = max(heat, exp(-again / (uCool * 1.6)));
+    base = mix(uColor, vec3(1.), uTint * marked);
+    strength *= mix(mix(uRest, 1., marked), 1., exp(-again / .15));
   }
   float d = distance(vPage, uLight.xy);
   float near = uLight.z * exp(-d * d / 5200.);
@@ -231,8 +245,9 @@ void main() {
   }
 }`;
 
-export interface Letters {
-  ink: Ink;
+/** A picture on the graphics card, and how the light builds it. */
+export interface Print<T extends Picture = Picture> {
+  ink: T;
   plan: Plan;
   pitch: number;
   texture: WebGLTexture;
@@ -241,25 +256,44 @@ export interface Letters {
   rowCount: number;
   passes: Float32Array;
 }
+export type Letters = Print<Ink>;
 
-export interface LettersLook {
+export interface PrintLook {
   clock: number;
   color: Color;
-  /** Rows cut the letters' edges into steps. Only big letters stay legible that way. */
-  big: boolean;
+  /** Rows cut the edges into steps. Only big letters stay legible that way. */
+  big?: boolean;
   /** How bright it all is: less than 1 while an unfinished piece fades. */
   shine: number;
   /** 0 to 1: rows going dark, from the top. */
-  out: number;
-  /** The light's second pass: a crossing for each line, and how bright it leaves what isn't marked. */
-  again?: { lines: { pass: Pass; box: Box }[]; clock: number; rest: number };
-  pluck: [number, number, number, number];
+  out?: number;
+  /** The gap between two rows: how dark it is, and where in a row it starts and ends, from its middle. */
+  gap?: [number, number, number];
+  /** 0 to 1: how much of the gap what's marked goes without. */
+  whole?: number;
+  again?: Again;
+  /** Rows under the pointer give: where it is, how far they do and how far away that ends. */
+  pluck?: [number, number, number, number];
+  /** Water: how far its rows rise and fall in px, the time, and how much the pointer stirs it. */
+  swell?: [number, number, number];
   /** 0 to 1: how hot all of it is at least. */
   heat?: number;
   /** 0 to 1: how much of a glow its hot rows have. */
   halo?: number;
   /** Draws only a part of it, somewhere else and at another size. */
   part?: { from: Box; to: Box };
+}
+
+/**
+ * The light's second pass, a crossing for each line, which leaves what's marked lit and the rest darker.
+ * Without lines it all settles that way as soon as it's laid.
+ */
+export interface Again {
+  lines?: Crossing[];
+  clock: number;
+  /** How bright it leaves what isn't marked, and how white what is. */
+  rest: number;
+  tint: number;
 }
 
 export interface LilyLook {
@@ -392,13 +426,13 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       canvas.height = Math.round(h * d);
     },
 
-    letters(
-      ink: Ink,
+    print<T extends Picture>(
+      ink: T,
       plan: Plan,
       pitch: number,
       cut: { printed: Uint8Array; count: number } | null,
-      old?: Letters,
-    ): Letters {
+      old?: Print,
+    ): Print<T> {
       const texture = old?.texture ?? gl.createTexture();
       gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.texImage2D(
@@ -482,9 +516,9 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.blendEquation(gl.MAX);
     },
 
-    drawLetters(
-      { ink, plan, pitch, texture, rows, rowCount, passes }: Letters,
-      look: LettersLook,
+    drawPrint(
+      { ink, plan, pitch, texture, rows, rowCount, passes }: Print,
+      look: PrintLook,
     ) {
       const place = look.part?.to ?? { top: ink.y, bottom: ink.y + ink.height };
       if (place.top - scroll > height || place.bottom < scroll) return;
@@ -507,31 +541,40 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.uniform1f(at('uClock'), look.clock);
       gl.uniform1f(at('uCool'), look.big ? 0.34 : 0.26);
       gl.uniform1f(at('uCut'), look.big ? 1 : 0);
-      gl.uniform1f(at('uGap'), look.big ? 0.82 : 0.4);
-      gl.uniform1f(at('uOut'), look.out);
+      gl.uniform3f(
+        at('uGap'),
+        ...(look.gap ?? [look.big ? 0.82 : 0.4, 0.42, 0.95]),
+      );
+      gl.uniform1f(at('uWhole'), look.whole ?? 0);
+      gl.uniform3f(at('uSwell'), ...(look.swell ?? [0, 0, 0]));
+      gl.uniform1f(at('uOut'), look.out ?? 0);
       gl.uniform1f(at('uShine'), look.shine);
       gl.uniform3f(at('uColor'), ...look.color);
       gl.uniform3f(at('uHot'), ...hot);
       gl.uniform3f(at('uLight'), lightX, lightY, lightPower);
-      gl.uniform4f(at('uPluck'), ...look.pluck);
+      gl.uniform4f(at('uPluck'), ...(look.pluck ?? [0, 0, 0, 1]));
       gl.uniform1f(at('uHeat'), look.heat ?? 0);
-      const again = look.again?.lines.slice(0, 12) ?? [];
-      gl.uniform1i(at('uAgainCount'), again.length);
+      const again = look.again?.lines?.slice(0, 24) ?? [];
+      gl.uniform1i(
+        at('uAgainCount'),
+        look.again && !look.again.lines ? -1 : again.length,
+      );
       if (look.again) {
         gl.uniform4fv(
           at('uAgain'),
           flat(
             again.map(({ pass }) => pass),
-            12,
+            24,
           ),
         );
-        const heights = new Float32Array(24);
+        const heights = new Float32Array(48);
         again.forEach(({ box }, i) => {
           heights.set([box.top, box.bottom], i * 2);
         });
         gl.uniform2fv(at('uAgainAt'), heights);
         gl.uniform1f(at('uAgainClock'), look.again.clock);
         gl.uniform1f(at('uRest'), look.again.rest);
+        gl.uniform1f(at('uTint'), look.again.tint);
       }
       const { x, y, width: wide, height: tall } = ink;
       const { from, to } = look.part ?? {};

@@ -116,6 +116,16 @@ const ticket = {
       <output class="time" data-ink="time" for="sprint-track"></output>
     </section>
 
+    <section class="piece piece-cmmc" data-piece="cmmc" aria-labelledby="cmmc">
+      <div class="fleet" data-fleet aria-hidden="true"></div>
+      <div class="words" data-ink="words">
+        <h2 id="cmmc">CMMC audit program</h2>
+        <p class="line">
+          It checks 100+ computers in about 10 minutes of work a day.
+        </p>
+      </div>
+    </section>
+
     <section class="piece piece-links" data-piece="links" aria-label="Links">
       <ul data-ink="links">
         {links.map(({ label, href }) => (
@@ -296,6 +306,31 @@ const ticket = {
     font-size: 14vw;
   }
 
+  .piece-cmmc {
+    --ink: var(--color-light-cmmc);
+    display: grid;
+    align-content: center;
+    gap: var(--spacing-7);
+  }
+  /* A row for each of a hundred computers. Four need attention: they stay lit. */
+  .fleet {
+    --row: clamp(3px, 0.5svh, 6px);
+    --lit: linear-gradient(var(--ink), var(--ink)) no-repeat;
+    height: calc(100 * var(--row));
+    background:
+      var(--lit) 0 calc(11 * var(--row)) / 100% calc(var(--row) / 2),
+      var(--lit) 0 calc(37 * var(--row)) / 100% calc(var(--row) / 2),
+      var(--lit) 0 calc(58 * var(--row)) / 100% calc(var(--row) / 2),
+      var(--lit) 0 calc(86 * var(--row)) / 100% calc(var(--row) / 2),
+      repeating-linear-gradient(
+        color-mix(in srgb, var(--ink) 30%, transparent) 0 calc(var(--row) / 2),
+        transparent 0 var(--row)
+      );
+  }
+  .lit .fleet {
+    background: none;
+  }
+
   .piece-links {
     display: grid;
     align-content: center;
@@ -355,6 +390,14 @@ const ticket = {
       justify-self: end;
       font-size: clamp(3rem, 6vw, 6.5rem);
       white-space: nowrap;
+    }
+    .piece-cmmc {
+      grid-template-columns: minmax(0, 28rem) minmax(0, 1fr);
+      align-items: center;
+      gap: var(--spacing-9);
+    }
+    .fleet {
+      --row: clamp(3px, 0.68svh, 8px);
     }
     .time {
       font-size: 25vw;

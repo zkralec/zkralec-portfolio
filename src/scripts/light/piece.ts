@@ -2,11 +2,11 @@
 import { inkOf, rowsOf } from './ink';
 import { build, light, type Build, type Script } from './light';
 import { plan, type Ends, type Plan } from './path';
-import type { Color, Letters, LettersLook, Renderer } from './render';
+import type { Color, Letters, PrintLook, Renderer } from './render';
 import type { Place } from './rest';
 import { view } from './view';
 
-export function find<T extends HTMLElement>(selector: string) {
+export function find<T extends Element = HTMLElement>(selector: string) {
   const element = document.querySelector<T>(selector);
   if (!element) throw new Error(`/lab/light has no ${selector}`);
   return element;
@@ -72,7 +72,7 @@ export function measure(renderer: Renderer, item: Block) {
     end: oneLine ? ink.end.x : undefined,
     ...item.ends,
   });
-  item.letters = renderer.letters(
+  item.letters = renderer.print(
     ink,
     item.plan,
     pitch,
@@ -190,12 +190,12 @@ export function drawBlock(
   { color, shine }: Piece,
   item: Block,
   { pointer, shift }: Frame,
-  more: Partial<LettersLook> = {},
+  more: Partial<PrintLook> = {},
 ) {
   const { letters, big } = item;
   if (!letters || item.clock < 0) return;
   const { size } = letters.ink;
-  renderer.drawLetters(letters, {
+  renderer.drawPrint(letters, {
     clock: item.clock,
     color,
     big,

@@ -1,4 +1,5 @@
 /** The light's crossings: where it is at any moment, and so when each spot on the page was lit. */
+import type { Box } from './rest';
 
 /** One crossing, at height `y`. Places are page px, times are seconds since the piece started. */
 export interface Pass {
@@ -111,6 +112,35 @@ export function plan(
     best = next;
   }
   return best;
+}
+
+export interface Crossing {
+  pass: Pass;
+  box: Box;
+}
+
+/** The light's way over lines that are there already: a crossing each, back and forth, ending right. */
+export function passOver(
+  boxes: Box[],
+  look: { lasts: (width: number) => number; y: (box: Box) => number },
+): { plan: Plan; lines: Crossing[] } {
+  let at = 0;
+  let from = 0;
+  const lines = boxes.map((box, i) => {
+    const goesRight = (boxes.length - i) % 2 === 1;
+    const next = boxes[i + 1] ?? box;
+    if (i === 0) from = goesRight ? box.left - 8 : box.right + 8;
+    const to = goesRight
+      ? Math.max(box.right, next.right) + 10
+      : Math.min(box.left, next.left) - 10;
+    const lasts = look.lasts(Math.abs(to - from));
+    const pass = { at, lasts, from, to, y: look.y(box) };
+    at += lasts;
+    from = to;
+    return { pass, box };
+  });
+  const passes = lines.map(({ pass }) => pass);
+  return { lines, plan: { passes, foot: 0, reach: 1, seconds: at } };
 }
 
 /** Where the light is, this long into a plan. It rounds the turns on its way up to the next row. */

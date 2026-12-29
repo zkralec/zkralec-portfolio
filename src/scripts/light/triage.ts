@@ -2,16 +2,8 @@
  * Ticket Triage. The light writes a ticket's three sentences and reads each one. The two that didn't decide
  * it fade, and it takes the one that did to the middle, where it grows, and runs on to the team's name.
  */
-import {
-  build,
-  entry,
-  follow,
-  goTo,
-  light,
-  type Build,
-  type Script,
-} from './light';
-import type { Pass } from './path';
+import { build, entry, goTo, light, type Build, type Script } from './light';
+import { passOver, type Crossing } from './path';
 import {
   block,
   drawBlock,
@@ -25,7 +17,7 @@ import {
   type Block,
   type Frame,
 } from './piece';
-import type { Renderer } from './render';
+import type { Again, Renderer } from './render';
 import type { Box } from './rest';
 import { within } from './view';
 
@@ -46,40 +38,15 @@ export function createTriage(renderer: Renderer) {
   const made = piece(renderer, 'triage', [words, ...sentences, decided, team]);
   const ticket = find('[data-ticket]');
 
-  /** The light reads: one crossing for each line of text, back and forth from the top. */
-  const read: Build & { lines: { pass: Pass; box: Box; of: Block }[] } = {
+  /** The light reads: a crossing for each line of text. */
+  const read: Build & { lines: Crossing[] } = {
     lines: [],
     clock: -1,
     done: false,
   };
-  function measureRead() {
-    const lines = sentences.flatMap((of) =>
-      (of.letters?.ink.lines ?? []).map((box) => ({ of, box })),
-    );
-    let at = 0;
-    let from = 0;
-    read.lines = lines.map(({ of, box }, i) => {
-      // It ends on the right, at the end of the last sentence.
-      const goesRight = (lines.length - i) % 2 === 1;
-      const next = lines[i + 1]?.box ?? box;
-      if (i === 0) from = goesRight ? box.left - 8 : box.right + 8;
-      const to = goesRight
-        ? Math.max(box.right, next.right) + 10
-        : Math.min(box.left, next.left) - 10;
-      const lasts = 0.04 + Math.abs(to - from) / 7200;
-      // Under the words, the way a finger goes along.
-      const pass = { at, lasts, from, to, y: box.bottom };
-      at += lasts;
-      from = to;
-      return { pass, box, of };
-    });
-    read.plan = {
-      passes: read.lines.map(({ pass }) => pass),
-      foot: 0,
-      reach: 1,
-      seconds: at,
-    };
-  }
+  /** Which of those lines are a sentence's own. */
+  const linesOf = ({ letters }: Block) =>
+    read.lines.filter(({ box }) => letters?.ink.lines.includes(box));
 
   /** Seconds since the sentence set off for the middle, or -1. */
   let moved = -1;
@@ -159,8 +126,8 @@ export function createTriage(renderer: Renderer) {
       });
     }
   }
-  /** Read long ago, all of it. */
-  let kept: { lines: { pass: Pass; box: Box }[]; clock: number; rest: number };
+  /** Read already, all of it. */
+  const kept: Again = { clock: 60, rest: 1, tint: 0.62 };
 
   return Object.assign(made, {
     extent: () => extentOf(made.blocks.map((each) => each.plan)),
@@ -180,27 +147,27 @@ export function createTriage(renderer: Renderer) {
           each.ends = { from: side, to: side };
           measure(renderer, each);
         }
-      measureRead();
+      Object.assign(
+        read,
+        passOver(
+          sentences.flatMap(({ letters }) => letters?.ink.lines ?? []),
+          {
+            lasts: (width) => 0.04 + width / 7200,
+            // Under the words, the way a finger goes along.
+            y: (line) => line.bottom,
+          },
+        ),
+      );
       ticket.toggleAttribute('data-list', false);
       measure(renderer, decided);
       measure(renderer, team);
       measureWays();
-      const { ink } = decided.letters ?? {};
-      const box = { left: 0, right: 0, top: 0, bottom: 1e6 };
-      const pass = { at: 0, lasts: 0.01, from: 0, to: 1, y: ink?.top ?? 0 };
-      kept = { lines: [{ pass, box }], clock: 60, rest: 1 };
     },
     *script(): Script {
       yield* build(words);
       light.vx = -1500;
       for (const each of [...sentences].reverse()) yield* build(each, HURRY);
-      const { plan: path } = read;
-      if (path) {
-        yield* goTo(() => within(entry(path)), 16, HURRY);
-        read.clock = 0;
-        yield* follow(path, read);
-        read.done = true;
-      }
+      yield* build(read, HURRY);
       // The light takes it along by its end.
       wipe(sentences[2]);
       show(decided);
@@ -261,9 +228,10 @@ export function createTriage(renderer: Renderer) {
             read.clock < 0
               ? undefined
               : {
-                  lines: read.lines.filter(({ of }) => of === each),
+                  lines: linesOf(each),
                   clock: read.clock,
                   rest: 0,
+                  tint: 0.62,
                 },
         });
       if (moved >= 0 && moved < MOVES + TRAILS) drawMoving(frame);

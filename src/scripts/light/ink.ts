@@ -1,17 +1,23 @@
-/** The page's own letters as a picture, word by word where the browser put them, for the canvas to build. */
+/**
+ * What the light builds, as pictures: the page's own letters, word by word where the browser put them, or
+ * anything else that can be painted.
+ */
 import type { Shape } from './path';
 import type { Box } from './rest';
 
-export interface Ink extends Shape {
-  /** The picture's box, page px. It has some room around the letters for their glow. */
+export interface Picture extends Shape {
+  /** Its box, page px. It has some room around what's painted for the glow. */
   x: number;
   y: number;
   width: number;
   height: number;
-  /** Two bytes a pixel: how much letter there is, and how much of it is the sentence in <mark>. */
+  /** Two bytes a pixel: how much there is, and how much of that is marked. */
   pixels: Uint8Array;
   columns: number;
   rows: number;
+}
+
+export interface Ink extends Picture {
   /** The end of the last line, where the light rests. */
   end: { x: number; y: number };
   size: number;
@@ -24,13 +30,89 @@ export interface Ink extends Shape {
 }
 
 const ROOM = 28;
+const sheet = () =>
+  document.createElement('canvas').getContext('2d', {
+    willReadFrequently: true,
+  });
+
+/**
+ * Paints a picture and reads back where there's something in it. It's painted in page px, and what's
+ * green counts as marked.
+ */
+export function picture(
+  { left, right, top, bottom }: Box,
+  density: number,
+  paint: (context: CanvasRenderingContext2D) => void,
+): Picture | null {
+  const context = sheet();
+  if (!context) return null;
+  const snap = (value: number) => Math.floor(value * density) / density;
+  const x = snap(left - ROOM);
+  const y = snap(top - ROOM);
+  const columns = Math.ceil((right + ROOM - x) * density);
+  const rows = Math.ceil((bottom + ROOM - y) * density);
+  context.canvas.width = columns;
+  context.canvas.height = rows;
+  context.scale(density, density);
+  context.translate(-x, -y);
+  paint(context);
+  const { data } = context.getImageData(0, 0, columns, rows);
+  const pixels = new Uint8Array(columns * rows * 2);
+  const lefts = new Int32Array(rows).fill(columns);
+  const rights = new Int32Array(rows).fill(-1);
+  let first = rows;
+  let last = 0;
+  for (let row = 0, i = 0; row < rows; row++)
+    for (let column = 0; column < columns; column++, i++) {
+      const cover = data[i * 4 + 3];
+      if (cover === 0) continue;
+      pixels[i * 2] = cover;
+      // Where green meets red it's partly marked.
+      const [red, green] = [data[i * 4], data[i * 4 + 1]];
+      if (green > 0) pixels[i * 2 + 1] = (cover * green) / (red + green);
+      if (cover < 60) continue;
+      if (column < lefts[row]) lefts[row] = column;
+      rights[row] = column;
+      if (row < first) first = row;
+      last = row;
+    }
+  return {
+    x,
+    y,
+    width: columns / density,
+    height: rows / density,
+    pixels,
+    columns,
+    rows,
+    top: y + first / density,
+    bottom: y + (last + 1) / density,
+    ink(from, to) {
+      let least = columns;
+      let most = -1;
+      const start = Math.max(0, Math.floor((from - y) * density));
+      const end = Math.min(rows, Math.ceil((to - y) * density));
+      for (let row = start; row < end; row++) {
+        least = Math.min(least, lefts[row]);
+        most = Math.max(most, rights[row]);
+      }
+      return most < 0 ? null : [x + least / density, x + most / density];
+    },
+  };
+}
+
+interface Word extends Box {
+  text: string;
+  font: string;
+  size: number;
+  tracking: string;
+  ascent: number;
+  marked: boolean;
+}
 
 export function inkOf(element: HTMLElement, density: number): Ink | null {
-  const context = document
-    .createElement('canvas')
-    .getContext('2d', { willReadFrequently: true });
+  const context = sheet();
   if (!context) return null;
-  const words = [];
+  const words: Word[] = [];
   const range = document.createRange();
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -60,43 +142,22 @@ export function inkOf(element: HTMLElement, density: number): Ink | null {
   }
   if (words.length === 0) return null;
 
-  const snap = (value: number) => Math.floor(value * density) / density;
-  const x = snap(Math.min(...words.map((word) => word.left)) - ROOM);
-  const y = snap(Math.min(...words.map((word) => word.top)) - ROOM);
-  const columns = Math.ceil(
-    (Math.max(...words.map((word) => word.right)) + ROOM - x) * density,
-  );
-  const rows = Math.ceil(
-    (Math.max(...words.map((word) => word.bottom)) + ROOM - y) * density,
-  );
-  context.canvas.width = columns;
-  context.canvas.height = rows;
-  context.scale(density, density);
-  context.textBaseline = 'alphabetic';
-  for (const word of words) {
-    context.font = word.font;
-    context.letterSpacing = word.tracking === 'normal' ? '0px' : word.tracking;
-    context.fillStyle = word.marked ? '#0f0' : '#f00';
-    context.fillText(word.text, word.left - x, word.top - y + word.ascent);
-  }
-  const { data } = context.getImageData(0, 0, columns, rows);
-  const pixels = new Uint8Array(columns * rows * 2);
-  const lefts = new Int32Array(rows).fill(columns);
-  const rights = new Int32Array(rows).fill(-1);
-  let first = rows;
-  let last = 0;
-  for (let row = 0, i = 0; row < rows; row++)
-    for (let column = 0; column < columns; column++, i++) {
-      const cover = data[i * 4 + 3];
-      if (cover === 0) continue;
-      pixels[i * 2] = cover;
-      if (data[i * 4 + 1] > data[i * 4]) pixels[i * 2 + 1] = cover;
-      if (cover < 60) continue;
-      if (column < lefts[row]) lefts[row] = column;
-      rights[row] = column;
-      if (row < first) first = row;
-      last = row;
+  const box = {
+    left: Math.min(...words.map((word) => word.left)),
+    right: Math.max(...words.map((word) => word.right)),
+    top: Math.min(...words.map((word) => word.top)),
+    bottom: Math.max(...words.map((word) => word.bottom)),
+  };
+  const painted = picture(box, density, (on) => {
+    on.textBaseline = 'alphabetic';
+    for (const word of words) {
+      on.font = word.font;
+      on.letterSpacing = word.tracking === 'normal' ? '0px' : word.tracking;
+      on.fillStyle = word.marked ? '#0f0' : '#f00';
+      on.fillText(word.text, word.left, word.top + word.ascent);
     }
+  });
+  if (!painted) return null;
 
   const lines: Box[] = [];
   let standing = NaN;
@@ -116,26 +177,7 @@ export function inkOf(element: HTMLElement, density: number): Ink | null {
   }
   const end = words[words.length - 1];
   return {
-    x,
-    y,
-    width: columns / density,
-    height: rows / density,
-    pixels,
-    columns,
-    rows,
-    top: y + first / density,
-    bottom: y + (last + 1) / density,
-    ink(top, bottom) {
-      let left = columns;
-      let right = -1;
-      const from = Math.max(0, Math.floor((top - y) * density));
-      const to = Math.min(rows, Math.ceil((bottom - y) * density));
-      for (let row = from; row < to; row++) {
-        left = Math.min(left, lefts[row]);
-        right = Math.max(right, rights[row]);
-      }
-      return right < 0 ? null : [x + left / density, x + right / density];
-    },
+    ...painted,
     end: {
       x: end.right + Math.min(30, Math.max(9, end.size * 0.34)),
       // Mid-letter after a line of text, on the baseline after big letters, like a full stop.

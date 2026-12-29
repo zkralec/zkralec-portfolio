@@ -77,8 +77,8 @@
   --color-light-artata: var(--color-ramp-0);
   --color-light-triage: #4c97ff;
   --color-light-sprint: #34d980;
-  --color-light-cmmc: #d48cff;
-  --color-light-bay: #ff7f9f;
+  --color-light-cmmc: #ff7f9f;
+  --color-light-bay: #d48cff;
 
   /* --------------------------------------------------------------------- Type: families */
   /* Clash Display 500 for h1, h2 and the hero line; General Sans for everything else; IBM Plex

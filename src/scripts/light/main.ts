@@ -4,6 +4,7 @@
  * under a link. Scroll position is only read.
  */
 import { createArtata } from './artata';
+import { createCmmc } from './cmmc';
 import {
   build,
   drawTrail,
@@ -63,6 +64,7 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
     createArtata(renderer),
     createTriage(renderer),
     sprint,
+    createCmmc(renderer),
     piece(renderer, 'links', [block('links', 'links', 0.85, { big: true })]),
   ];
   const links = createLinks([
