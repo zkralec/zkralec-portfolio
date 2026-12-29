@@ -23,6 +23,8 @@ const CLOSE = 120;
 /** Slower than this counts as holding still, and how close it comes to a light that does. */
 const CALM = 90;
 const SHY_OF = 44;
+/** Seconds the light waits for it where the visitor sent it. */
+const WAITS = 10;
 /** Seconds it stays below between two laps. */
 const HIDES = 2.6;
 
@@ -223,8 +225,11 @@ export function createChessie(renderer: Renderer, stage: Stage) {
         ? haven(LAPS[lap][1])
         : { x: event.clientX + scrollX, y: event.clientY + scrollY };
     if (water.wet(at.x, at.y)) water.push(at.x, at.y, 9, -9);
-    sent = at;
-    stays = 8;
+    // A mouse stays where it is. After a tap or a key the light waits there by itself.
+    if ((event as PointerEvent).pointerType !== 'mouse') {
+      sent = at;
+      stays = WAITS;
+    }
     if (apart({ x: at.x, y: at.y + 18 * size }, head) < 34 * size) dive();
   });
   const WAYS: Record<string, Spot> = {
@@ -240,7 +245,7 @@ export function createChessie(renderer: Renderer, stage: Stage) {
     event.preventDefault();
     const from = sent ?? haven(LAPS[1][1]);
     sent = water.nearest(from.x + step[0] * 36, from.y + step[1] * 36);
-    stays = 12;
+    stays = WAITS;
   });
 
   function live(dt: number) {
@@ -486,8 +491,9 @@ export function createChessie(renderer: Renderer, stage: Stage) {
     },
     lead(): Place | undefined {
       const at = pointed();
-      if (at) sent = null;
-      return at ?? sent ?? undefined;
+      // A finger that has just left still counts as pointing for a moment.
+      if (at && stays < WAITS - 0.4) sent = null;
+      return sent ?? at;
     },
     tick(dt: number, now: number) {
       plain.tick(dt, now);

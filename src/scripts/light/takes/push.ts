@@ -45,7 +45,8 @@ export function createPush(renderer: Renderer, stage: Stage) {
   let focused = false;
   let peace = 0;
 
-  function find_(list: [number, Mood][]) {
+  /** What a check has found. */
+  function pickOut(list: [number, Mood][]) {
     open.clear();
     for (const row of rows) {
       row.open = false;
@@ -101,31 +102,30 @@ export function createPush(renderer: Renderer, stage: Stage) {
       rows[i].heat = 0.8;
       knock(i, -260);
       later(own.tries === 1 ? 0.5 : 0.85, () => {
-        if (open.has(i)) popOut(i, 1500);
+        popOut(i, 1500);
+        status.textContent = 'It popped back out';
       });
       return;
     }
-    settle(i);
-    if (own.mood !== 'swaps') return;
     // Another one nearby goes instead.
     const near = [-9, 8, -7, 10, 12].map((by) => i + by);
-    const next = near.find((k) => rows[k] && !open.has(k));
-    if (next === undefined) return;
-    soon = [];
-    open.set(next, { mood: 'easy', tries: 1, been: false });
-    rows[next].open = true;
-    later(0.12, () => popOut(next, 1400));
-    beside = next;
-    status.textContent = `${open.size} to go`;
+    const next =
+      own.mood === 'swaps'
+        ? near.find((k) => rows[k] && !open.has(k))
+        : undefined;
+    if (next !== undefined) {
+      open.set(next, { mood: 'easy', tries: 1, been: false });
+      rows[next].open = true;
+      later(0.12, () => popOut(next, 1400));
+    }
+    settle(i);
+    if (next !== undefined) beside = next;
   }
 
   /** They're all in line. The light rides a wave up the side. */
   function* cheer(): Script {
-    const beside_ = (row: number) => ({
-      x: right() + 22,
-      y: middle(row),
-    });
-    yield* goTo(() => within(beside_(COMPUTERS - 1)), 10, 1.8);
+    const last = () => ({ x: right() + 22, y: middle(COMPUTERS - 1) });
+    yield* goTo(() => within(last()), 10, 1.8);
     let front = COMPUTERS - 1;
     let done = front + 1;
     let crest = 0;
@@ -174,7 +174,7 @@ export function createPush(renderer: Renderer, stage: Stage) {
     check.done = false;
     check.clock = -1;
     for (const row of rows) row.seen = false;
-    find_(picked.map((row, i) => [row, moods[(i + Math.floor(clock)) % 4]]));
+    pickOut(picked.map((row, i) => [row, moods[(i + Math.floor(clock)) % 4]]));
     yield* build(check, 2);
     status.textContent = `${open.size} to go`;
   }
@@ -224,7 +224,7 @@ export function createPush(renderer: Renderer, stage: Stage) {
     return { x: right() + Math.max(0, off) + 21, y: middle(beside) };
   }
 
-  find_(FIRST);
+  pickOut(FIRST);
   return Object.assign(made, {
     measure() {
       plain.measure();
@@ -270,7 +270,7 @@ export function createPush(renderer: Renderer, stage: Stage) {
     },
     clear() {
       soon = [];
-      find_(FIRST);
+      pickOut(FIRST);
       plain.clear();
       status.textContent = '';
     },

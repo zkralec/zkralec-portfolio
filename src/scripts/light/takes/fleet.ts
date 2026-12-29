@@ -29,6 +29,9 @@ const TOUCH = 13;
 /** How much of its own speed the light gives a row as it runs past its end, and at most. */
 const FLICK = 0.62;
 const FASTEST = 640;
+/** A row that sticks out into its way is knocked in, unless the light goes by slower than this. */
+const KNOCK = 2600;
+const BRISK = 220;
 
 export interface Row {
   /** How far right of its place it is and should be, and its speed. */
@@ -246,10 +249,13 @@ export function createFleet(
           }
           const above = middle(i) - y;
           // Going up or down through them brushes them to the side it's further from.
-          if (above * (above + stepDown) <= 0 && x > left && x < end)
+          const through = above * (above + stepDown) <= 0 && x > left;
+          if (through && x < end)
             row.speed +=
               (x > (left + end) / 2 ? -0.6 : 0.6) *
               Math.min(FASTEST, down * FLICK);
+          else if (through && row.off > 20 && x < end + row.off)
+            row.speed -= KNOCK * Math.min(1, down / BRISK);
           if (Math.abs(above) >= TOUCH) {
             row.held = 0;
             continue;

@@ -132,7 +132,7 @@ void main() {
   float near = uLight.z * exp(-d * d / 5200.);
   // It shines on the water around it.
   if (uWet > 0.) strength += near * .42 * (1. - marked);
-  strength *= 1. + min(water.g, 0.) * (1. - marked);
+  strength *= 1. + min(water.g, 0.) * (1. - .3 * marked);
   vec3 c = mix(base, uHot, max(smoothstep(.03, .7, heat), near * .8)) * strength;
   // Just lit rows glow a little past the letters' edges.
   float halo = (textureLod(uInk, vUv, 4.2).r * heat * heat * .62 + textureLod(uInk, vUv, 2.6).r * heat * .22) * uHalo * strength;

@@ -34,8 +34,9 @@ const NEAR = 44;
 
 interface Port {
   name: Block;
-  /** Where it is on the drawing, and by water on the page. */
+  /** Where it is on the drawing, where a boat stops for it, and that on the page. */
   spot: [number, number];
+  pier: [number, number];
   by: Place;
   /** Seconds since the light was last here. */
   since: number;
@@ -46,11 +47,13 @@ export function createSail(renderer: Renderer, stage: Stage) {
   const { made, cover, laid, water, onPage, pointed } = base;
   const plain = { ...made };
   const list = find('[data-ports]');
+  const pair = (text = '') => text.split(' ').map(Number) as [number, number];
   const ports: Port[] = [
     ...list.querySelectorAll<HTMLElement>('[data-at]'),
   ].map((element) => ({
     name: blockOf(element, 0.16),
-    spot: (element.dataset.at ?? '').split(' ').map(Number) as [number, number],
+    spot: pair(element.dataset.at),
+    pier: pair(element.dataset.pier ?? element.dataset.at),
     by: { x: 0, y: 0 },
     since: Infinity,
   }));
@@ -64,6 +67,8 @@ export function createSail(renderer: Renderer, stage: Stage) {
   let mine = false;
   let aboard = false;
   let clock = 0;
+  /** With reduced motion the names are all there, and the map behind them is darkened just once. */
+  let veiled = false;
 
   const steer = (to: Place) => {
     goal = water.nearest(to.x, to.y);
@@ -150,7 +155,8 @@ export function createSail(renderer: Renderer, stage: Stage) {
       const own = made.element.getBoundingClientRect();
       for (const port of ports) {
         const { x, y } = onPage(...port.spot);
-        port.by = water.nearest(x, y);
+        const pier = onPage(...port.pier);
+        port.by = water.nearest(pier.x, pier.y);
         // The name goes beside its place, on land. The script knows where that is on this screen.
         const { element } = port.name;
         const away = Number(element.dataset.away ?? 12);
@@ -163,6 +169,7 @@ export function createSail(renderer: Renderer, stage: Stage) {
         });
         measure(renderer, port.name);
       }
+      veiled = false;
       moor();
     },
     finish() {
@@ -236,13 +243,20 @@ export function createSail(renderer: Renderer, stage: Stage) {
         name.clock += dt;
         name.done = true;
         name.out = Math.max(0, Math.min(1, (port.since - STAYS) / 0.5));
+        const [line] = name.letters?.ink.lines ?? [];
+        if (line && !veiled)
+          water.veil(line, Math.min(1, name.clock / 0.12) * (1 - name.out));
         if (name.out === 1) {
           name.clock = -1;
           port.since = Infinity;
         }
       }
-      if (!still.matches && made.top < view.scroll + view.tall * 1.2)
-        water.flow(dt, renderer);
+      if (!still.matches) {
+        if (made.top < view.scroll + view.tall * 1.2) water.flow(dt, renderer);
+      } else if (!veiled) {
+        water.flow(0, renderer);
+        veiled = true;
+      }
     },
     draw(frame: Frame) {
       plain.draw(frame);

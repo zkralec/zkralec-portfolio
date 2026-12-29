@@ -4,7 +4,7 @@
  */
 import type { Picture } from '../ink';
 import type { Renderer } from '../render';
-import type { Place } from '../rest';
+import type { Box, Place } from '../rest';
 
 /** About how wide a cell is, how fast waves run, both in px, and how long they last in seconds. */
 const CELL = 4;
@@ -199,8 +199,10 @@ export function createWater() {
       for (let k = 0; k < cells.length; k++) {
         const i = cells[k];
         data[i * 2] = Math.max(-9, Math.min(9, height[i]));
-        data[i * 2 + 1] *= data[i * 2 + 1] < 0 ? clears : cools;
       }
+      // The shoreline is as much on land as on the water.
+      for (let at = 1; at < data.length; at += 2)
+        data[at] *= data[at] < 0 ? clears : cools;
       texture = renderer.field(columns, rows, data, texture);
     },
     still() {
@@ -278,6 +280,21 @@ export function createWater() {
           const off = (dx * dx + dy * dy) / (radius * radius);
           const dark = -level * Math.exp(-off * off);
           if (dark < data[i * 2 + 1]) data[i * 2 + 1] = dark;
+        }
+    },
+    /** The same behind a name, all of it, so it can be read where it crosses a river. */
+    veil(
+      { left: from, right: to, top: high, bottom: low }: Box,
+      level: number,
+    ) {
+      const soft = 7;
+      for (let y = high - soft; y < low + soft; y += tall)
+        for (let x = from - soft; x < to + soft; x += wide) {
+          if (x < left || y < top || x >= left + columns * wide) continue;
+          if (y >= top + rows * tall) continue;
+          const off = Math.max(from - x, x - to, high - y, y - low, 0);
+          const at = cellAt(x, y) * 2 + 1;
+          data[at] = Math.min(data[at], -level * (1 - off / soft));
         }
     },
     height: (x: number, y: number) => height[cellAt(x, y)] ?? 0,

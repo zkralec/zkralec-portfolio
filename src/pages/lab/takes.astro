@@ -97,7 +97,7 @@ const takes = [
       {
         take: 'push',
         name: 'Push them in',
-        hint: 'Push the ones that stick out back in, or tap them. Run along the edge too.',
+        hint: 'Some stick out. Push them back in, tap them, or sweep down the edge.',
       },
       {
         take: 'peek',
@@ -129,27 +129,30 @@ const takes = [
 const ports: {
   name: string;
   at: [lon: number, lat: number];
+  /** Where a boat stops for it, if that isn't the closest water. */
+  pier?: [lon: number, lat: number];
   side: 'left' | 'right';
   away?: number;
   up?: number;
   home?: boolean;
 }[] = [
   { name: 'Annapolis', at: [-76.48, 38.974], side: 'left' },
-  { name: 'Cambridge', at: [-76.0788, 38.5632], side: 'right' },
+  { name: 'Cambridge', at: [-76.0788, 38.5632], side: 'right', away: 18 },
   { name: 'Tangier', at: [-75.9919, 37.8257], side: 'right', away: 86 },
   { name: 'Reedville', at: [-76.2755, 37.8424], side: 'left' },
   { name: 'Cape Charles', at: [-76.0175, 37.2679], side: 'right' },
   { name: 'Norfolk', at: [-76.2859, 36.8508], side: 'right' },
-  { name: 'Yorktown', at: [-76.5097, 37.2388], side: 'left' },
+  { name: 'Yorktown', at: [-76.5097, 37.2388], side: 'left', up: -46 },
   {
     name: 'St. Mary’s',
     at: [-76.4344, 38.1871],
+    pier: [-76.45, 38.1],
     side: 'left',
     up: -54,
     home: true,
   },
   { name: 'Quantico', at: [-77.2936, 38.5218], side: 'left' },
-  { name: 'Rock Hall', at: [-76.235, 39.1382], side: 'right' },
+  { name: 'Rock Hall', at: [-76.235, 39.1382], side: 'right', away: 32 },
   { name: 'Havre de Grace', at: [-76.0916, 39.5493], side: 'left' },
   { name: 'Baltimore', at: [-76.58, 39.2633], side: 'left' },
 ];
@@ -441,9 +444,10 @@ const ports: {
           aria-label="Sail to the next place"
         ></button>
         <ul class="ports" data-ports aria-label="Places around the Bay">
-          {ports.map(({ name, at, side, away, up, home }) => (
+          {ports.map(({ name, at, pier, side, away, up, home }) => (
             <li
               data-at={bay.at(...at).join(' ')}
+              data-pier={pier && bay.at(...pier).join(' ')}
               data-side={side}
               data-away={away}
               data-up={up}

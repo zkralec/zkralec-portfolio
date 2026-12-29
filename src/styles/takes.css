@@ -8,6 +8,10 @@
 .takes .piece {
   min-height: calc(100svh - var(--bar));
 }
+/* What the words and the bar leave of a phone's screen. */
+.takes .bay {
+  height: min(58svh, 100svh - 22rem - var(--bar));
+}
 .take {
   display: contents;
 }
@@ -36,6 +40,7 @@
   display: none;
 }
 .bar fieldset {
+  grid-column: 1 / -1;
   display: flex;
   gap: var(--spacing-1);
   min-width: 0;
@@ -74,8 +79,9 @@
 .bar button {
   margin-right: calc(-1 * var(--spacing-3));
 }
+/* On a phone the hint has the first line, with the button at its end, and the takes the second. */
 .bar .hint {
-  grid-area: 1 / 1 / auto / -1;
+  grid-area: 1 / 1;
   max-width: none;
   margin: 0;
   font-size: var(--text-small);
@@ -129,7 +135,7 @@
 .case {
   display: grid;
   align-content: center;
-  gap: var(--spacing-4);
+  gap: var(--spacing-3);
 }
 .said {
   display: grid;
@@ -162,7 +168,7 @@
 }
 .torn {
   display: grid;
-  gap: var(--spacing-4);
+  gap: var(--spacing-2);
 }
 .leans,
 .asks {
@@ -173,12 +179,12 @@
 }
 .leans {
   margin-top: var(--spacing-2);
-  font-size: 1.625rem;
+  font-size: 1.5rem;
   line-height: 1.1;
 }
 .asks {
-  margin-top: var(--spacing-5);
-  font-size: 2.125rem;
+  margin-top: var(--spacing-3);
+  font-size: 1.875rem;
   line-height: 1.06;
   text-wrap: balance;
 }
@@ -192,20 +198,33 @@
 }
 
 /* The places around the Bay. The script puts each beside its own spot on the drawing. */
+.ports {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
 .ports li {
   position: absolute;
   max-width: none;
   font-size: var(--text-small);
   line-height: 1.2;
   white-space: nowrap;
-  pointer-events: none;
 }
 
+/* A drawing beside its words has the whole height for itself. */
+@media (min-width: 48rem) and (min-aspect-ratio: 5 / 4) {
+  .takes .bay {
+    height: calc(100svh - var(--bar) - 2 * var(--spacing-gutter));
+  }
+}
 @media (min-width: 48rem) {
   .scenes {
     --decided: clamp(1.875rem, 2.95vw, 3.25rem);
     --says: clamp(1.125rem, 1.5vw, 1.625rem);
     grid-area: 2 / 1 / 4;
+  }
+  .case {
+    gap: var(--spacing-4);
   }
   .said {
     gap: calc(1.6 * var(--says));
@@ -228,6 +247,7 @@
     font-size: clamp(1.875rem, 2.7vw, 3rem);
   }
   .asks {
+    margin-top: var(--spacing-5);
     font-size: clamp(2.5rem, 3.9vw, 4.25rem);
   }
   /* Across from the team's name. */
@@ -249,5 +269,8 @@
   }
   .bar .hint {
     grid-area: auto;
+  }
+  .bar fieldset {
+    grid-column: auto;
   }
 }
