@@ -7,6 +7,7 @@
  * letters in the same places and the HTML turns transparent; without JavaScript or WebGL 2 the HTML shows.
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import { bay } from '../../lib/bay';
 import { getProfile } from '../../lib/content';
 
 const profile = await getProfile();
@@ -122,6 +123,66 @@ const ticket = {
         <h2 id="cmmc">CMMC audit program</h2>
         <p class="line">
           It checks 100+ computers in about 10 minutes of work a day.
+        </p>
+      </div>
+    </section>
+
+    <section class="piece piece-bay" data-piece="bay" aria-labelledby="bay">
+      <svg
+        class="bay"
+        data-bay
+        viewBox={`0 0 ${bay.width} ${bay.height}`}
+        aria-hidden="true"
+        focusable="false"
+      >
+        <defs>
+          <pattern
+            id="bay-rows"
+            width="24"
+            height="12"
+            patternUnits="userSpaceOnUse"
+          >
+            <rect
+              width="24"
+              height="7"
+              fill="currentColor"
+              opacity="0.44"
+            ></rect>
+          </pattern>
+          <radialGradient
+            id="bay-fade"
+            data-bay-ocean
+            gradientUnits="userSpaceOnUse"
+            cx={bay.ocean.x}
+            cy={bay.ocean.y}
+            r={bay.ocean.reach}
+          >
+            <stop offset="0.36" stop-color="white"></stop>
+            <stop offset="1" stop-color="white" stop-opacity="0"></stop>
+          </radialGradient>
+          <mask id="bay-ocean">
+            <path d={bay.ocean.path} fill="url(#bay-fade)"></path>
+          </mask>
+        </defs>
+        <path
+          data-water
+          d={bay.path}
+          fill="url(#bay-rows)"
+          fill-rule="evenodd"
+          stroke="currentColor"
+          stroke-width="4"
+        ></path>
+        <path
+          data-ocean
+          d={bay.ocean.path}
+          fill="url(#bay-rows)"
+          mask="url(#bay-ocean)"
+        ></path>
+      </svg>
+      <div class="words" data-ink="words">
+        <h2 id="bay">Chesapeake Community Connect</h2>
+        <p class="line">
+          A story map of the Bay. I led QA and automated its tests.
         </p>
       </div>
     </section>
@@ -331,6 +392,21 @@ const ticket = {
     background: none;
   }
 
+  .piece-bay {
+    --ink: var(--color-light-bay);
+    display: grid;
+    grid-template-rows: 1fr auto;
+    gap: var(--spacing-6);
+  }
+  .bay {
+    justify-self: center;
+    width: auto;
+    height: 58svh;
+  }
+  .lit .bay {
+    visibility: hidden;
+  }
+
   .piece-links {
     display: grid;
     align-content: center;
@@ -398,6 +474,14 @@ const ticket = {
     }
     .fleet {
       --row: clamp(3px, 0.68svh, 8px);
+    }
+    .piece-bay {
+      grid-template: 1fr / minmax(0, 36rem) minmax(0, 1fr);
+      align-items: center;
+    }
+    .bay {
+      grid-area: 1 / 2;
+      height: calc(100svh - 2 * var(--spacing-gutter));
     }
     .time {
       font-size: 25vw;
