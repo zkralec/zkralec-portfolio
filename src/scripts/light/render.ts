@@ -49,7 +49,7 @@ uniform vec4 uPass[64];
 uniform vec4 uAgain[12];
 uniform vec4 uAgainAt[12];
 uniform int uAgainCount;
-uniform float uAgainClock, uDim, uOut;
+uniform float uAgainClock, uDim, uOut, uShine;
 uniform vec3 uColor, uHot;
 uniform vec3 uLight;
 uniform vec4 uPluck;
@@ -97,7 +97,7 @@ void main() {
   float halo = textureLod(uInk, vUv, 4.2).r * heat * heat * .62 + textureLod(uInk, vUv, 2.6).r * heat * .22;
   float rows = (uFoot - uTop) / uPitch;
   float out_ = 1. - smoothstep(0., .12, uOut * 1.12 - (1. - row / rows));
-  c = max(c * ink.r * bead, mix(uColor, uHot, .4) * halo) * out_;
+  c = max(c * ink.r * bead, mix(uColor, uHot, .4) * halo) * out_ * uShine;
   color = vec4(c, 1.);
 }`;
 
@@ -240,6 +240,8 @@ export interface LettersLook {
   color: Color;
   /** Rows cut the letters' edges into steps. Only big letters stay legible that way. */
   big: boolean;
+  /** How bright it all is: less than 1 while an unfinished piece fades. */
+  shine: number;
   /** 0 to 1: rows going dark, from the top. */
   out: number;
   again?: { plan: Pass[]; clock: number; dim: number };
@@ -254,6 +256,7 @@ export interface LilyLook {
   tilt: number;
   place: [number, number, number];
   imprint: number;
+  shine: number;
   size: number;
   pointer: [number, number, number, number];
   sweep: [number, number];
@@ -491,6 +494,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.uniform1f(at('uCut'), look.big ? 1 : 0);
       gl.uniform1f(at('uGap'), look.big ? 0.82 : 0.4);
       gl.uniform1f(at('uOut'), look.out);
+      gl.uniform1f(at('uShine'), look.shine);
       gl.uniform3f(at('uColor'), ...look.color);
       gl.uniform3f(at('uHot'), ...hot);
       gl.uniform3f(at('uLight'), lightX, lightY, lightPower);
@@ -557,12 +561,12 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       // What it leaves on the page when it lifts off.
       if (look.imprint > 0) {
         posed(at, 0);
-        gl.uniform1f(at('uShine'), look.imprint);
+        gl.uniform1f(at('uShine'), look.imprint * look.shine);
         gl.uniform1f(at('uPushed'), 0);
         gl.drawArrays(gl.POINTS, 0, lilyCount);
       }
       posed(at, look.lift);
-      gl.uniform1f(at('uShine'), 1);
+      gl.uniform1f(at('uShine'), look.shine);
       gl.uniform1f(at('uPushed'), 1);
       gl.drawArrays(gl.POINTS, 0, lilyCount);
     },

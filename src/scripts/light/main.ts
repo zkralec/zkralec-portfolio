@@ -33,10 +33,15 @@ interface Block extends Build {
 interface Piece {
   name: string;
   element: HTMLElement;
+  /** Where its section starts, and the top and bottom of all it draws. */
   top: number;
-  height: number;
+  high: number;
+  low: number;
   color: Color;
-  started: boolean;
+  /** It's built once, as a whole. If the light has to leave early what there is fades, and it waits again. */
+  state: 'waiting' | 'building' | 'built' | 'fading';
+  /** How bright it is: 1, or less while it fades. */
+  shine: number;
   blocks: Block[];
 }
 
@@ -102,9 +107,11 @@ async function start(
       name,
       element,
       top: 0,
-      height: 1,
+      high: 0,
+      low: 1,
       color: colorOf(element, '--ink'),
-      started: false,
+      state: 'waiting',
+      shine: 1,
       blocks,
     };
   };
@@ -115,7 +122,7 @@ async function start(
     piece('sprint', [sprint, time]),
     piece('links', [links]),
   ];
-  const [, , triagePiece, sprintPiece] = pieces;
+  const [, artataPiece, triagePiece, sprintPiece] = pieces;
   const voidColor = colorOf(root, '--color-light-void');
 
   // ---------------------------------------------------------------------------------------- Layout
@@ -171,6 +178,8 @@ async function start(
     dot: number;
     /** Seconds since it left the page, or -1 while it lies on it. */
     lifted: number;
+    /** Its file is still on the way. */
+    late: boolean;
   } = {
     stage: find('[data-lily]'),
     clock: -1,
@@ -180,6 +189,7 @@ async function start(
     radius: 1,
     dot: 2,
     lifted: -1,
+    late: true,
   };
 
   function measureLily() {
@@ -275,6 +285,27 @@ async function start(
     again.seconds = at;
   }
 
+  /** Takes the top and bottom of everything a piece draws. */
+  function extend(item: Piece) {
+    const drawn = item.blocks.flatMap(({ letters }) =>
+      letters ? [letters.ink] : [],
+    );
+    const plans = item === artataPiece && lily.plan ? [lily.plan] : [];
+    const highs = [
+      ...drawn.map(({ top }) => top),
+      ...plans.map(
+        ({ passes, reach }) => passes[passes.length - 1].y - reach / 2,
+      ),
+    ];
+    const lows = [
+      ...drawn.map(({ bottom }) => bottom),
+      ...plans.map(({ foot }) => foot),
+    ];
+    if (item === sprintPiece) lows.push(waiting.y);
+    item.high = Math.min(...highs);
+    item.low = Math.max(...lows);
+  }
+
   const anchors = [
     ...document.querySelectorAll<HTMLAnchorElement>("[data-ink='links'] a"),
   ].map((element) => ({ element, left: 0, right: 0, y: 0 }));
@@ -287,11 +318,8 @@ async function start(
     density = Math.min(devicePixelRatio, 2);
     renderer.resize(width, height, density);
     scroll = scrollY;
-    for (const item of pieces) {
-      const box = item.element.getBoundingClientRect();
-      item.top = box.top + scrollY;
-      item.height = box.height;
-    }
+    for (const item of pieces)
+      item.top = item.element.getBoundingClientRect().top + scrollY;
     // Under the ticket, as on a phone, the team's name is entered from its right: the thread stays clear of it.
     team.startRight =
       team.element.getBoundingClientRect().left <
@@ -317,6 +345,7 @@ async function start(
     else time.element.textContent = '';
     measureAgain();
     measureLily();
+    for (const item of pieces) extend(item);
     const context = document.createElement('canvas').getContext('2d');
     for (const anchor of anchors) {
       const box = anchor.element.getClientRects()[0];
@@ -365,42 +394,46 @@ async function start(
     light.x += light.vx * dt;
     light.y += light.vy * dt;
     // However fast the page goes by, the edge of the screen takes the light along.
-    const inside = Math.min(width - 6, Math.max(6, light.x));
-    if (inside !== light.x) light.vx = 0;
-    light.x = inside;
-    const top = scroll + 12;
-    const bottom = scroll + innerHeight - 12;
-    if (light.y < top) {
-      light.y = top;
-      light.vy = Math.max(light.vy, 0);
-    } else if (light.y > bottom) {
-      light.y = bottom;
-      light.vy = Math.min(light.vy, 0);
-    }
+    const inside = within(light);
+    if (inside.x !== light.x) light.vx = 0;
+    if (inside.y > light.y) light.vy = Math.max(light.vy, 0);
+    if (inside.y < light.y) light.vy = Math.min(light.vy, 0);
+    light.x = inside.x;
+    light.y = inside.y;
     return Math.hypot(goal.x - light.x, goal.y - light.y);
   }
 
-  function* goTo(goal: () => Place, within = 16, power = 1.45): Script {
+  function* goTo(goal: () => Place, near = 16, power = 1.45): Script {
     for (let spent = 0; spent < 1.6;) {
       const dt = yield;
       spent += dt;
-      if (steer(goal(), dt, rate * power) < within) return;
+      if (steer(goal(), dt, rate * power) < near) return;
     }
+  }
+
+  /** The light never leaves the screen. It lays rows below the fold from along the bottom edge. */
+  function within({ x, y }: Place): Place {
+    const edge = 12;
+    return {
+      x: Math.min(width - 6, Math.max(6, x)),
+      y: Math.min(scroll + innerHeight - edge, Math.max(scroll + edge, y)),
+    };
   }
 
   const spot: [number, number] = [0, 0];
   function* follow(path: Plan, item: { clock: number }): Script {
     along(path, item.clock, spot);
     const begun = item.clock;
-    const offX = light.x - spot[0];
-    const offY = light.y - spot[1];
+    const start = within({ x: spot[0], y: spot[1] });
+    const offX = light.x - start.x;
+    const offY = light.y - start.y;
     while (item.clock < path.seconds) {
       const dt = yield;
       item.clock += dt * rate;
       along(path, item.clock, spot);
       const off = Math.max(0, 1 - (item.clock - begun) / 0.09) ** 2;
-      const x = spot[0] + offX * off;
-      const y = spot[1] + offY * off;
+      const on = within({ x: spot[0], y: spot[1] });
+      const { x, y } = within({ x: on.x + offX * off, y: on.y + offY * off });
       light.vx = (x - light.x) / dt;
       light.vy = (y - light.y) / dt;
       light.x = x;
@@ -409,29 +442,25 @@ async function start(
     light.vx = light.vy = 0;
   }
 
-  /** Where a build starts: its lowest row, or the lowest one on screen. */
-  function entry(path: Plan | undefined): Place & { at: number } {
-    if (!path) return { x: light.x, y: light.y, at: 0 };
-    const pass =
-      path.passes.find(({ y }) => y < scroll + height - 6) ?? path.passes[0];
-    return { x: pass.from, y: pass.y, at: pass.at };
+  /** Where a build starts. */
+  function entry(path: Plan | undefined): Place {
+    const [first] = path?.passes ?? [];
+    return first ? { x: first.from, y: first.y } : { x: light.x, y: light.y };
   }
 
   function* build(item: Build): Script {
     const { plan: path } = item;
     if (!path) return;
-    // It keeps to the row it set out for, unless that one leaves the screen.
-    let first = entry(path);
-    yield* goTo(() => {
-      if (first.y > scroll + height - 6) first = entry(path);
-      return first;
-    });
-    item.clock = first.at;
+    yield* goTo(() => within(entry(path)));
+    item.clock = 0;
     yield* follow(path, item);
     item.done = true;
   }
   function* wait(seconds: number): Script {
-    for (let spent = 0; spent < seconds;) spent += yield;
+    for (let spent = 0; spent < seconds;) {
+      spent += yield;
+      Object.assign(light, within(light));
+    }
   }
 
   let born = 0;
@@ -443,9 +472,8 @@ async function start(
       yield* build(line);
     },
     *artata() {
-      while (!lily.plan) steer(shown(light), yield);
       yield* build(lily);
-      lily.lifted = 0;
+      if (lily.plan) lily.lifted = 0;
       light.vx = 1500;
       yield* build(artata);
     },
@@ -454,14 +482,10 @@ async function start(
       light.vx = 1500;
       yield* build(ticket);
       yield* wait(0.06);
-      // What comes next is worth seeing, so it waits for the sentence and the name to be on screen.
-      const lowest = Math.max(ticket.plan?.foot ?? 0, team.plan?.foot ?? 0);
-      while (lowest + 8 > scroll + innerHeight)
-        steer(shown(endOf(ticket)), yield);
       light.vx = 700;
       const [first] = again.passes;
       if (first) {
-        yield* goTo(() => ({ x: first.from, y: first.y }));
+        yield* goTo(() => within({ x: first.from, y: first.y }));
         again.clock = 0;
         yield* follow(
           { passes: again.passes, foot: 0, reach: 1, seconds: again.seconds },
@@ -470,7 +494,7 @@ async function start(
       }
       // Straight on across to the name, leaving a thread.
       light.vx = 2600;
-      const across = goTo(() => entry(team.plan), 10);
+      const across = goTo(() => within(entry(team.plan)), 10);
       while (true) {
         const dt = yield;
         if (across.next(dt).done) break;
@@ -486,9 +510,10 @@ async function start(
     },
   };
 
-  /** A piece that scrolled away before it was done is finished when the visitor comes back. */
+  /** Shows a piece finished: for reduced motion, and when the page's layout changes. */
   function finish(item: Piece) {
-    item.started = true;
+    item.state = 'built';
+    item.shine = 1;
     for (const each of item.blocks) {
       if (each === time) continue;
       each.done = true;
@@ -500,6 +525,38 @@ async function start(
       lily.lifted = Math.max(lily.lifted, 3);
     }
     if (item === triagePiece) again.clock = 60;
+  }
+  /** Takes a piece back to nothing, to be built from its first row again. */
+  function clear(item: Piece) {
+    item.state = 'waiting';
+    item.shine = 1;
+    for (const each of item.blocks) {
+      if (each === time) continue;
+      each.done = false;
+      each.clock = -1;
+    }
+    if (item === artataPiece) {
+      lily.done = false;
+      lily.clock = lily.lifted = -1;
+    }
+    if (item === triagePiece) {
+      again.clock = -1;
+      again.dim = 0;
+      thread.length = 0;
+    }
+  }
+  /** The light goes on without finishing it. */
+  function abandon(item: Piece) {
+    script = null;
+    // It drops what it was doing, and most of the speed it was doing it at.
+    light.vx *= 0.12;
+    light.vy *= 0.12;
+    if (item === sprintPiece && sprint.done) {
+      // It was building someone's time. That's theirs, however fast they left.
+      time.clock = 60;
+      time.done = true;
+      item.state = 'built';
+    } else item.state = 'fading';
   }
 
   const endOf = (item: Block): Place => item.letters?.ink.end ?? light;
@@ -589,7 +646,7 @@ async function start(
         }
       } else steer({ x: linkTo, y: link.y }, dt, 1.9);
     } else {
-      const goal = active.started ? rest(active) : travel(active);
+      const goal = active.state === 'built' ? rest(active) : travel(active);
       steer(shown(goal), dt);
     }
     if (tail.out && !linked) {
@@ -600,33 +657,40 @@ async function start(
     }
   }
   const next = (item: Piece): Build | undefined =>
-    item.name === 'artata' ? lily : item.blocks[0];
+    item === artataPiece ? lily : item.blocks[0];
   /** It sets off for a piece once a good third of it shows. */
   const LEAVES = 0.62;
-  /** The scroll position a piece begins at: enough of it shows, and so does its lowest row. */
-  function begins(item: Piece) {
-    const lowest = (next(item)?.plan?.passes[0].y ?? item.top) + 24;
-    const enough = item.top + innerHeight * 0.6;
-    return (
-      Math.max(enough, Math.min(lowest, item.top + innerHeight)) - innerHeight
-    );
-  }
+  /** The share of a piece's drawing that's on screen, or of the screen if that's the smaller. */
+  const inView = ({ high, low }: Piece) =>
+    (Math.min(scroll + innerHeight, low + 8) - Math.max(scroll, high - 8)) /
+    Math.min(innerHeight, low - high + 16);
+  /**
+   * A piece starts once all of it shows, or most of it does and the page is coming to a stop. Not
+   * while it's only flying by: then it's built when the visitor comes back.
+   */
+  const starts = (item: Piece) => {
+    if (item === artataPiece && lily.late) return false;
+    const share = inView(item);
+    return (share > 0.995 && pace < 1300) || (share > 0.66 && pace < 260);
+  };
+  /** The scroll position at which all of a piece shows, coming from above. */
+  const begins = ({ high, low }: Piece) =>
+    Math.min(low + 8 - innerHeight, high);
   /** Until then it goes down the page at the visitor's own pace, and arrives as the lowest row does. */
   function travel(item: Piece): Place {
     const first = entry(next(item)?.plan);
     const index = pieces.indexOf(item);
-    const row = next(item)?.plan?.passes[0];
-    if (index < 1 || !row) return first;
+    if (index < 1 || !next(item)?.plan) return first;
     const from = rest(pieces[index - 1]);
     const leaves = item.top - innerHeight * LEAVES;
     const part = Math.min(
       1,
-      Math.max(0, (scroll - leaves) / (begins(item) - leaves)),
+      Math.max(0, (scroll - leaves) / Math.max(1, begins(item) - leaves)),
     );
     const across = part * part * (3 - 2 * part);
     return {
-      x: from.x + (row.from - from.x) * across,
-      y: from.y + (row.y - from.y) * part,
+      x: from.x + (first.x - from.x) * across,
+      y: from.y + (first.y - from.y) * part,
     };
   }
 
@@ -757,34 +821,20 @@ async function start(
     const line = scroll + innerHeight * LEAVES;
     active = pieces.findLast((item) => item.top <= line) ?? pieces[0];
     if (still.matches) return;
-    rate = 1;
-    if (script && running !== active) {
-      const seen =
-        Math.min(scroll + innerHeight, running.top + running.height) -
-        Math.max(scroll, running.top);
-      const gone = light.y < scroll - 20 || light.y > scroll + innerHeight + 20;
-      if (gone || seen < innerHeight * 0.12) {
-        finish(running);
-        script = null;
-        // It drops what it was doing, and most of the speed it was doing it at.
-        light.vx *= 0.12;
-        light.vy *= 0.12;
-      } else rate = 2.2;
-    }
-    if (script || active.started) return;
-    const seen =
-      Math.min(scroll + innerHeight, active.top + active.height) -
-      Math.max(scroll, active.top);
-    if (
-      scroll >= begins(active) ||
-      // It doesn't wait out the slow end of a flick.
-      (seen > innerHeight * 0.42 && pace < 150)
-    ) {
-      active.started = true;
-      running = active;
-      script = scripts[active.name]();
-      script.next(0);
-    }
+    // It hurries when the visitor is already on the way to the next piece.
+    rate = script && running !== active ? 2.2 : 1;
+    if (script && running !== active && inView(running) < 0.15)
+      abandon(running);
+    for (const item of pieces)
+      if (item.state === 'fading') {
+        item.shine -= dt / 0.25;
+        if (item.shine <= 0) clear(item);
+      }
+    if (script || active.state !== 'waiting' || !starts(active)) return;
+    active.state = 'building';
+    running = active;
+    script = scripts[active.name]();
+    script.next(0);
   }
 
   function frame(now: number) {
@@ -812,7 +862,10 @@ async function start(
       const steps = Math.max(1, Math.round(dt * 480));
       for (let i = 0; i < steps; i++) {
         if (script) {
-          if (script.next(dt / steps).done) script = null;
+          if (script.next(dt / steps).done) {
+            script = null;
+            running.state = 'built';
+          }
         } else roam(dt / steps);
         newest = (newest + 1) % TRAIL;
         trail[newest * 2] = light.x;
@@ -863,13 +916,14 @@ async function start(
       const lift = s < 0 ? 0 : still.matches ? 1 : Math.min(1, s / 1.7);
       renderer.drawLily({
         clock: lily.clock,
-        color: pieces[1].color,
+        color: artataPiece.color,
         lift,
         spin: still.matches ? -0.5 : s < 0 ? 0 : sway(s),
         tilt: 0.3,
         place: [lily.x, lily.y, lily.radius],
         // What it leaves flat on the page is gone by the time it's up.
         imprint: s < 0 ? 0 : (1 - lift) ** 2,
+        shine: artataPiece.shine,
         size: lily.dot,
         pointer: [
           pointer.x,
@@ -888,6 +942,7 @@ async function start(
           clock: each.clock,
           color: item.color,
           big: each.big,
+          shine: item.shine,
           out: each.out,
           again:
             each === ticket && again.clock >= 0
@@ -908,7 +963,8 @@ async function start(
     for (let i = 4; i < thread.length; i += 4) {
       const a = thread[i - 4];
       const b = thread[i];
-      const heat = 0.34 + 0.66 * Math.exp(-(clock - b.at) / 0.45);
+      const heat =
+        (0.34 + 0.66 * Math.exp(-(clock - b.at) / 0.45)) * triagePiece.shine;
       renderer.stroke(a.x, a.y, b.x, b.y, 0.75, 0.75, heat, heat);
     }
     renderer.drawStrokes(triagePiece.color, 0);
@@ -943,7 +999,10 @@ async function start(
 
     // The light itself.
     const ready =
-      active === sprintPiece && active.started && !script && !time.done;
+      active === sprintPiece &&
+      active.state === 'built' &&
+      !script &&
+      !time.done;
     const want = tail.out && linked ? 1.9 : ready ? 7.4 - 4 * tension : 4.6;
     light.wide += (want - light.wide) * (1 - Math.exp(-dt * 20));
     const breath = still.matches
@@ -960,12 +1019,15 @@ async function start(
   }
 
   // ------------------------------------------------------------------------------------------ Begin
-  const response = fetch(lilyFile).then(async ({ body }) => {
-    if (!body) return;
-    const plain = body.pipeThrough(new DecompressionStream('gzip'));
-    const bytes = await new Response(plain).arrayBuffer();
-    lily.source = unpackLily(new Uint8Array(bytes));
-  });
+  const response = fetch(lilyFile)
+    .then(async ({ body }) => {
+      if (!body) return;
+      const plain = body.pipeThrough(new DecompressionStream('gzip'));
+      const bytes = await new Response(plain).arrayBuffer();
+      lily.source = unpackLily(new Uint8Array(bytes));
+    })
+    // Without its file the piece is its words.
+    .catch(console.error);
   // The letters are drawn from the page's fonts, so those come first.
   await Promise.race([
     Promise.all(
@@ -989,7 +1051,11 @@ async function start(
   for (let i = 0; i < TRAIL; i++) trail.set([light.x, light.y], i * 2);
   last = performance.now();
   requestAnimationFrame(frame);
-  void response.then(measureLily);
+  void response.then(() => {
+    lily.late = false;
+    measureLily();
+    extend(artataPiece);
+  });
 
   let size = '';
   new ResizeObserver(() => {
