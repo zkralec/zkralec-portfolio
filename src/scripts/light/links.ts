@@ -87,6 +87,8 @@ export function createLinks(
     },
     /** Finds a piece's links, once its letters are known. */
     know(piece: Piece) {
+      for (const [element, place] of places)
+        if (place.piece === piece) places.delete(element);
       for (const { letters } of piece.blocks)
         for (const anchor of letters?.ink.links ?? [])
           places.set(anchor.element, { anchor, piece });

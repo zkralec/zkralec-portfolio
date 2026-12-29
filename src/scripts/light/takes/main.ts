@@ -6,13 +6,15 @@ import { find, type Piece } from '../piece';
 import type { Renderer } from '../render';
 import { createTriage } from '../triage';
 import { createChessie } from './chessie';
+import { createCross } from './cross';
+import { createNext } from './next';
 import { createPeek } from './peek';
 import { createPush } from './push';
 import { createSail } from './sail';
 
 type Make = (renderer: Renderer, stage: Stage) => Piece;
 const TAKES: Record<string, Record<string, Make>> = {
-  triage: { now: createTriage },
+  triage: { now: createTriage, cross: createCross, next: createNext },
   cmmc: { now: createCmmc, push: createPush, peek: createPeek },
   bay: { now: createBay, sail: createSail, chessie: createChessie },
 };

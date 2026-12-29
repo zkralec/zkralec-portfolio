@@ -52,7 +52,7 @@ export function createPeek(renderer: Renderer, stage: Stage) {
   const base = createFleet(renderer, { out: [62, 78] });
   const { made, rows, fleet, check, right, middle } = base;
   const plain = { ...made };
-  const reach = find<HTMLButtonElement>('[data-reach]');
+  const reach = find<HTMLButtonElement>("[data-reach='peek']");
   const status = find('[data-status]');
 
   let heads: Head[] = [];

@@ -21,13 +21,73 @@ const ticket = {
     'Four coworkers on the same office Wi-Fi disconnect at the same time on laptops with and without the recent VPN client update.',
   team: 'Network Operations',
 };
+const [five, limited] = ticket.before;
+
+/**
+ * Made-up tickets, in people's own words. What the light makes of each is what ticket-triage's own rules make
+ * of it, with the first sentence as the summary and all three as the description.
+ */
+const tickets: {
+  says: string[];
+  decided?: number;
+  team?: string;
+  asks?: string;
+}[] = [
+  {
+    says: [
+      'Not to be dramatic.',
+      'Everyone on the office Wi-Fi lost their VPN connection at 9:02.',
+      'We are now talking to each other.',
+    ],
+    decided: 1,
+    team: 'Network Operations',
+  },
+  {
+    says: [
+      'My managed laptop can’t connect after the VPN client update.',
+      'My coworker’s works fine, which is honestly insulting.',
+      'I didn’t touch anything.',
+    ],
+    decided: 0,
+    team: 'Endpoint Support',
+  },
+  {
+    says: [
+      'My VPN disconnects again.',
+      'It knows what it did.',
+      'Thanks, you’re the best!',
+    ],
+    asks: 'Are other users on the same network affected?',
+  },
+  {
+    says: [
+      'I got a new phone.',
+      'After my account reset, MFA enrollment keeps failing.',
+      'It wants proof that I’m me.',
+    ],
+    decided: 1,
+    team: 'Identity & Access',
+  },
+];
 
 /** Each piece's takes, and what there is to try. */
 const takes = [
   {
     piece: 'triage',
     title: 'Ticket Triage',
-    takes: [{ take: 'now', name: 'As it is', hint: 'What’s on the page now.' }],
+    takes: [
+      { take: 'now', name: 'As it is', hint: 'What’s on the page now.' },
+      {
+        take: 'cross',
+        name: 'Cross it out',
+        hint: 'Cross out what decided it, and it has to think again.',
+      },
+      {
+        take: 'next',
+        name: 'Next ticket',
+        hint: 'Tickets the way people write them. Try all four.',
+      },
+    ],
   },
   {
     piece: 'cmmc',
@@ -145,6 +205,146 @@ const ports: {
           {ticket.team}
         </p>
       </div>
+
+      <div class="take" data-for="cross">
+        <div class="scenes" data-cases>
+          <div class="scene" data-scene="abc" data-on>
+            <div class="case">
+              <div class="said alone">
+                <p data-says>{five}</p>
+                <p data-says>{limited}</p>
+                <p class="decided" data-says data-cross="c">
+                  <mark>{ticket.evidence}</mark>
+                </p>
+              </div>
+              <p class="acts" data-acts>
+                <button type="button" class="act" data-cross="c">
+                  Cross it out
+                </button>
+              </p>
+            </div>
+            <p class="team" data-team>
+              <span class="sr-only">That goes to </span>
+              {ticket.team}
+            </p>
+          </div>
+
+          <div class="scene" data-scene="ab">
+            <div class="case">
+              <div class="torn">
+                {[
+                  { out: 'a', says: five, team: ticket.team },
+                  { out: 'b', says: limited, team: 'Endpoint Support' },
+                ].map(({ out, says, team }) => (
+                  <div>
+                    <p data-side data-cross={out}>
+                      <mark>{says}</mark>
+                    </p>
+                    <p class="leans" data-leans>
+                      <span class="sr-only">That points to </span>
+                      {team}
+                    </p>
+                    <p class="acts" data-acts>
+                      <button type="button" class="act" data-cross={out}>
+                        Cross it out
+                      </button>
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <p class="asks" data-asks>
+                Do devices without the VPN client update also disconnect on the
+                same network?
+              </p>
+              <p class="acts" data-acts>
+                <button type="button" class="act" data-answer>
+                  Yes, they do
+                </button>
+              </p>
+            </div>
+          </div>
+
+          {[
+            { left: 'a', says: five, team: ticket.team },
+            { left: 'b', says: limited, team: 'Endpoint Support' },
+          ].map(({ left, says, team }) => (
+            <div class="scene" data-scene={left}>
+              <div class="case">
+                <div class="said alone">
+                  <p class="decided" data-says data-cross={left}>
+                    <mark>{says}</mark>
+                  </p>
+                </div>
+                <p class="acts" data-acts>
+                  <button type="button" class="act" data-cross={left}>
+                    Cross it out
+                  </button>
+                  <button type="button" class="act" data-back>
+                    Put it all back
+                  </button>
+                </p>
+              </div>
+              <p class="team" data-team>
+                <span class="sr-only">That goes to </span>
+                {team}
+              </p>
+            </div>
+          ))}
+
+          <div class="scene" data-scene="none">
+            <div class="case">
+              <p class="asks" data-asks>
+                Are other users on the same network affected?
+              </p>
+              <p class="acts" data-acts>
+                <button type="button" class="act" data-answer>
+                  Yes, five of them
+                </button>
+                <button type="button" class="act" data-back>
+                  Put it all back
+                </button>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="take" data-for="next">
+        <div class="scenes" data-tickets>
+          {tickets.map(({ says, decided, team, asks }, i) => (
+            <div class="scene" data-scene={i} data-on={i === 0}>
+              <div class="case">
+                <div class="said">
+                  {says.map((each, k) => (
+                    <p class:list={[{ decided: k === decided }]} data-says>
+                      {k === decided ? <mark>{each}</mark> : each}
+                    </p>
+                  ))}
+                </div>
+                {asks && (
+                  <p class="asks" data-asks>
+                    {asks}
+                  </p>
+                )}
+              </div>
+              {team && (
+                <p class="team" data-team>
+                  <span class="sr-only">That goes to </span>
+                  {team}
+                </p>
+              )}
+            </div>
+          ))}
+        </div>
+        <p class="acts more" data-next-line>
+          <button type="button" class="act" data-next>
+            Next ticket
+          </button>
+        </p>
+      </div>
+      <div class="take" data-for="cross next">
+        <p class="sr-only" role="status" data-heard></p>
+      </div>
     </section>
 
     <section class="piece piece-cmmc" data-piece="cmmc" aria-labelledby="cmmc">
@@ -160,13 +360,23 @@ const ports: {
           </a>
         </p>
       </div>
-      <div class="take" data-for="push peek">
+      <div class="take" data-for="push">
         <button
           type="button"
           class="reach"
-          data-reach
+          data-reach="push"
           aria-label="Push the next one in"
         ></button>
+      </div>
+      <div class="take" data-for="peek">
+        <button
+          type="button"
+          class="reach"
+          data-reach="peek"
+          aria-label="Pat the next one"
+        ></button>
+      </div>
+      <div class="take" data-for="push peek">
         <p class="sr-only" role="status" data-status></p>
       </div>
     </section>
@@ -215,15 +425,21 @@ const ports: {
           </a>
         </p>
       </div>
-      <div class="take" data-for="sail chessie">
+      <div class="take" data-for="chessie">
         <button
           type="button"
           class="reach"
-          data-sea
-          aria-label="Play with the Bay"
+          data-sea="chessie"
+          aria-label="Call Chessie"
         ></button>
       </div>
       <div class="take" data-for="sail">
+        <button
+          type="button"
+          class="reach"
+          data-sea="sail"
+          aria-label="Sail to the next place"
+        ></button>
         <ul class="ports" data-ports aria-label="Places around the Bay">
           {ports.map(({ name, at, side, away, up, home }) => (
             <li

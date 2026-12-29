@@ -26,6 +26,8 @@ export interface Stage {
   busy: () => boolean;
   /** Has the light do something more there, instead of what it was doing. */
   perform: (piece: Piece, script: Script) => void;
+  /** A piece has other letters now, so its links are elsewhere. */
+  learn: (piece: Piece) => void;
 }
 export type Cast = (renderer: Renderer, stage: Stage) => Piece[];
 export interface Director {
@@ -92,6 +94,7 @@ async function start(
       running = item;
       script = next;
     },
+    learn: (item) => links.know(item),
   });
   let running = pieces[0];
   let active = pieces[0];

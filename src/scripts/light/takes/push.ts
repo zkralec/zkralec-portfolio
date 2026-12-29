@@ -28,7 +28,7 @@ export function createPush(renderer: Renderer, stage: Stage) {
   const base = createFleet(renderer, { out: [40, 58] });
   const { made, rows, fleet, check, right, middle } = base;
   const plain = { ...made };
-  const reach = find<HTMLButtonElement>('[data-reach]');
+  const reach = find<HTMLButtonElement>("[data-reach='push']");
   const status = find('[data-status]');
 
   /** The rows that need attention now, and whether each has been all the way out since it was last in. */
