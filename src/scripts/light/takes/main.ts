@@ -18,11 +18,11 @@ const TAKES: Record<string, Record<string, Make>> = {
   cmmc: { now: createCmmc, push: createPush, peek: createPeek },
   bay: { now: createBay, sail: createSail, chessie: createChessie },
 };
-/** What's shown first. */
+/** What's shown first: the ones I'd pick. */
 const FIRST: Record<string, string> = {
-  triage: 'now',
+  triage: 'next',
   cmmc: 'push',
-  bay: 'sail',
+  bay: 'chessie',
 };
 
 const bar = find<HTMLFormElement>('[data-bar]');

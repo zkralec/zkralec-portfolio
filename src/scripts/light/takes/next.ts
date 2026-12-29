@@ -19,10 +19,15 @@ import {
 import type { Renderer } from '../render';
 import type { Place } from '../rest';
 import { within } from '../view';
-import { createDesk, dotOf, HURRY, partsOf, sceneOf, type Scene } from './desk';
-
-/** What isn't useful stays readable, a little darker. */
-const SPARES = 0.78;
+import {
+  createDesk,
+  DIM,
+  dotOf,
+  HURRY,
+  partsOf,
+  sceneOf,
+  type Scene,
+} from './desk';
 
 export function createNext(renderer: Renderer, stage: Stage) {
   const words = block('triage', 'words', 0.34);
@@ -51,7 +56,7 @@ export function createNext(renderer: Renderer, stage: Stage) {
   function* tell(): Script {
     const { list, last, decided, team, asks } = scene;
     for (const each of [...list].reverse()) yield* build(each, HURRY);
-    yield* desk.read(list, SPARES, 5600);
+    yield* desk.read(list, DIM, 5600);
     if (team && decided >= 0) {
       const others = pairs(scene).filter((_, i) => i !== decided);
       yield* desk.carry(list[decided], last[decided], others);

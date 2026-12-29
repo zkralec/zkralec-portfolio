@@ -26,8 +26,8 @@ const MOVES = 0.44;
 const TRAILS = 0.07;
 /** The light hurries between its jobs. */
 export const HURRY = 2.8;
-/** What's left of a sentence that didn't decide it, where it stays: enough to read. */
-const DIM = 0.78;
+/** What's left of a sentence that didn't decide it, where it stays: enough to read, with AA's contrast. */
+export const DIM = 0.9;
 /** How long it takes what's no longer true to go dark. */
 const LEAVES = 0.3;
 

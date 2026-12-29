@@ -10,6 +10,7 @@ const pages = [
   ...caseStudies.map((slug) => `/work/${slug}/`),
   '/styleguide/',
   '/lab/light/',
+  '/lab/takes/',
 ];
 const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
 const tokens = readTokens(tokensCss);
@@ -242,8 +243,8 @@ for (const path of pages)
     expect(text.match(/.{0,20}[←→↑↓↗↘].{0,20}/g) ?? []).toEqual([]);
   });
 
-// /lab/light gives years only, so it has no dates to format.
-for (const path of pages.filter((path) => path !== '/lab/light/'))
+// Neither prototype has dates to format: /lab/light gives years only.
+for (const path of pages.filter((path) => !path.startsWith('/lab/')))
   test(`${path} formats every date from its data`, async ({ page }) => {
     await page.goto(path);
     const dates = await page.locator('time[datetime]').evaluateAll((times) =>
