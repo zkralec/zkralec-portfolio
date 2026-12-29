@@ -40,6 +40,13 @@ interface Piece {
   blocks: Block[];
 }
 
+/** How far the lily turns each way, in radians: 35 degrees, so it's never seen from its edge. */
+const SWAY = (35 * Math.PI) / 180;
+/** Its angle this many seconds after it lifted. It leaves slowly and is fastest facing forward. */
+const sway = (seconds: number) =>
+  SWAY *
+  Math.sin((0.27 / SWAY) * (seconds - 1.2 * (1 - Math.exp(-seconds / 1.2))));
+
 const canvas = document.querySelector<HTMLCanvasElement>('[data-light-canvas]');
 const renderer = canvas && createRenderer(canvas);
 if (canvas && renderer) void start(canvas, renderer);
@@ -858,14 +865,11 @@ async function start(
         clock: lily.clock,
         color: pieces[1].color,
         lift,
-        spin: still.matches
-          ? -0.5
-          : s < 0
-            ? 0
-            : 0.27 * (s - 1.2 * (1 - Math.exp(-s / 1.2))),
+        spin: still.matches ? -0.5 : s < 0 ? 0 : sway(s),
         tilt: 0.3,
         place: [lily.x, lily.y, lily.radius],
-        imprint: s < 0 ? 0 : 0.17 + 0.83 * Math.max(0, 1 - lift * 1.8),
+        // What it leaves flat on the page is gone by the time it's up.
+        imprint: s < 0 ? 0 : (1 - lift) ** 2,
         size: lily.dot,
         pointer: [
           pointer.x,
