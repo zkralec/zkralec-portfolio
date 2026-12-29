@@ -7,12 +7,15 @@ interface Props {
   description?: string;
   /** Keeps a page out of search results, such as /styleguide. */
   noindex?: boolean;
+  /** The color of a phone browser's own bars: the page's background. */
+  themeColor?: string;
 }
 
 const {
   title = 'Zachary Kralec | Systems, Infrastructure & Automation',
   description = 'Portfolio of Zachary Kralec, a systems and automation analyst building enterprise IT, Microsoft 365, infrastructure, security, and compliance workflows.',
   noindex = false,
+  themeColor = '#15181c',
 } = Astro.props;
 const twitterDescription =
   'Enterprise IT, Microsoft 365, infrastructure, security, and compliance workflows. Explore Zachary Kralec’s professional systems and automation work.';
@@ -43,7 +46,7 @@ const person = {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#15181c" />
+    <meta name="theme-color" content={themeColor} />
     <meta name="description" content={description} />
     {noindex && <meta name="robots" content="noindex" />}
     <link rel="canonical" href={canonical} />

@@ -9,7 +9,9 @@
 import Arrow from '../../components/ui/Arrow.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { bay } from '../../lib/bay';
+import { readTokens } from '../../lib/color';
 import { getExperience, getOtherWork, getProfile } from '../../lib/content';
+import tokensCss from '../../styles/tokens.css?raw';
 
 const { contactLinks, resume } = await getProfile();
 const contact = (label: string) => {
@@ -68,6 +70,7 @@ const ticket = {
 <BaseLayout
   title="One light | Lab | Zack Kralec"
   description="One point of light builds the whole page, row by row."
+  themeColor={readTokens(tokensCss)['--color-light-void']}
   noindex
 >
   <script is:inline slot="head">
