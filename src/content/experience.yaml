@@ -1,9 +1,16 @@
-- id: rmc-corporate-it-analyst
+- id: sinclair-associate-development-engineer
   order: 1
+  company: Sinclair Inc.
+  role: Associate Development Engineer
+  start: 2027-01
+  end: null
+  details: []
+- id: rmc-corporate-it-analyst
+  order: 2
   company: Resource Management Concepts Inc.
   role: Corporate IT Analyst | Automation Systems
   start: 2025-09
-  end: null
+  end: 2026-12
   location: Lexington Park, Maryland
   details:
     - Enterprise IT support across Windows, Microsoft 365, Active Directory, Entra ID, applications, servers, endpoints, and networks.
@@ -12,7 +19,7 @@
     - Develop Python, PowerShell, Power Apps, and Power Automate solutions for inventory, audit, remediation, update, and device lifecycle workflows.
     - Support Tenable Nessus remediation and validation, Exchange Online migration, and Windows 11 imaging and troubleshooting; gain pilot exposure to Entra ID and Intune.
 - id: rmc-it-intern
-  order: 2
+  order: 3
   company: Resource Management Concepts Inc.
   role: Information Technology Intern | Automation
   start: 2025-06
@@ -21,7 +28,7 @@
     - Automated endpoint inventory, software auditing, device-name and user extraction, and recurring administrative tasks with PowerShell.
     - Supported Windows deployment, server hardware, and a three-node Proxmox/Linux virtualization environment.
 - id: ltn-software-engineering-intern
-  order: 3
+  order: 4
   company: LTN Global Communications Inc.
   role: Software Engineering Intern | QA Automation
   start: 2024-05
@@ -30,7 +37,7 @@
     - Built Python test automation that reduced video-test execution time by approximately 50%, and maintained GitLab CI/CD pipelines.
     - Tested and troubleshot across more than 15 systems and documented more than 50 TestRail cases.
 - id: sinclair-business-systems-intern
-  order: 4
+  order: 5
   company: Sinclair Inc.
   role: Business Systems Analyst Intern
   start: 2023-06
