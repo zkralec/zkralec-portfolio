@@ -1,0 +1,216 @@
+/** A piece of the page: its text, how the light builds it, and where the light rests after. */
+import { inkOf, rowsOf } from './ink';
+import { build, light, type Build, type Script } from './light';
+import { plan, type Plan } from './path';
+import type { Color, Letters, LettersLook, Renderer } from './render';
+import type { Place } from './rest';
+import { view } from './view';
+
+export function find<T extends HTMLElement>(selector: string) {
+  const element = document.querySelector<T>(selector);
+  if (!element) throw new Error(`/lab/light has no ${selector}`);
+  return element;
+}
+
+/** A color token as the shaders take it. */
+export function colorOf(element: Element, token: string) {
+  const hex = getComputedStyle(element).getPropertyValue(token).trim();
+  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as Color;
+}
+
+/** Text the light builds in one go. */
+export interface Block extends Build {
+  element: HTMLElement;
+  letters?: Letters;
+  seconds: number;
+  /** The first crossing goes left. */
+  startRight: boolean;
+  /** Large type, whose edges are cut into rows. */
+  big: boolean;
+  /** 0 to 1: its rows going dark. */
+  out: number;
+}
+
+export function block(
+  piece: string,
+  ink: string,
+  seconds: number,
+  options: { startRight?: boolean; big?: boolean } = {},
+): Block {
+  return {
+    element: find(`[data-piece='${piece}'] [data-ink='${ink}']`),
+    seconds,
+    startRight: options.startRight ?? false,
+    big: options.big ?? false,
+    clock: -1,
+    done: false,
+    out: 0,
+  };
+}
+
+/** Takes a block's letters off the page, and plans the light's way through them. */
+export function measure(renderer: Renderer, item: Block, begin?: number) {
+  const { density } = view;
+  const ink = inkOf(item.element, density);
+  if (!ink) {
+    item.letters = item.plan = undefined;
+    return;
+  }
+  const oneLine = ink.bottom - ink.top < ink.size * 1.25;
+  // Small words get finer rows, or the dot of an i melts into its stem.
+  const finest = Math.min(3, ink.size / 17);
+  const wanted = item.big
+    ? Math.min(5.5, Math.max(finest, ink.size / 44))
+    : 2.5;
+  const pitch = Math.round(wanted * density) / density;
+  // Big letters stand on a whole row, whatever hangs below it.
+  const baseline = Math.round(ink.baseline * density) / density;
+  const foot = item.big
+    ? baseline + Math.ceil((ink.bottom - baseline) / pitch) * pitch
+    : ink.bottom;
+  item.plan = plan(
+    { top: ink.top, bottom: foot, ink: ink.ink },
+    item.seconds,
+    item.startRight,
+    oneLine ? ink.end.x : undefined,
+    begin,
+  );
+  item.letters = renderer.letters(
+    ink,
+    item.plan,
+    pitch,
+    item.big ? rowsOf(ink, foot, pitch, density) : null,
+    item.letters,
+  );
+}
+
+export function show(item: Build) {
+  item.done = true;
+  item.clock = Math.max(item.clock, 60);
+}
+export function wipe(item: Build) {
+  item.done = false;
+  item.clock = -1;
+}
+export const endOf = (item: Block): Place => item.letters?.ink.end ?? light;
+
+/** What's true of the whole page while a frame is drawn. */
+export interface Frame {
+  /** Reduced motion: nothing moves. */
+  still: boolean;
+  dt: number;
+  pointer: {
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    /** 0 to 1: how much it's there, and up to 1.3: how fast it is. */
+    on: number;
+    push: number;
+  };
+  /** How far the pointer has plucked the rows under it sideways. */
+  shift: number;
+}
+
+export interface Piece {
+  name: string;
+  element: HTMLElement;
+  color: Color;
+  /** Where its section starts. */
+  top: number;
+  /** It's built once, as a whole. If the light has to leave early what there is fades, and it waits again. */
+  state: 'waiting' | 'building' | 'built' | 'fading';
+  /** How bright it is: 1, or less while it fades. */
+  shine: number;
+  blocks: Block[];
+  /** What the light builds first. */
+  first: () => Plan | undefined;
+  /** The top and bottom of all it draws. */
+  extent: () => [top: number, bottom: number];
+  /** Whether it can start, once enough of it shows. */
+  ready: () => boolean;
+  measure: () => void;
+  script: () => Script;
+  /** Where the light rests when it's done. */
+  rest: () => Place;
+  /** Shows it finished: for reduced motion, and when the page's layout changes. */
+  finish: () => void;
+  /** Takes it back to nothing. */
+  clear: () => void;
+  tick: (dt: number, now: number) => void;
+  draw: (frame: Frame) => void;
+}
+
+/** The top and bottom of everything some plans build. */
+export function extentOf(plans: (Plan | undefined)[]): [number, number] {
+  let top = Infinity;
+  let bottom = -Infinity;
+  for (const path of plans) {
+    if (!path) continue;
+    top = Math.min(top, path.foot - path.reach * path.passes.length);
+    bottom = Math.max(bottom, path.foot);
+  }
+  return [top, bottom];
+}
+
+/** A piece that's only text, built block by block. The others start as one and add to it. */
+export function piece(
+  renderer: Renderer,
+  name: string,
+  blocks: Block[],
+): Piece {
+  const element = find(`[data-piece='${name}']`);
+  const made: Piece = {
+    name,
+    element,
+    color: colorOf(element, '--ink'),
+    top: 0,
+    state: 'waiting',
+    shine: 1,
+    blocks,
+    first: () => blocks[0].plan,
+    extent: () => extentOf(blocks.map((each) => each.plan)),
+    ready: () => true,
+    measure: () => blocks.forEach((each) => measure(renderer, each)),
+    *script() {
+      for (const each of blocks) yield* build(each);
+    },
+    rest: () => endOf(blocks[blocks.length - 1]),
+    finish: () => blocks.forEach(show),
+    clear: () => blocks.forEach(wipe),
+    tick(dt) {
+      for (const each of blocks) if (each.done) each.clock += dt;
+    },
+    draw(frame) {
+      for (const each of blocks) drawBlock(renderer, made, each, frame);
+    },
+  };
+  return made;
+}
+
+export function drawBlock(
+  renderer: Renderer,
+  { color, shine }: Piece,
+  item: Block,
+  { pointer, shift }: Frame,
+  more: Partial<LettersLook> = {},
+) {
+  const { letters, big } = item;
+  if (!letters || item.clock < 0) return;
+  const { size } = letters.ink;
+  renderer.drawLetters(letters, {
+    clock: item.clock,
+    color,
+    big,
+    shine,
+    out: item.out,
+    pluck: [
+      pointer.x,
+      pointer.y,
+      // The bigger the letters, the further their rows give.
+      big && item.done ? (shift * Math.min(230, size)) / 120 : 0,
+      Math.max(60, size * 0.6),
+    ],
+    ...more,
+  });
+}
