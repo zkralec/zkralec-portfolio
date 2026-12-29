@@ -404,10 +404,13 @@ const ticket = {
     text-decoration: underline;
     text-underline-offset: 0.3em;
   }
-  /* The light builds the name first. */
+  /* The light builds the name first. Tabbing to the menu skips the wait. */
   @media (prefers-reduced-motion: no-preference) {
-    .lit .menu:not(:focus-within) {
+    .lit .menu {
       animation: menu-in var(--duration-slow) 1.9s backwards;
+    }
+    .lit .menu:focus-within {
+      animation-delay: -1s;
     }
   }
   @keyframes menu-in {
@@ -588,6 +591,7 @@ const ticket = {
   .fleet {
     --row: clamp(3px, 0.5svh, 6px);
     --lit: linear-gradient(var(--ink), var(--ink)) no-repeat;
+    max-width: 30rem;
     height: calc(100 * var(--row));
     background:
       var(--lit) 0 calc(11 * var(--row)) / 100% calc(var(--row) / 2),
@@ -610,9 +614,10 @@ const ticket = {
     gap: var(--spacing-6);
   }
   .bay {
-    justify-self: center;
-    width: auto;
-    height: 58svh;
+    width: 100%;
+    /* What the words leave of a small phone's screen. */
+    height: min(58svh, 100svh - 21rem);
+    min-height: 16rem;
   }
   .lit .bay {
     visibility: hidden;
@@ -627,7 +632,7 @@ const ticket = {
   }
   .rows {
     margin-top: var(--spacing-6);
-    font-size: 1.0625rem;
+    font-size: clamp(1.0625rem, 0.3rem + 1.33vw, 1.5rem);
     line-height: 1.4;
   }
   .rows li {
@@ -696,18 +701,6 @@ const ticket = {
     .piece-artata .words .line {
       max-width: none;
     }
-    .rows {
-      font-size: var(--text-h3);
-    }
-    .jobs li {
-      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 5.5em;
-      align-items: center;
-      margin-top: 0;
-      min-height: var(--spacing-7);
-    }
-    .jobs :is(p, .years) {
-      grid-area: auto;
-    }
     .lily {
       position: absolute;
       inset: 0 0 0 30%;
@@ -730,27 +723,41 @@ const ticket = {
       font-size: clamp(3rem, 6vw, 6.5rem);
       white-space: nowrap;
     }
+    .time {
+      font-size: 25vw;
+    }
+    .time[data-false] {
+      font-size: 11vw;
+    }
+  }
+  /* A drawing beside its words needs a screen that's wider than it's tall. */
+  @media (min-width: 48rem) and (min-aspect-ratio: 5 / 4) {
     .piece-cmmc {
-      grid-template-columns: minmax(0, 28rem) minmax(0, 1fr);
+      grid-template-columns: clamp(16rem, 31vw, 32rem) minmax(0, 1fr);
       align-items: center;
-      gap: var(--spacing-9);
+      gap: clamp(3rem, 6.6vw, 8rem);
     }
     .fleet {
       --row: clamp(3px, 0.68svh, 8px);
     }
     .piece-bay {
-      grid-template: 1fr / minmax(0, 36rem) minmax(0, 1fr);
+      grid-template: 1fr / minmax(0, 11fr) minmax(0, 14fr);
       align-items: center;
     }
     .bay {
       grid-area: 1 / 2;
       height: calc(100svh - 2 * var(--spacing-gutter));
     }
-    .time {
-      font-size: 25vw;
+  }
+  @media (min-width: 64rem) {
+    .jobs li {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 5.5em;
+      align-items: center;
+      margin-top: 0;
+      min-height: var(--spacing-7);
     }
-    .time[data-false] {
-      font-size: 11vw;
+    .jobs :is(p, .years) {
+      grid-area: auto;
     }
   }
 </style>

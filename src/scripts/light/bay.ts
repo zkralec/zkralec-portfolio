@@ -25,9 +25,13 @@ export function createBay(renderer: Renderer) {
     measure() {
       text.measure();
       const { density } = view;
-      const { left, top, right, bottom, height } =
-        chart.getBoundingClientRect();
-      const scale = height / chart.viewBox.baseVal.height;
+      // The browser fits the drawing into its box, so it's asked where that ended up.
+      const place = chart.getScreenCTM();
+      if (!place) return;
+      const { width, height } = chart.viewBox.baseVal;
+      const scale = place.a;
+      const left = place.e + scrollX;
+      const top = place.f + scrollY;
       const [bay, ocean] = ['water', 'ocean'].map(
         (name) =>
           new Path2D(
@@ -37,13 +41,13 @@ export function createBay(renderer: Renderer) {
       const { cx, cy, r } = find<SVGRadialGradientElement>('[data-bay-ocean]');
       const [x, y, reach] = [cx, cy, r].map(({ baseVal }) => baseVal.value);
       const box = {
-        left: left + scrollX,
-        right: right + scrollX,
-        top: top + scrollY,
-        bottom: bottom + scrollY,
+        left,
+        top,
+        right: left + width * scale,
+        bottom: top + height * scale,
       };
       const painted = picture(box, density, (on) => {
-        on.translate(box.left, box.top);
+        on.translate(left, top);
         on.scale(scale, scale);
         // Out at sea there's no shore for the rows to end at.
         const fade = on.createRadialGradient(x, y, 0, x, y, reach);
@@ -68,7 +72,8 @@ export function createBay(renderer: Renderer) {
         on.stroke(bay);
       });
       if (!painted) return;
-      const pitch = Math.round(Math.max(3, height / 175) * density) / density;
+      const pitch =
+        Math.round(Math.max(3, (height * scale) / 175) * density) / density;
       water.plan = plan(painted, 1.5);
       print = renderer.print(painted, water.plan, pitch, null, print);
     },
