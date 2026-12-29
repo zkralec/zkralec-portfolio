@@ -290,10 +290,11 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
   }
 
   function draw(now: number, look: Frame) {
-    const { dt } = look;
-    const toward = 1 - Math.exp(-dt * 7);
+    /** How much of a change is made by now, at this many times a second. With reduced motion, all of it. */
+    const eased = (rate: number) =>
+      look.still ? 1 : 1 - Math.exp(-look.dt * rate);
     for (let i = 0; i < 3; i++)
-      color[i] += (active.color[i] - color[i]) * (look.still ? 1 : toward);
+      color[i] += (active.color[i] - color[i]) * eased(7);
     const flash = sprint.test.flash(now);
     renderer.begin(view.scroll, light, 0.75 + flash * 3, back);
     for (const item of known()) item.draw(look);
@@ -309,7 +310,7 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
     const tension = sprint.test.tension();
     const ready = active === sprint && !script && sprint.test.ready();
     const want = links.underlining() || (ready ? 7.4 - 4 * tension : 4.6);
-    light.wide += (want - light.wide) * (1 - Math.exp(-dt * 20));
+    light.wide += (want - light.wide) * eased(20);
     const breath = look.still
       ? 0
       : Math.sin(clock * 2.6) * (ready ? 1.1 * (1 - tension) : 0.22);
