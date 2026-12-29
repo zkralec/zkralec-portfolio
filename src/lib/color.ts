@@ -154,6 +154,12 @@ export const pairs: Pair[] = [
     3,
   ),
   pair('--color-text-3', '--color-graphite-2', 'A diagram’s connectors', 3),
+  pair('--color-light-name', '--color-light-void', 'The name and plain text'),
+  pair('--color-light-artata', '--color-light-void', 'Artata’s text'),
+  pair('--color-light-triage', '--color-light-void', 'Ticket Triage’s text'),
+  pair('--color-light-sprint', '--color-light-void', 'Sprint Start Pro’s text'),
+  pair('--color-light-cmmc', '--color-light-void', 'The CMMC program’s text'),
+  pair('--color-light-bay', '--color-light-void', 'The story map’s text'),
 ];
 
 export interface CheckedPair extends Pair {

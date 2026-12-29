@@ -132,16 +132,9 @@ const ticket = {
 </script>
 
 <style is:global>
-  :root {
-    --light-void: #060709;
-    --light-name: #cfc4b0;
-    --light-artata: var(--color-ramp-0);
-    --light-triage: #4c97ff;
-    --light-sprint: #34d980;
-  }
   html,
   body {
-    background: var(--light-void);
+    background: var(--color-light-void);
   }
   .light-canvas {
     position: fixed;
@@ -160,7 +153,7 @@ const ticket = {
     position: relative;
   }
   .piece {
-    --ink: var(--light-name);
+    --ink: var(--color-light-name);
     position: relative;
     box-sizing: border-box;
     min-height: 100svh;
@@ -209,7 +202,7 @@ const ticket = {
   }
 
   .piece-artata {
-    --ink: var(--light-artata);
+    --ink: var(--color-light-artata);
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
@@ -222,7 +215,7 @@ const ticket = {
   }
 
   .piece-triage {
-    --ink: var(--light-triage);
+    --ink: var(--color-light-triage);
     display: grid;
     align-content: center;
     gap: var(--spacing-6);
@@ -246,7 +239,7 @@ const ticket = {
   }
 
   .piece-sprint {
-    --ink: var(--light-sprint);
+    --ink: var(--color-light-sprint);
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;

@@ -82,17 +82,21 @@ async function start(
   const time = block('sprint', 'time', 0.72, { big: true });
   const links = block('links', 'links', 0.85, { big: true });
 
+  /** A color token as the shaders take it. */
+  const colorOf = (element: Element, token: string) => {
+    const hex = getComputedStyle(element).getPropertyValue(token).trim();
+    return [1, 3, 5].map(
+      (i) => parseInt(hex.slice(i, i + 2), 16) / 255,
+    ) as Color;
+  };
   const piece = (name: string, blocks: Block[]): Piece => {
     const element = find(`[data-piece='${name}']`);
-    const hex = getComputedStyle(element).getPropertyValue('--ink').trim();
     return {
       name,
       element,
       top: 0,
       height: 1,
-      color: [1, 3, 5].map(
-        (i) => parseInt(hex.slice(i, i + 2), 16) / 255,
-      ) as Color,
+      color: colorOf(element, '--ink'),
       started: false,
       blocks,
     };
@@ -105,7 +109,7 @@ async function start(
     piece('links', [links]),
   ];
   const [, , triagePiece, sprintPiece] = pieces;
-  const voidColor: Color = [6 / 255, 7 / 255, 9 / 255];
+  const voidColor = colorOf(root, '--color-light-void');
 
   // ---------------------------------------------------------------------------------------- Layout
   let width = 1;

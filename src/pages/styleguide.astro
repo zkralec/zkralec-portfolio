@@ -129,6 +129,16 @@ const roles = [
   ['--color-highlight', 'My part of an architecture diagram'],
 ].map(([name, use]) => ({ name, use, value: hex(name) }));
 
+const lights = [
+  ['--color-light-void', 'The page'],
+  ['--color-light-name', 'The name and plain text'],
+  ['--color-light-artata', 'Artata'],
+  ['--color-light-triage', 'Ticket Triage'],
+  ['--color-light-sprint', 'Sprint Start Pro'],
+  ['--color-light-cmmc', 'CMMC audit program'],
+  ['--color-light-bay', 'Chesapeake Community Connect'],
+].map(([name, use]) => ({ name, use, value: hex(name) }));
+
 // A seeded sample of the particle field: same seed, same picture, every build.
 function seeded(seed: number) {
   return () => {
@@ -377,6 +387,22 @@ const typesetExamples = [
       <p class="sg-note">Components use these, not the raw stops.</p>
       <ul class="sg-swatches">
         {roles.map((swatch) => (
+          <li>
+            <span class="sg-chip" style={`background:${swatch.value}`}></span>
+            <code>{swatch.name}</code>
+            <span class="sg-value">{swatch.value}</span>
+            <span class="sg-swatch-use">{swatch.use}</span>
+          </li>
+        ))}
+      </ul>
+
+      <h3 class="sg-h3">The light</h3>
+      <p class="sg-note">
+        On /lab/light one point of light builds each piece in its own color. The
+        rows start white-hot and cool to it.
+      </p>
+      <ul class="sg-swatches">
+        {lights.map((swatch) => (
           <li>
             <span class="sg-chip" style={`background:${swatch.value}`}></span>
             <code>{swatch.name}</code>
