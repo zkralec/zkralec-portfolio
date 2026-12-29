@@ -19,8 +19,8 @@ export interface Ink extends Shape {
   baseline: number;
   /** Each line of text, from its letters' tops to their tails. */
   lines: Box[];
-  /** The marked sentence, line by line. */
-  marked: Box[];
+  /** Each word's own box, in reading order. */
+  words: Box[];
 }
 
 const ROOM = 28;
@@ -98,13 +98,6 @@ export function inkOf(element: HTMLElement, density: number): Ink | null {
       last = row;
     }
 
-  const marked: Ink['marked'] = [];
-  for (const word of words) {
-    if (!word.marked) continue;
-    const line = marked.at(-1);
-    if (line && Math.abs(line.top - word.top) < 4) line.right = word.right;
-    else marked.push({ ...word });
-  }
   const lines: Box[] = [];
   let standing = NaN;
   for (const { left, right, top, ascent, size } of words) {
@@ -151,7 +144,12 @@ export function inkOf(element: HTMLElement, density: number): Ink | null {
     size: Math.max(...words.map((word) => word.size)),
     baseline: end.top + end.ascent,
     lines,
-    marked,
+    words: words.map(({ left, right, top, bottom }) => ({
+      left,
+      right,
+      top,
+      bottom,
+    })),
   };
 }
 

@@ -70,7 +70,8 @@ export function createSprint(
     clearing = false;
     time.out = 0;
     time.seconds = isFalse ? 0.5 : 0.72;
-    measure(renderer, time, isFalse ? undefined : light.x);
+    time.ends = { start: isFalse ? undefined : light.x };
+    measure(renderer, time);
     if (still.matches) {
       show(time);
       return;

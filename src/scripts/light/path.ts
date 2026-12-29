@@ -50,16 +50,24 @@ export interface Shape {
   ink: (top: number, bottom: number) => [number, number] | null;
 }
 
+export type Side = 'left' | 'right';
+export interface Ends {
+  /** The side the first crossing starts from, left unless it's given, and exactly where. */
+  from?: Side;
+  start?: number;
+  /** The side the last one ends on, right unless it's given, and how far right it goes at least. */
+  to?: Side;
+  end?: number;
+}
+
 /**
  * Crossings that build a shape from the bottom up in about `seconds`, each only as wide as what it
- * draws. The last one goes right, and ends at `end` if that's given; the first leaves from `start`.
+ * draws.
  */
 export function plan(
   { top, bottom, ink }: Shape,
   seconds: number,
-  startRight: boolean,
-  end?: number,
-  start?: number,
+  { from: first = 'left', to: final = 'right', start, end }: Ends = {},
 ): Plan {
   const height = bottom - top;
   const build = (count: number) => {
@@ -76,7 +84,7 @@ export function plan(
     const passes: Pass[] = [];
     let at = 0;
     for (let i = 0; i < count; i++) {
-      const goesRight = (i % 2 === 0) !== startRight;
+      const goesRight = (i % 2 === 0) === (first === 'left');
       const [left, right] = spans[i];
       const [nextLeft, nextRight] = spans[Math.min(count - 1, i + 1)];
       const room = Math.min(26, Math.max(7, (right - left) * 0.03));
@@ -85,16 +93,18 @@ export function plan(
       let to = goesRight
         ? Math.max(right, nextRight) + room
         : Math.min(left, nextLeft) - room;
-      if (i === count - 1 && end !== undefined) to = Math.max(to, end);
+      if (i === count - 1 && goesRight && end !== undefined)
+        to = Math.max(to, end);
       const lasts = crossing(Math.abs(to - from));
       passes.push({ at, lasts, from, to, y: bottom - (i + 0.5) * reach });
       at += lasts;
     }
     return { passes, foot: bottom, reach, seconds: at };
   };
-  // The last crossing has to go right, so from the right it takes an even number, from the left an odd one.
-  let best = build(startRight ? 2 : 1);
-  for (let count = startRight ? 4 : 3; count <= 63; count += 2) {
+  // From one side to the other takes an odd number of crossings, and there and back an even one.
+  const least = first === final ? 2 : 1;
+  let best = build(least);
+  for (let count = least + 2; count <= 63; count += 2) {
     const next = build(count);
     if (Math.abs(next.seconds - seconds) > Math.abs(best.seconds - seconds))
       break;

@@ -15,12 +15,13 @@ const links = profile.contactLinks.filter(({ label }) =>
 );
 
 // The README's conflicting ticket with its follow-up sentence added. src/frontend/issue-triage.js in
-// zkralec/ticket-triage, run on exactly this summary and description, recommends Network Operations and
-// quotes the last sentence as its evidence.
+// zkralec/ticket-triage, run on these three sentences with the summary "VPN disconnects every ten minutes",
+// recommends Network Operations and quotes the last one as its evidence.
 const ticket = {
-  summary: 'VPN disconnects every ten minutes',
-  before:
-    'Five employees on the same office Wi-Fi lose their VPN connection at the same time. So far, failures are limited to laptops that installed a recent VPN client update.',
+  before: [
+    'Five employees on the same office Wi-Fi lose their VPN connection at the same time.',
+    'So far, failures are limited to laptops that installed a recent VPN client update.',
+  ],
   evidence:
     'Four coworkers on the same office Wi-Fi disconnect at the same time on laptops with and without the recent VPN client update.',
   team: 'Network Operations',
@@ -80,13 +81,15 @@ const ticket = {
           it.
         </p>
       </div>
-      <div class="ticket" data-ink="ticket">
-        <p>{ticket.summary}</p>
-        <p>
-          {ticket.before} <mark data-evidence>{ticket.evidence}</mark>
+      <div class="ticket" data-ticket>
+        <p data-ink="first">{ticket.before[0]}</p>
+        <p data-ink="second">{ticket.before[1]}</p>
+        <p class="decided" data-ink="third">
+          <mark>{ticket.evidence}</mark>
         </p>
       </div>
       <p class="team" data-ink="team">
+        <span class="sr-only">That goes to </span>
         {ticket.team}
       </p>
     </section>
@@ -217,24 +220,43 @@ const ticket = {
   .piece-triage {
     --ink: var(--color-light-triage);
     display: grid;
-    align-content: center;
-    gap: var(--spacing-6);
+    grid-template-rows: auto 1fr auto;
+    gap: var(--spacing-5);
   }
   .ticket {
+    position: relative;
     display: grid;
-    gap: 0.6em;
-    font-size: clamp(1.0625rem, 0.95rem + 0.75vw, 1.625rem);
-    line-height: 1.5;
+    gap: 1.5em;
+    align-self: center;
+    font-size: 1.0625rem;
+    line-height: 1.4;
   }
   .ticket p {
-    max-width: 29em;
+    max-width: none;
+  }
+  .ticket .decided {
+    font-size: 1.625rem;
+    line-height: 1.24;
+  }
+  /* The light fades the first two, so they end up unseen. They're still there to be read out. */
+  .lit .ticket p:not(.decided) {
+    position: absolute;
+    opacity: 0;
+  }
+  /* The ticket as it comes in, which only the canvas shows: three sentences, one under the other. */
+  .lit .ticket[data-list] p {
+    position: static;
+    margin: 0;
+    max-width: none;
+    font-size: inherit;
+    line-height: inherit;
   }
   .team {
     max-width: none;
     font-family: var(--font-display);
     font-weight: var(--display-weight);
-    font-size: clamp(2.5rem, 5.4vw, 5.5rem);
-    line-height: 1;
+    font-size: 15.4vw;
+    line-height: 0.98;
     letter-spacing: var(--tracking-display);
   }
 
@@ -319,17 +341,20 @@ const ticket = {
       inset: 0 0 0 30%;
       margin: 0;
     }
-    .piece-triage {
-      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-      column-gap: var(--spacing-9);
-      row-gap: var(--spacing-8);
+    .ticket {
+      gap: 1.6em;
+      font-size: clamp(1.125rem, 1.5vw, 1.625rem);
     }
-    .piece-triage .words {
-      grid-column: 1 / -1;
+    .ticket .decided {
+      max-width: 20.5em;
+      margin-inline: auto;
+      font-size: clamp(1.875rem, 2.95vw, 3.25rem);
+      text-wrap: balance;
     }
     .team {
-      align-self: end;
-      width: min-content;
+      justify-self: end;
+      font-size: clamp(3rem, 6vw, 6.5rem);
+      white-space: nowrap;
     }
     .time {
       font-size: 25vw;

@@ -1,7 +1,7 @@
 /** A piece of the page: its text, how the light builds it, and where the light rests after. */
 import { inkOf, rowsOf } from './ink';
 import { build, light, type Build, type Script } from './light';
-import { plan, type Plan } from './path';
+import { plan, type Ends, type Plan } from './path';
 import type { Color, Letters, LettersLook, Renderer } from './render';
 import type { Place } from './rest';
 import { view } from './view';
@@ -23,8 +23,8 @@ export interface Block extends Build {
   element: HTMLElement;
   letters?: Letters;
   seconds: number;
-  /** The first crossing goes left. */
-  startRight: boolean;
+  /** The sides the light comes in from and leaves by. */
+  ends: Ends;
   /** Large type, whose edges are cut into rows. */
   big: boolean;
   /** 0 to 1: its rows going dark. */
@@ -35,13 +35,13 @@ export function block(
   piece: string,
   ink: string,
   seconds: number,
-  options: { startRight?: boolean; big?: boolean } = {},
+  { big = false, ...ends }: Ends & { big?: boolean } = {},
 ): Block {
   return {
     element: find(`[data-piece='${piece}'] [data-ink='${ink}']`),
     seconds,
-    startRight: options.startRight ?? false,
-    big: options.big ?? false,
+    ends,
+    big,
     clock: -1,
     done: false,
     out: 0,
@@ -49,7 +49,7 @@ export function block(
 }
 
 /** Takes a block's letters off the page, and plans the light's way through them. */
-export function measure(renderer: Renderer, item: Block, begin?: number) {
+export function measure(renderer: Renderer, item: Block) {
   const { density } = view;
   const ink = inkOf(item.element, density);
   if (!ink) {
@@ -68,13 +68,10 @@ export function measure(renderer: Renderer, item: Block, begin?: number) {
   const foot = item.big
     ? baseline + Math.ceil((ink.bottom - baseline) / pitch) * pitch
     : ink.bottom;
-  item.plan = plan(
-    { top: ink.top, bottom: foot, ink: ink.ink },
-    item.seconds,
-    item.startRight,
-    oneLine ? ink.end.x : undefined,
-    begin,
-  );
+  item.plan = plan({ top: ink.top, bottom: foot, ink: ink.ink }, item.seconds, {
+    end: oneLine ? ink.end.x : undefined,
+    ...item.ends,
+  });
   item.letters = renderer.letters(
     ink,
     item.plan,

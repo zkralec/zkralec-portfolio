@@ -6,6 +6,7 @@
 import type { Lily } from '../../lib/lily';
 import type { Ink } from './ink';
 import { RAMP, type Pass, type Plan } from './path';
+import type { Box } from './rest';
 
 export type Color = [number, number, number];
 
@@ -24,18 +25,25 @@ float since(vec4 pass, float clock, float x) {
 }`;
 
 const LETTERS_VERTEX = `#version 300 es
-uniform vec4 uBox;
+uniform vec4 uBox;  // where the picture belongs on the page
+uniform vec4 uPart; // the part of it to draw, from its corner
+uniform vec4 uTo;   // and where that goes
 uniform vec3 uView;
 uniform float uDensity;
 out vec2 vAt;
 out vec2 vUv;
+out vec2 vPage;
 void main() {
   vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
-  vAt = uBox.xy + corner * uBox.zw;
-  vUv = corner;
-  vec2 origin = floor((uBox.xy - vec2(0., uView.z)) * uDensity + .5) / uDensity;
-  vec2 at = (origin + corner * uBox.zw) / uView.xy;
-  gl_Position = vec4(at.x * 2. - 1., 1. - at.y * 2., 0., 1.);
+  vec2 at = uPart.xy + corner * uPart.zw;
+  vAt = uBox.xy + at;
+  vUv = at / uBox.zw;
+  vPage = uTo.xy + corner * uTo.zw;
+  vec2 origin = uTo.xy - vec2(0., uView.z);
+  // At its own size it sits on whole pixels.
+  if (uTo.z == uPart.z) origin = floor(origin * uDensity + .5) / uDensity;
+  vec2 screen = (origin + corner * uTo.zw) / uView.xy;
+  gl_Position = vec4(screen.x * 2. - 1., 1. - screen.y * 2., 0., 1.);
 }`;
 
 const LETTERS_FRAGMENT = `#version 300 es
@@ -47,14 +55,15 @@ uniform float uFoot, uTop, uPitch, uReach, uClock, uCool, uCut, uGap;
 uniform int uCount;
 uniform vec4 uPass[64];
 uniform vec4 uAgain[12];
-uniform vec4 uAgainAt[12];
+uniform vec2 uAgainAt[12];
 uniform int uAgainCount;
-uniform float uAgainClock, uDim, uOut, uShine;
+uniform float uAgainClock, uRest, uHeat, uHalo, uOut, uShine;
 uniform vec3 uColor, uHot;
 uniform vec3 uLight;
 uniform vec4 uPluck;
 in vec2 vAt;
 in vec2 vUv;
+in vec2 vPage;
 out vec4 color;
 ${UNEASE}
 float hash(float n) { return fract(sin(n * 127.1) * 43758.5453); }
@@ -69,32 +78,30 @@ void main() {
   float shift = uPluck.z * exp(-dot(away, away)) * (.7 + .5 * hash(row));
   vec2 uv = vec2(vUv.x - shift / uBox.z, vUv.y);
   vec2 ink = textureLod(uInk, uv, 0.).rg;
+  float marked = ink.r > 0. ? min(1., ink.g / ink.r) : 0.;
   // Outside its rows the texture would repeat the outermost one.
   bool printed = row >= 0. && row < uRowCount;
   if (uCut > .5) ink.r = printed ? textureLod(uRows, vec2(uv.x, (row + .5) / uRowCount), 0.).r : 0.;
   float across = abs(fract((uFoot - vAt.y) / uPitch) - .5) * 2.;
   float bead = 1. - uGap * smoothstep(.42, .95, across);
-  float heat = exp(-old / uCool);
+  float heat = max(uHeat, exp(-old / uCool));
   float strength = 1.;
   vec3 base = uColor;
-  if (uAgainCount > 0) {
-    float marked = step(.02, ink.g);
-    strength = mix(1., .63, uDim * (1. - marked));
-    if (marked > .5) for (int k = 0; k < uAgainCount; k++) {
-      vec4 line = uAgainAt[k];
-      if (vAt.y < line.x || vAt.y > line.y || vAt.x < line.z - 1. || vAt.x > line.w + 1.) continue;
-      float again = since(uAgain[k], uAgainClock, vAt.x);
-      if (again > 0.) {
-        heat = max(heat, exp(-again / (uCool * 1.6)));
-        base = mix(uColor, vec3(1.), .62);
-      }
-    }
+  // Where the light has gone over it a second time, what's marked stays lit and the rest goes dark.
+  for (int k = 0; k < uAgainCount; k++) {
+    if (vAt.y < uAgainAt[k].x || vAt.y >= uAgainAt[k].y) continue;
+    float again = since(uAgain[k], uAgainClock, vAt.x);
+    if (again < 0.) break;
+    heat = max(heat, exp(-again / (uCool * 1.6)));
+    base = mix(uColor, vec3(1.), .62 * marked);
+    strength = mix(mix(uRest, 1., marked), 1., exp(-again / .15));
+    break;
   }
-  float d = distance(vAt, uLight.xy);
+  float d = distance(vPage, uLight.xy);
   float near = uLight.z * exp(-d * d / 5200.);
   vec3 c = mix(base, uHot, max(smoothstep(.03, .7, heat), near * .8)) * strength;
   // Just lit rows glow a little past the letters' edges.
-  float halo = textureLod(uInk, vUv, 4.2).r * heat * heat * .62 + textureLod(uInk, vUv, 2.6).r * heat * .22;
+  float halo = (textureLod(uInk, vUv, 4.2).r * heat * heat * .62 + textureLod(uInk, vUv, 2.6).r * heat * .22) * uHalo * strength;
   float rows = (uFoot - uTop) / uPitch;
   float out_ = 1. - smoothstep(0., .12, uOut * 1.12 - (1. - row / rows));
   c = max(c * ink.r * bead, mix(uColor, uHot, .4) * halo) * out_ * uShine;
@@ -244,8 +251,15 @@ export interface LettersLook {
   shine: number;
   /** 0 to 1: rows going dark, from the top. */
   out: number;
-  again?: { plan: Pass[]; clock: number; dim: number };
+  /** The light's second pass: a crossing for each line, and how bright it leaves what isn't marked. */
+  again?: { lines: { pass: Pass; box: Box }[]; clock: number; rest: number };
   pluck: [number, number, number, number];
+  /** 0 to 1: how hot all of it is at least. */
+  heat?: number;
+  /** 0 to 1: how much of a glow its hot rows have. */
+  halo?: number;
+  /** Draws only a part of it, somewhere else and at another size. */
+  part?: { from: Box; to: Box };
 }
 
 export interface LilyLook {
@@ -472,7 +486,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       { ink, plan, pitch, texture, rows, rowCount, passes }: Letters,
       look: LettersLook,
     ) {
-      if (ink.y - scroll > height || ink.y + ink.height < scroll) return;
+      const place = look.part?.to ?? { top: ink.y, bottom: ink.y + ink.height };
+      if (place.top - scroll > height || place.bottom < scroll) return;
       letters.use();
       const { at } = letters;
       view(at);
@@ -499,16 +514,46 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.uniform3f(at('uHot'), ...hot);
       gl.uniform3f(at('uLight'), lightX, lightY, lightPower);
       gl.uniform4f(at('uPluck'), ...look.pluck);
-      gl.uniform1i(at('uAgainCount'), look.again?.plan.length ?? 0);
+      gl.uniform1f(at('uHeat'), look.heat ?? 0);
+      const again = look.again?.lines.slice(0, 12) ?? [];
+      gl.uniform1i(at('uAgainCount'), again.length);
       if (look.again) {
-        gl.uniform4fv(at('uAgain'), flat(look.again.plan, 12));
-        const lines = new Float32Array(48);
-        ink.marked.slice(0, 12).forEach((line, i) => {
-          lines.set([line.top, line.bottom, line.left, line.right], i * 4);
+        gl.uniform4fv(
+          at('uAgain'),
+          flat(
+            again.map(({ pass }) => pass),
+            12,
+          ),
+        );
+        const heights = new Float32Array(24);
+        again.forEach(({ box }, i) => {
+          heights.set([box.top, box.bottom], i * 2);
         });
-        gl.uniform4fv(at('uAgainAt'), lines);
+        gl.uniform2fv(at('uAgainAt'), heights);
         gl.uniform1f(at('uAgainClock'), look.again.clock);
-        gl.uniform1f(at('uDim'), look.again.dim);
+        gl.uniform1f(at('uRest'), look.again.rest);
+      }
+      const { x, y, width: wide, height: tall } = ink;
+      const { from, to } = look.part ?? {};
+      gl.uniform1f(at('uHalo'), look.halo ?? 1);
+      if (from && to) {
+        gl.uniform4f(
+          at('uPart'),
+          from.left - x,
+          from.top - y,
+          from.right - from.left,
+          from.bottom - from.top,
+        );
+        gl.uniform4f(
+          at('uTo'),
+          to.left,
+          to.top,
+          to.right - to.left,
+          to.bottom - to.top,
+        );
+      } else {
+        gl.uniform4f(at('uPart'), 0, 0, wide, tall);
+        gl.uniform4f(at('uTo'), x, y, wide, tall);
       }
       gl.bindVertexArray(empty);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

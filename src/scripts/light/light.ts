@@ -99,10 +99,10 @@ export function entry(path: Plan | undefined): Place {
   return first ? { x: first.from, y: first.y } : { x: light.x, y: light.y };
 }
 
-export function* build(item: Build): Script {
+export function* build(item: Build, power?: number): Script {
   const { plan } = item;
   if (!plan) return;
-  yield* goTo(() => within(entry(plan)));
+  yield* goTo(() => within(entry(plan)), 16, power);
   item.clock = 0;
   yield* follow(plan, item);
   item.done = true;

@@ -83,7 +83,6 @@ export function createArtata(renderer: Renderer) {
         },
       },
       1.95,
-      false,
     );
     lily.plan = path;
     const lit = new Float32Array(count);

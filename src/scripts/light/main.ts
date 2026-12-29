@@ -39,7 +39,7 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
   // ------------------------------------------------------------------------------------ The pieces
   let script: Script | null = null;
   const title = block('name', 'title', 1.36, { big: true });
-  const line = block('name', 'line', 0.26, { startRight: true });
+  const line = block('name', 'line', 0.26, { from: 'right' });
   const name = Object.assign(piece(renderer, 'name', [title, line]), {
     *script(): Script {
       yield* wait(0.26);
