@@ -8,11 +8,8 @@ import { unpackLily, type Lily } from '../../lib/lily';
 import { inkOf, rowsOf } from './ink';
 import { along, litAt, plan, type Pass, type Plan } from './path';
 import { createRenderer, type Color, type Letters } from './render';
+import { clearOf, type Place } from './rest';
 
-interface Place {
-  x: number;
-  y: number;
-}
 /** What the light is doing. It gets the time since it was last asked, in seconds. */
 type Script = Generator<void, void, number>;
 
@@ -575,6 +572,26 @@ async function start(
       ),
     };
   }
+  /** Where it is when there's nothing to build. Once the page holds still, never on text. */
+  function idle(): Place {
+    const goal = shown(
+      active.state === 'built' ? rest(active) : travel(active),
+    );
+    if (pace > 60) return goal;
+    const written = pieces.flatMap(({ blocks }) =>
+      blocks.flatMap(({ done, letters }) =>
+        done && letters ? letters.ink.lines : [],
+      ),
+    );
+    const edge = 14;
+    const screen = {
+      left: edge,
+      right: width - edge,
+      top: scroll + edge,
+      bottom: scroll + innerHeight - edge,
+    };
+    return clearOf(written, goal, screen, 8);
+  }
 
   // -------------------------------------------------------------------------------------- Pointing
   let link: (typeof anchors)[number] | null = null;
@@ -632,6 +649,7 @@ async function start(
     if (event.pointerType !== 'mouse') leave();
   });
 
+  let spare: Place = light;
   /** Moves the light when nothing is being built. */
   function roam(dt: number) {
     if (link && !script) {
@@ -645,10 +663,7 @@ async function start(
           light.vy = 0;
         }
       } else steer({ x: linkTo, y: link.y }, dt, 1.9);
-    } else {
-      const goal = active.state === 'built' ? rest(active) : travel(active);
-      steer(shown(goal), dt);
-    }
+    } else steer(spare, dt);
     if (tail.out && !linked) {
       const pull = 1 - Math.exp(-dt * 26);
       tail.x += (light.x - tail.x) * pull;
@@ -846,9 +861,7 @@ async function start(
     direct(dt);
 
     if (still.matches) {
-      const goal = link
-        ? { x: link.right - 2, y: link.y }
-        : shown(rest(active));
+      const goal = link ? { x: link.right - 2, y: link.y } : idle();
       light.x = goal.x;
       light.y = goal.y;
       tail.out = linked = link !== null;
@@ -860,6 +873,7 @@ async function start(
     } else {
       // Small steps, so the light's path and trail are the same at any frame rate.
       const steps = Math.max(1, Math.round(dt * 480));
+      spare = idle();
       for (let i = 0; i < steps; i++) {
         if (script) {
           if (script.next(dt / steps).done) {

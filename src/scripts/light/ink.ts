@@ -1,5 +1,6 @@
 /** The page's own letters as a picture, word by word where the browser put them, for the canvas to build. */
 import type { Shape } from './path';
+import type { Box } from './rest';
 
 export interface Ink extends Shape {
   /** The picture's box, page px. It has some room around the letters for their glow. */
@@ -16,8 +17,10 @@ export interface Ink extends Shape {
   size: number;
   /** Where the last line's letters stand. */
   baseline: number;
+  /** Each line of text, from its letters' tops to their tails. */
+  lines: Box[];
   /** The marked sentence, line by line. */
-  marked: { left: number; right: number; top: number; bottom: number }[];
+  marked: Box[];
 }
 
 const ROOM = 28;
@@ -102,6 +105,22 @@ export function inkOf(element: HTMLElement, density: number): Ink | null {
     if (line && Math.abs(line.top - word.top) < 4) line.right = word.right;
     else marked.push({ ...word });
   }
+  const lines: Box[] = [];
+  let standing = NaN;
+  for (const { left, right, top, ascent, size } of words) {
+    const baseline = top + ascent;
+    const line = lines.at(-1);
+    if (line && Math.abs(baseline - standing) < 4 && left > line.left)
+      line.right = Math.max(line.right, right);
+    else
+      lines.push({
+        left,
+        right,
+        top: baseline - size * 0.78,
+        bottom: baseline + size * 0.24,
+      });
+    standing = baseline;
+  }
   const end = words[words.length - 1];
   return {
     x,
@@ -131,6 +150,7 @@ export function inkOf(element: HTMLElement, density: number): Ink | null {
     },
     size: Math.max(...words.map((word) => word.size)),
     baseline: end.top + end.ascent,
+    lines,
     marked,
   };
 }
