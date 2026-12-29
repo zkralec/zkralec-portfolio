@@ -56,6 +56,11 @@ const takes = [
         name: 'Sail the light',
         hint: 'Point anywhere, or tap, and the light sails there by water.',
       },
+      {
+        take: 'chessie',
+        name: 'Chessie',
+        hint: 'Hold still on the water and it comes to look. Move fast and it dives.',
+      },
     ],
   },
 ];
@@ -210,13 +215,15 @@ const ports: {
           </a>
         </p>
       </div>
-      <div class="take" data-for="sail">
+      <div class="take" data-for="sail chessie">
         <button
           type="button"
           class="reach"
           data-sea
-          aria-label="Sail to the next place"
+          aria-label="Play with the Bay"
         ></button>
+      </div>
+      <div class="take" data-for="sail">
         <ul class="ports" data-ports aria-label="Places around the Bay">
           {ports.map(({ name, at, side, away, up, home }) => (
             <li

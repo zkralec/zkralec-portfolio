@@ -12,12 +12,13 @@ const SWELL = 1.5;
 /** Out in the open, in the drawing's units. */
 const OPEN = { x: 680, y: 1400 };
 
-export function createSea(renderer: Renderer) {
+/** `take` names the button over the water that this take answers to. */
+export function createSea(renderer: Renderer, take: string) {
   const words = block('bay', 'words', 0.45);
   const made = piece(renderer, 'bay', [words]);
   const text = { ...made };
   const chart = find<SVGSVGElement>('[data-bay]');
-  const cover = find<HTMLButtonElement>('[data-sea]');
+  const cover = find<HTMLButtonElement>(`[data-sea='${take}']`);
   const laid: Build = { clock: -1, done: false };
   const water = createWater();
   let print: Print | undefined;

@@ -14,6 +14,8 @@ const LASTS = 1.5;
 const STEP = 1 / 120;
 /** How long the shore keeps the light's glow. */
 const KEEPS = 1.6;
+/** And how long the water stays dark where something was in the way. */
+const DARK = 0.12;
 /** What it costs to go through a cell this close to the shore, on top of 10. */
 const CLOSE = [0, 30, 8, 2];
 
@@ -193,10 +195,11 @@ export function createWater() {
         }
       }
       const cools = Math.exp(-dt / KEEPS);
+      const clears = Math.exp(-dt / DARK);
       for (let k = 0; k < cells.length; k++) {
         const i = cells[k];
         data[i * 2] = Math.max(-9, Math.min(9, height[i]));
-        data[i * 2 + 1] *= cools;
+        data[i * 2 + 1] *= data[i * 2 + 1] < 0 ? clears : cools;
       }
       texture = renderer.field(columns, rows, data, texture);
     },
@@ -250,6 +253,31 @@ export function createWater() {
           const glow =
             level * Math.exp(-(dx * dx + dy * dy) / (radius * radius));
           if (glow > data[at]) data[at] = glow;
+        }
+    },
+    /** Something stands in the water here: it's darker around that. */
+    shade(x: number, y: number, radius: number, level: number) {
+      const reach = Math.ceil((radius * 1.6) / wide);
+      const cell = cellAt(x, y);
+      const column = cell % columns;
+      const row = Math.floor(cell / columns);
+      for (
+        let r = Math.max(0, row - reach);
+        r <= Math.min(rows - 1, row + reach);
+        r++
+      )
+        for (
+          let c = Math.max(0, column - reach);
+          c <= Math.min(columns - 1, column + reach);
+          c++
+        ) {
+          const i = r * columns + c;
+          if (!depth[i]) continue;
+          const dx = left + (c + 0.5) * wide - x;
+          const dy = top + (r + 0.5) * tall - y;
+          const off = (dx * dx + dy * dy) / (radius * radius);
+          const dark = -level * Math.exp(-off * off);
+          if (dark < data[i * 2 + 1]) data[i * 2 + 1] = dark;
         }
     },
     height: (x: number, y: number) => height[cellAt(x, y)] ?? 0,

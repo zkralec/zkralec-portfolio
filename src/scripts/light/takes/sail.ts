@@ -42,7 +42,7 @@ interface Port {
 }
 
 export function createSail(renderer: Renderer, stage: Stage) {
-  const base = createSea(renderer);
+  const base = createSea(renderer, 'sail');
   const { made, cover, laid, water, onPage, pointed } = base;
   const plain = { ...made };
   const list = find('[data-ports]');

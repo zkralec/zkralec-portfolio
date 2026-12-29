@@ -66,7 +66,7 @@ uniform vec3 uLight;
 uniform vec4 uPluck;
 uniform vec4 uEach[50]; // rows of their own, from the top: how far each has slid and how bright it is, two to a vector
 uniform int uEachCount;
-uniform sampler2D uWater; // how high the water stands in px, and how lately the light was near
+uniform sampler2D uWater; // how high the water stands in px, and how lately the light was near (below 0: in the shade)
 uniform float uWet;
 in vec2 vAt;
 in vec2 vUv;
@@ -132,6 +132,7 @@ void main() {
   float near = uLight.z * exp(-d * d / 5200.);
   // It shines on the water around it.
   if (uWet > 0.) strength += near * .42 * (1. - marked);
+  strength *= 1. + min(water.g, 0.) * (1. - marked);
   vec3 c = mix(base, uHot, max(smoothstep(.03, .7, heat), near * .8)) * strength;
   // Just lit rows glow a little past the letters' edges.
   float halo = (textureLod(uInk, vUv, 4.2).r * heat * heat * .62 + textureLod(uInk, vUv, 2.6).r * heat * .22) * uHalo * strength;
@@ -303,7 +304,7 @@ export interface PrintLook {
   part?: { from: Box; to: Box };
   /** For each row from the top, how far right it has slid and how bright it is. Beyond 1 it's hot. */
   each?: Float32Array;
-  /** The water's own surface: how high it stands in px, and 0 to 1 how lately the light was near. */
+  /** The water's own surface: how high it stands in px, and 0 to 1 how lately the light was near, or 0 to -1 how dark it is. */
   water?: WebGLTexture;
 }
 
