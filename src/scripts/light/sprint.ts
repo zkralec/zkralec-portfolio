@@ -1,4 +1,5 @@
 /** Sprint Start Pro: hold, wait for the light to flash, let go. It builds the visitor's time in big numbers. */
+import type { Stage } from './director';
 import { inkOf } from './ink';
 import { build, light, type Script } from './light';
 import {
@@ -21,12 +22,7 @@ const CLEARS = 0.2;
 
 export function createSprint(
   renderer: Renderer,
-  still: MediaQueryList,
-  /** Whether the light is here, and whether it's free. */
-  here: () => boolean,
-  busy: () => boolean,
-  /** Has the light build the time. */
-  start: (script: Script) => void,
+  { still, here, busy, perform }: Stage,
 ) {
   const words = block('sprint', 'words', 0.42);
   const time = block('sprint', 'time', 0.72, { big: true });
@@ -46,7 +42,7 @@ export function createSprint(
   let tension = 0;
 
   function press() {
-    if (held || !here()) return;
+    if (held || !here(made)) return;
     held = true;
     armed = flashed = false;
     goAt = Infinity;
@@ -79,7 +75,7 @@ export function createSprint(
       return;
     }
     wipe(time);
-    start(build(time));
+    perform(made, build(time));
   }
   /** Gives up without a verdict, when the browser takes the touch for a scroll or the window loses focus. */
   function drop() {
@@ -166,7 +162,7 @@ export function createSprint(
           time.out = 0;
         }
       }
-      if (!here()) {
+      if (!here(made)) {
         if (held) drop();
         // Scrolled on, so the space bar scrolls again. Tab still goes on from here.
         const [top, bottom] = made.extent();

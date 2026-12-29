@@ -5,11 +5,16 @@ import type { Piece } from './piece';
 import type { Place } from './rest';
 import { view } from './view';
 
-export function createLinks(menu: HTMLElement, pieces: Piece[]) {
+export function createLinks(
+  menu: HTMLElement | undefined,
+  cast: () => Piece[],
+) {
   const places = new Map<Element, { anchor: Anchor; piece?: Piece }>();
   let pointed: Element | null = null;
   let focused: Element | null = null;
-  for (const element of document.querySelectorAll('.menu a, .piece a')) {
+  for (const element of document.querySelectorAll(
+    '.menu a, .piece :is(a, .act)',
+  )) {
     element.addEventListener('pointerenter', (event) => {
       if ((event as PointerEvent).pointerType !== 'touch') pointed = element;
     });
@@ -65,14 +70,16 @@ export function createLinks(menu: HTMLElement, pieces: Piece[]) {
     /** Finds the menu's links, and gives every other one the room of its whole piece. */
     measure() {
       places.clear();
-      for (const anchor of inkOf(menu, 1)?.links ?? [])
+      for (const anchor of (menu && inkOf(menu, 1)?.links) ?? [])
         places.set(anchor.element, { anchor });
-      const rooms = pieces.flatMap(({ element }) => {
+      const rooms = cast().flatMap(({ element }) => {
         const { top, bottom } = element.getBoundingClientRect();
-        return [...element.querySelectorAll('a')].map((link) => {
-          const own = link.getBoundingClientRect();
-          return { link, above: own.top - top, below: bottom - own.bottom };
-        });
+        return [...element.querySelectorAll<HTMLElement>('a, .act')].map(
+          (link) => {
+            const own = link.getBoundingClientRect();
+            return { link, above: own.top - top, below: bottom - own.bottom };
+          },
+        );
       });
       // So tabbing to one brings all of its piece on screen, and the light can build it.
       for (const { link, above, below } of rooms)

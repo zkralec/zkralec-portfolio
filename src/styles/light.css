@@ -1,0 +1,405 @@
+/* /lab/light and the takes on its pieces: the canvas the light draws on, and the text it draws. */
+html,
+body {
+  background: var(--color-light-void);
+}
+/* Pieces fill the screen, so a jump to one starts at its very top. */
+html {
+  scroll-padding-top: 0;
+}
+.light-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100lvh;
+  pointer-events: none;
+  display: none;
+}
+.lit .light-canvas {
+  display: block;
+}
+
+.menu {
+  --ink: var(--color-light-name);
+  position: absolute;
+  z-index: var(--layer-header);
+  top: var(--spacing-3);
+  right: var(--spacing-gutter);
+}
+.menu ul {
+  display: flex;
+  gap: var(--spacing-5);
+}
+.menu a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  color: var(--ink);
+  font-size: var(--text-control);
+  text-decoration: none;
+  transition: color var(--duration-quick) var(--ease-standard);
+}
+.menu a:hover {
+  color: color-mix(in srgb, white 55%, var(--ink));
+}
+html:not(.lit) .menu a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+/* The light builds the name first. Tabbing to the menu skips the wait. */
+@media (prefers-reduced-motion: no-preference) {
+  .lit .menu {
+    animation: menu-in var(--duration-slow) 1.9s backwards;
+  }
+  .lit .menu:focus-within {
+    animation-delay: -1s;
+  }
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.light {
+  position: relative;
+}
+.piece {
+  --ink: var(--color-light-name);
+  position: relative;
+  box-sizing: border-box;
+  min-height: 100svh;
+  padding: var(--spacing-gutter);
+  color: var(--ink);
+}
+.piece :is(h1, h2, h3, p, a) {
+  color: inherit;
+}
+.piece a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  min-height: var(--target-min);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+}
+/* The color the light leaves on it, so the sentence stands out without the canvas too. */
+.piece mark {
+  color: color-mix(in srgb, white 62%, var(--ink));
+  background: none;
+}
+.lit .piece :is(h1, h2, h3, p, li, mark, a, output) {
+  color: transparent;
+  text-decoration: none;
+}
+.piece h2 {
+  font-size: clamp(2.5rem, 1.9rem + 2.4vw, 4rem);
+}
+.line {
+  max-width: 21em;
+  margin-top: var(--spacing-4);
+  font-size: clamp(1.25rem, 1.05rem + 0.85vw, 1.875rem);
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.how {
+  max-width: none;
+  margin-top: var(--spacing-2);
+  font-size: clamp(1.125rem, 1.02rem + 0.42vw, 1.375rem);
+}
+
+.piece-name {
+  display: grid;
+  align-content: center;
+  padding-bottom: 14svh;
+}
+.piece-name h1 {
+  font-size: 29vw;
+  line-height: 0.84;
+  letter-spacing: -0.02em;
+}
+.piece-name h1 span {
+  display: block;
+}
+.piece-name .line {
+  margin-top: var(--spacing-6);
+}
+
+.piece-artata {
+  --ink: var(--color-light-artata);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.lily {
+  flex: 1;
+  min-height: 0;
+  margin: 0 calc(-1 * var(--spacing-gutter));
+  touch-action: pan-y;
+}
+
+.piece-triage {
+  --ink: var(--color-light-triage);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--spacing-5);
+}
+.ticket {
+  position: relative;
+  display: grid;
+  gap: 1.5em;
+  align-self: center;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}
+.ticket p {
+  max-width: none;
+}
+.ticket .decided {
+  font-size: 1.625rem;
+  line-height: 1.24;
+}
+/* The light fades the first two, so they end up unseen. They're still there to be read out. */
+.lit .ticket p:not(.decided) {
+  position: absolute;
+  opacity: 0;
+}
+/* The ticket as it comes in, which only the canvas shows: three sentences, one under the other. */
+.lit .ticket[data-list] p {
+  position: static;
+  margin: 0;
+  max-width: none;
+  font-size: inherit;
+  line-height: inherit;
+}
+.team {
+  max-width: none;
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: 15.4vw;
+  line-height: 0.98;
+  letter-spacing: var(--tracking-display);
+}
+
+.piece-sprint {
+  --ink: var(--color-light-sprint);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.piece-sprint .words {
+  padding-top: 6svh;
+}
+/* Above the test, which takes up the whole screen. */
+.piece-sprint .how a {
+  position: relative;
+  z-index: 1;
+}
+.track {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: none;
+  touch-action: pan-y;
+}
+.track:focus-visible {
+  outline-offset: calc(-1 * var(--spacing-3));
+}
+.time {
+  position: absolute;
+  inset: 24svh 0 0;
+  display: grid;
+  place-content: center;
+  pointer-events: none;
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: 28.5vw;
+  line-height: 1;
+  white-space: nowrap;
+}
+.time[data-false] {
+  font-size: 14vw;
+}
+
+.piece-cmmc {
+  --ink: var(--color-light-cmmc);
+  display: grid;
+  align-content: center;
+  gap: var(--spacing-7);
+}
+/* A row for each of a hundred computers. Four need attention: they stay lit. */
+.fleet {
+  --row: clamp(3px, 0.5svh, 6px);
+  --lit: linear-gradient(var(--ink), var(--ink)) no-repeat;
+  max-width: 30rem;
+  height: calc(100 * var(--row));
+  background:
+    var(--lit) 0 calc(11 * var(--row)) / 100% calc(var(--row) / 2),
+    var(--lit) 0 calc(37 * var(--row)) / 100% calc(var(--row) / 2),
+    var(--lit) 0 calc(58 * var(--row)) / 100% calc(var(--row) / 2),
+    var(--lit) 0 calc(86 * var(--row)) / 100% calc(var(--row) / 2),
+    repeating-linear-gradient(
+      color-mix(in srgb, var(--ink) 30%, transparent) 0 calc(var(--row) / 2),
+      transparent 0 var(--row)
+    );
+}
+.lit .fleet {
+  background: none;
+}
+
+.piece-bay {
+  --ink: var(--color-light-bay);
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: var(--spacing-6);
+}
+.bay {
+  width: 100%;
+  /* What the words leave of a small phone's screen. */
+  height: min(58svh, 100svh - 21rem);
+  min-height: 16rem;
+}
+.lit .bay {
+  visibility: hidden;
+}
+
+.plain {
+  min-height: 0;
+  padding-block: 14svh;
+}
+.plain h2 {
+  font-size: var(--text-h2);
+}
+.rows {
+  margin-top: var(--spacing-6);
+  font-size: clamp(1.0625rem, 0.3rem + 1.33vw, 1.5rem);
+  line-height: 1.4;
+}
+.rows li {
+  display: flex;
+  align-items: center;
+  min-height: var(--spacing-7);
+  max-width: none;
+}
+.rows h3 {
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+.rows p {
+  max-width: none;
+}
+.jobs li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: var(--spacing-4);
+  align-items: start;
+  margin-top: var(--spacing-5);
+  min-height: 0;
+}
+.jobs p {
+  grid-column: 1 / -1;
+}
+.jobs .years {
+  grid-area: 1 / 2;
+}
+.contact {
+  display: grid;
+  align-content: center;
+  min-height: 100svh;
+}
+.email {
+  max-width: none;
+  margin-top: var(--spacing-6);
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: clamp(1.75rem, 8.4vw, 5.5rem);
+  line-height: 1.2;
+  letter-spacing: var(--tracking-display);
+}
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2) var(--spacing-6);
+  margin-top: var(--spacing-6);
+  font-size: var(--text-lead);
+}
+
+@media (min-width: 48rem) {
+  .piece-name h1 {
+    font-size: 16.3vw;
+    white-space: nowrap;
+  }
+  .piece-name h1 span {
+    display: inline;
+  }
+  .piece-artata .words {
+    position: relative;
+    width: 21rem;
+    padding-bottom: 6svh;
+  }
+  .piece-artata .words .line {
+    max-width: none;
+  }
+  .lily {
+    position: absolute;
+    inset: 0 0 0 30%;
+    margin: 0;
+  }
+  .ticket {
+    gap: 1.6em;
+    font-size: clamp(1.125rem, 1.5vw, 1.625rem);
+  }
+  .ticket .decided {
+    max-width: 20.5em;
+    margin-inline: auto;
+    font-size: clamp(1.875rem, 2.95vw, 3.25rem);
+    text-wrap: balance;
+  }
+  .team {
+    justify-self: end;
+    /* Room for the light at its end. */
+    margin-right: var(--spacing-5);
+    font-size: clamp(3rem, 6vw, 6.5rem);
+    white-space: nowrap;
+  }
+  .time {
+    font-size: 25vw;
+  }
+  .time[data-false] {
+    font-size: 11vw;
+  }
+}
+/* A drawing beside its words needs a screen that's wider than it's tall. */
+@media (min-width: 48rem) and (min-aspect-ratio: 5 / 4) {
+  .piece-cmmc {
+    grid-template-columns: clamp(16rem, 31vw, 32rem) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(3rem, 6.6vw, 8rem);
+  }
+  .fleet {
+    --row: clamp(3px, 0.68svh, 8px);
+  }
+  .piece-bay {
+    grid-template: 1fr / minmax(0, 11fr) minmax(0, 14fr);
+    align-items: center;
+  }
+  .bay {
+    grid-area: 1 / 2;
+    height: calc(100svh - 2 * var(--spacing-gutter));
+  }
+}
+@media (min-width: 64rem) {
+  .jobs li {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 5.5em;
+    align-items: center;
+    margin-top: 0;
+    min-height: var(--spacing-7);
+  }
+  .jobs :is(p, .years) {
+    grid-area: auto;
+  }
+}

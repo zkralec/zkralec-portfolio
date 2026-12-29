@@ -64,6 +64,10 @@ uniform float uAgainClock, uRest, uTint, uHeat, uHalo, uOut, uShine;
 uniform vec3 uColor, uHot;
 uniform vec3 uLight;
 uniform vec4 uPluck;
+uniform vec4 uEach[50]; // rows of their own, from the top: how far each has slid and how bright it is, two to a vector
+uniform int uEachCount;
+uniform sampler2D uWater; // how high the water stands in px, and how lately the light was near
+uniform float uWet;
 in vec2 vAt;
 in vec2 vUv;
 in vec2 vPage;
@@ -80,15 +84,23 @@ void main() {
     crest += uSwell.z * exp(-off * off / 9000.) * sin(off * .11 - uSwell.y * 6.5);
     y += uSwell.x * crest;
   }
+  vec2 water = uWet > 0. ? textureLod(uWater, vUv, 0.).rg : vec2(0.);
+  y += water.r;
   float row = floor((uFoot - y) / uPitch);
   float mid = uFoot - (row + .5) * uPitch;
   int i = clamp(int((row + .5) * uPitch / uReach), 0, uCount - 1);
-  float old = since(uPass[i], uClock, vAt.x);
+  vec2 own = vec2(0., 1.);
+  if (uEachCount > 0) {
+    int n = clamp(uEachCount - 1 - int(row), 0, uEachCount - 1);
+    vec4 two = uEach[n >> 1];
+    own = (n & 1) == 0 ? two.xy : two.zw;
+  }
+  float old = since(uPass[i], uClock, vAt.x - own.x);
   if (old < 0.) discard;
   // The pointer plucks the rows sideways, each a little differently.
   vec2 away = (vec2(vAt.x, mid) - uPluck.xy) / vec2(uPluck.w, uPluck.w * .42);
   float shift = uPluck.z * exp(-dot(away, away)) * (.7 + .5 * hash(row));
-  vec2 uv = vec2(vUv.x - shift / uBox.z, vUv.y);
+  vec2 uv = vec2(vUv.x - (shift + own.x) / uBox.z, vUv.y);
   vec2 ink = textureLod(uInk, uv, 0.).rg;
   float marked = ink.r > 0. ? min(1., ink.g / ink.r) : 0.;
   // Outside its rows the texture would repeat the outermost one.
@@ -98,6 +110,11 @@ void main() {
   float bead = 1. - uGap.x * smoothstep(uGap.y, uGap.z, across) * (1. - uWhole * marked);
   float heat = max(uHeat, exp(-old / uCool));
   float strength = 1. + .3 * crest * min(1., uSwell.x) * (1. - marked);
+  // Water that stands high catches the light, and the shore keeps some of it for a while.
+  strength *= 1. + clamp(water.r * .22, -.45, 1.1) * (1. - marked);
+  strength *= min(own.y, 1.);
+  heat = max(heat, water.g * mix(.3, .8, marked));
+  heat = max(heat, own.y - 1.);
   vec3 base = uColor;
   // Where the light has gone over it a second time, what's marked stays lit and the rest goes dark.
   float again = uAgainCount < 0 ? old : -1.;
@@ -113,6 +130,8 @@ void main() {
   }
   float d = distance(vPage, uLight.xy);
   float near = uLight.z * exp(-d * d / 5200.);
+  // It shines on the water around it.
+  if (uWet > 0.) strength += near * .42 * (1. - marked);
   vec3 c = mix(base, uHot, max(smoothstep(.03, .7, heat), near * .8)) * strength;
   // Just lit rows glow a little past the letters' edges.
   float halo = (textureLod(uInk, vUv, 4.2).r * heat * heat * .62 + textureLod(uInk, vUv, 2.6).r * heat * .22) * uHalo * strength;
@@ -223,7 +242,7 @@ void main() {
 
 const STROKE_FRAGMENT = `#version 300 es
 precision highp float;
-uniform float uGlow, uDensity;
+uniform float uGlow, uDensity, uWhite;
 uniform vec3 uColor;
 in vec2 vAt;
 flat in vec4 vEnds;
@@ -241,7 +260,7 @@ void main() {
     vec3 halo = mix(uColor, vec3(1.), .3) * (.62 * exp(-d / 5.) + .13 * exp(-d / 20.)) * edge;
     color = vec4((vec3(solid) + halo) * power, 1.);
   } else {
-    color = vec4(mix(uColor, vec3(1.), smoothstep(.25, 1., power)) * power * solid, 1.);
+    color = vec4(mix(uColor, vec3(1.), smoothstep(.25, 1., power) * uWhite) * power * solid, 1.);
   }
 }`;
 
@@ -282,6 +301,10 @@ export interface PrintLook {
   halo?: number;
   /** Draws only a part of it, somewhere else and at another size. */
   part?: { from: Box; to: Box };
+  /** For each row from the top, how far right it has slid and how bright it is. Beyond 1 it's hot. */
+  each?: Float32Array;
+  /** The water's own surface: how high it stands in px, and 0 to 1 how lately the light was near. */
+  water?: WebGLTexture;
 }
 
 /**
@@ -484,6 +507,32 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       };
     },
 
+    /** A field of numbers, two to a cell, for `water`. */
+    field(
+      columns: number,
+      rows: number,
+      data: Float32Array,
+      old?: WebGLTexture,
+    ) {
+      const texture = old ?? gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texImage2D(
+        gl.TEXTURE_2D,
+        0,
+        gl.RG16F,
+        columns,
+        rows,
+        0,
+        gl.RG,
+        gl.FLOAT,
+        data,
+      );
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      return texture;
+    },
+
     lily(source: Lily, lit: Float32Array) {
       lilyCount = lit.length;
       const fill = (buffer: WebGLBuffer | null, data: BufferSource) => {
@@ -525,6 +574,14 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       letters.use();
       const { at } = letters;
       view(at);
+      gl.uniform1i(at('uWater'), 2);
+      gl.uniform1f(at('uWet'), look.water ? 1 : 0);
+      if (look.water) {
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, look.water);
+      }
+      gl.uniform1i(at('uEachCount'), look.each ? look.each.length / 2 : 0);
+      if (look.each) gl.uniform4fv(at('uEach'), look.each);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, rows ?? texture);
       gl.activeTexture(gl.TEXTURE0);
@@ -677,12 +734,16 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       );
     },
 
-    /** Draws the strokes added since the last call, plainly or with the light's tight glow. */
-    drawStrokes(color: Color, glow: number) {
+    /**
+     * Draws the strokes added since the last call, plainly or with the light's tight glow. The brightest
+     * are white, or less so.
+     */
+    drawStrokes(color: Color, glow: number, white = 1) {
       if (strokeCount === 0) return;
       stroke.use();
       view(stroke.at);
       gl.uniform1f(stroke.at('uGlow'), glow);
+      gl.uniform1f(stroke.at('uWhite'), white);
       gl.uniform3f(stroke.at('uColor'), ...color);
       gl.blendEquation(glow > 0 ? gl.FUNC_ADD : gl.MAX);
       gl.blendFunc(gl.ONE, gl.ONE);

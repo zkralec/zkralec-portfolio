@@ -31,14 +31,21 @@ export interface Block extends Build {
   out: number;
 }
 
-export function block(
+export const block = (
   piece: string,
   ink: string,
+  seconds: number,
+  look?: Ends & { big?: boolean },
+) =>
+  blockOf(find(`[data-piece='${piece}'] [data-ink='${ink}']`), seconds, look);
+
+export function blockOf(
+  element: HTMLElement,
   seconds: number,
   { big = false, ...ends }: Ends & { big?: boolean } = {},
 ): Block {
   return {
-    element: find(`[data-piece='${piece}'] [data-ink='${ink}']`),
+    element,
     seconds,
     ends,
     big,
@@ -136,10 +143,20 @@ export interface Piece {
   rest: () => Place;
   /** The link it rests under instead, as its underline. */
   under?: () => Anchor | undefined;
+  /** Where the visitor has the light go once it's built, if anywhere. */
+  lead?: () => Place | undefined;
   /** Shows it finished: for reduced motion, and when the page's layout changes. */
   finish: () => void;
   /** Takes it back to nothing. */
   clear: () => void;
+  /** The light has to leave in the middle of something. True if what's there stays. */
+  keep?: () => boolean;
+  /** How the light holds itself for the reaction test: its flash and tension, 0 to 1, and whether it waits. */
+  test?: {
+    flash: (now: number) => number;
+    tension: () => number;
+    ready: () => boolean;
+  };
   tick: (dt: number, now: number) => void;
   draw: (frame: Frame) => void;
 }
