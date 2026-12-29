@@ -1,19 +1,55 @@
 ---
 /**
  * /lab/light: one point of light builds the whole page, row by row from the bottom up, like a 3D print.
- * A rough prototype: not linked from the nav, not in sitemap.xml, and noindex.
+ * It's the next home page, still a lab page: not linked from the nav, not in sitemap.xml, and noindex.
  *
  * All text here is ordinary HTML. When the canvas (src/scripts/light/main.ts) runs it draws the same
  * letters in the same places and the HTML turns transparent; without JavaScript or WebGL 2 the HTML shows.
  */
+import Arrow from '../../components/ui/Arrow.astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import { bay } from '../../lib/bay';
-import { getProfile } from '../../lib/content';
+import { getExperience, getOtherWork, getProfile } from '../../lib/content';
 
-const profile = await getProfile();
-const links = profile.contactLinks.filter(({ label }) =>
-  ['GitHub', 'LinkedIn'].includes(label),
-);
+const { contactLinks, resume } = await getProfile();
+const contact = (label: string) => {
+  const link = contactLinks.find((each) => each.label === label);
+  if (!link) throw new Error(`profile.yaml has no contact link "${label}"`);
+  return link;
+};
+const email = contact('Email');
+const elsewhere = [contact('GitHub'), contact('LinkedIn')];
+
+/** One row per job. Roles held one after the other at the same place share a row. */
+const jobs: { company: string; roles: string[]; from: string; to?: string }[] =
+  [];
+for (const { company, role, start, end } of await getExperience()) {
+  const name = company.replace(/ Inc\.$/, '');
+  const title = role.split(' | ')[0];
+  const from = start.slice(0, 4);
+  const last = jobs.at(-1);
+  if (last?.company === name) {
+    last.roles.unshift(title);
+    last.from = from;
+  } else
+    jobs.push({ company: name, roles: [title], from, to: end?.slice(0, 4) });
+}
+const years = ({ from, to }: (typeof jobs)[number]) =>
+  !to ? `From ${from}` : from === to ? from : `${from}–${to}`;
+
+const otherWork = await getOtherWork();
+const work = (title: string, label: string) => {
+  const entry = otherWork.find((each) => each.title === title);
+  if (!entry) throw new Error(`other-work.yaml has no "${title}"`);
+  return { title, href: entry.links.find((l) => l.label === label)?.href };
+};
+const appStore = work('Sprint Start Pro', 'App Store');
+const more = [
+  'Knowledge Base Review Automation',
+  'Infrastructure & Endpoint Automation',
+  'personal-dot',
+  'AI Interview Simulator',
+].map((title) => work(title, 'Repository'));
 
 // The README's conflicting ticket with its follow-up sentence added. src/frontend/issue-triage.js in
 // zkralec/ticket-triage, run on these three sentences with the summary "VPN disconnects every ten minutes",
@@ -46,6 +82,21 @@ const ticket = {
     }
   </script>
   <canvas class="light-canvas" data-light-canvas aria-hidden="true"></canvas>
+  <header class="menu">
+    <nav aria-label="Primary">
+      <ul>
+        <li>
+          <a href="#work">Work</a>
+        </li>
+        <li>
+          <a href="#experience">Experience</a>
+        </li>
+        <li>
+          <a href="#contact">Contact</a>
+        </li>
+      </ul>
+    </nav>
+  </header>
   <main id="main-content" class="light" tabindex="-1">
     <section class="piece piece-name" data-piece="name">
       <h1 data-ink="title">
@@ -58,14 +109,21 @@ const ticket = {
 
     <section
       class="piece piece-artata"
+      id="work"
       data-piece="artata"
       aria-labelledby="artata"
+      tabindex="-1"
     >
       <div class="lily" data-lily aria-hidden="true"></div>
       <div class="words" data-ink="words">
         <h2 id="artata">Artata</h2>
         <p class="line">
           Give it a spreadsheet and every row becomes one glowing particle.
+        </p>
+        <p class="how">
+          <a href="/work/artata/">
+            How it works<span class="sr-only">: Artata</span>
+          </a>
         </p>
       </div>
     </section>
@@ -80,6 +138,11 @@ const ticket = {
         <p class="line">
           It reads a support ticket and shows the sentence that decided who gets
           it.
+        </p>
+        <p class="how">
+          <a href="/work/ticket-triage/">
+            How it works<span class="sr-only">: Ticket Triage</span>
+          </a>
         </p>
       </div>
       <div class="ticket" data-ticket>
@@ -105,6 +168,12 @@ const ticket = {
         <p class="line" id="sprint-how">
           Hold, wait for the flash, let go.
         </p>
+        <p class="how">
+          <a href={appStore.href} target="_blank" rel="noreferrer">
+            App Store<span class="sr-only">: Sprint Start Pro</span>
+            <Arrow direction="up-right" />
+          </a>
+        </p>
       </div>
       <button
         type="button"
@@ -123,6 +192,11 @@ const ticket = {
         <h2 id="cmmc">CMMC audit program</h2>
         <p class="line">
           It checks 100+ computers in about 10 minutes of work a day.
+        </p>
+        <p class="how">
+          <a href="/work/cmmc-audit/">
+            How it works<span class="sr-only">: CMMC audit program</span>
+          </a>
         </p>
       </div>
     </section>
@@ -184,19 +258,95 @@ const ticket = {
         <p class="line">
           A story map of the Bay. I led QA and automated its tests.
         </p>
+        <p class="how">
+          <a href="/work/chesapeake-community-connect/">
+            How it works
+            <span class="sr-only">: Chesapeake Community Connect</span>
+          </a>
+        </p>
       </div>
     </section>
 
-    <section class="piece piece-links" data-piece="links" aria-label="Links">
-      <ul data-ink="links">
-        {links.map(({ label, href }) => (
+    <section
+      class="piece plain"
+      id="experience"
+      data-piece="experience"
+      aria-labelledby="experience-title"
+      tabindex="-1"
+    >
+      <div data-ink="all">
+        <h2 id="experience-title">Experience</h2>
+        <ul class="rows jobs">
+          {jobs.map((job) => (
+            <li>
+              <h3>{job.company}</h3>
+              <p>{job.roles.join(', then ')}</p>
+              <p class="years">{years(job)}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <section class="piece plain" data-piece="more" aria-labelledby="more-title">
+      <div data-ink="all">
+        <h2 id="more-title">More work</h2>
+        <ul class="rows">
+          {more.map(({ title, href }) => (
+            <li>
+              {href ? (
+                <a href={href} target="_blank" rel="noreferrer">
+                  {title}
+                  <Arrow direction="up-right" />
+                </a>
+              ) : (
+                title
+              )}
+            </li>
+          ))}
           <li>
-            <a class="out" href={href}>
-              {label}
+            <a href={contact('GitHub').href} target="_blank" rel="noreferrer">
+              Everything else on GitHub
+              <Arrow direction="up-right" />
             </a>
           </li>
-        ))}
-      </ul>
+        </ul>
+      </div>
+    </section>
+
+    <section
+      class="piece plain contact"
+      id="contact"
+      data-piece="contact"
+      aria-labelledby="contact-title"
+      tabindex="-1"
+    >
+      <div data-ink="all">
+        <h2 id="contact-title">Contact</h2>
+        <p class="email">
+          <a href={email.href}>{email.value}</a>
+        </p>
+        <ul class="ways">
+          {elsewhere.map(({ label, href }) => (
+            <li>
+              <a href={href} target="_blank" rel="noreferrer">
+                {label}
+                <Arrow direction="up-right" />
+              </a>
+            </li>
+          ))}
+          <li>
+            {resume.href ? (
+              <a href={resume.href} download="Zachary-Kralec-Resume.pdf">
+                Résumé
+                <Arrow direction="down" />
+              </a>
+            ) : (
+              <a href={resume.requestHref}>Ask for my résumé</a>
+            )}
+          </li>
+        </ul>
+      </div>
     </section>
   </main>
 </BaseLayout>
@@ -209,6 +359,10 @@ const ticket = {
   html,
   body {
     background: var(--color-light-void);
+  }
+  /* Pieces fill the screen, so a jump to one starts at its very top. */
+  html {
+    scroll-padding-top: 0;
   }
   .light-canvas {
     position: fixed;
@@ -223,6 +377,45 @@ const ticket = {
     display: block;
   }
 
+  .menu {
+    --ink: var(--color-light-name);
+    position: absolute;
+    z-index: var(--layer-header);
+    top: var(--spacing-3);
+    right: var(--spacing-gutter);
+  }
+  .menu ul {
+    display: flex;
+    gap: var(--spacing-5);
+  }
+  .menu a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--target-min);
+    color: var(--ink);
+    font-size: var(--text-control);
+    text-decoration: none;
+    transition: color var(--duration-quick) var(--ease-standard);
+  }
+  .menu a:hover {
+    color: color-mix(in srgb, white 55%, var(--ink));
+  }
+  html:not(.lit) .menu a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.3em;
+  }
+  /* The light builds the name first. */
+  @media (prefers-reduced-motion: no-preference) {
+    .lit .menu:not(:focus-within) {
+      animation: menu-in var(--duration-slow) 1.9s backwards;
+    }
+  }
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+    }
+  }
+
   .light {
     position: relative;
   }
@@ -234,18 +427,26 @@ const ticket = {
     padding: var(--spacing-gutter);
     color: var(--ink);
   }
-  .piece h1,
-  .piece h2,
-  .piece p {
+  .piece :is(h1, h2, h3, p, a) {
     color: inherit;
+  }
+  .piece a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    min-height: var(--target-min);
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 0.2em;
   }
   /* The color the light leaves on it, so the sentence stands out without the canvas too. */
   .piece mark {
     color: color-mix(in srgb, white 62%, var(--ink));
     background: none;
   }
-  .lit .piece :is(h1, h2, p, mark, a, output) {
+  .lit .piece :is(h1, h2, h3, p, li, mark, a, output) {
     color: transparent;
+    text-decoration: none;
   }
   .piece h2 {
     font-size: clamp(2.5rem, 1.9rem + 2.4vw, 4rem);
@@ -256,6 +457,11 @@ const ticket = {
     font-size: clamp(1.25rem, 1.05rem + 0.85vw, 1.875rem);
     line-height: 1.35;
     text-wrap: balance;
+  }
+  .how {
+    max-width: none;
+    margin-top: var(--spacing-2);
+    font-size: clamp(1.125rem, 1.02rem + 0.42vw, 1.375rem);
   }
 
   .piece-name {
@@ -340,6 +546,11 @@ const ticket = {
   .piece-sprint .words {
     padding-top: 6svh;
   }
+  /* Above the test, which takes up the whole screen. */
+  .piece-sprint .how a {
+    position: relative;
+    z-index: 1;
+  }
   .track {
     position: absolute;
     inset: 0;
@@ -407,28 +618,66 @@ const ticket = {
     visibility: hidden;
   }
 
-  .piece-links {
-    display: grid;
-    align-content: center;
-    min-height: 90svh;
+  .plain {
+    min-height: 0;
+    padding-block: 14svh;
   }
-  .piece-links ul {
-    display: grid;
-    justify-items: start;
-    gap: 0.2em;
-    font-family: var(--font-display);
-    font-weight: var(--display-weight);
-    font-size: clamp(3.5rem, 9vw, 9rem);
-    line-height: 1.12;
-    letter-spacing: var(--tracking-display);
+  .plain h2 {
+    font-size: var(--text-h2);
   }
-  .piece-links li {
+  .rows {
+    margin-top: var(--spacing-6);
+    font-size: 1.0625rem;
+    line-height: 1.4;
+  }
+  .rows li {
+    display: flex;
+    align-items: center;
+    min-height: var(--spacing-7);
     max-width: none;
   }
-  html:not(.lit) .out:is(:hover, :focus-visible) {
-    text-decoration: underline;
-    text-decoration-thickness: 3px;
-    text-underline-offset: 0.12em;
+  .rows h3 {
+    font: inherit;
+    font-weight: 600;
+    letter-spacing: normal;
+  }
+  .rows p {
+    max-width: none;
+  }
+  .jobs li {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    column-gap: var(--spacing-4);
+    align-items: start;
+    margin-top: var(--spacing-5);
+    min-height: 0;
+  }
+  .jobs p {
+    grid-column: 1 / -1;
+  }
+  .jobs .years {
+    grid-area: 1 / 2;
+  }
+  .contact {
+    display: grid;
+    align-content: center;
+    min-height: 100svh;
+  }
+  .email {
+    max-width: none;
+    margin-top: var(--spacing-6);
+    font-family: var(--font-display);
+    font-weight: var(--display-weight);
+    font-size: clamp(1.75rem, 8.4vw, 5.5rem);
+    line-height: 1.2;
+    letter-spacing: var(--tracking-display);
+  }
+  .ways {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2) var(--spacing-6);
+    margin-top: var(--spacing-6);
+    font-size: var(--text-lead);
   }
 
   @media (min-width: 48rem) {
@@ -447,6 +696,18 @@ const ticket = {
     .piece-artata .words .line {
       max-width: none;
     }
+    .rows {
+      font-size: var(--text-h3);
+    }
+    .jobs li {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 5.5em;
+      align-items: center;
+      margin-top: 0;
+      min-height: var(--spacing-7);
+    }
+    .jobs :is(p, .years) {
+      grid-area: auto;
+    }
     .lily {
       position: absolute;
       inset: 0 0 0 30%;
@@ -464,6 +725,8 @@ const ticket = {
     }
     .team {
       justify-self: end;
+      /* Room for the light at its end. */
+      margin-right: var(--spacing-5);
       font-size: clamp(3rem, 6vw, 6.5rem);
       white-space: nowrap;
     }

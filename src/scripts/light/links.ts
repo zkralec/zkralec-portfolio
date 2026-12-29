@@ -1,22 +1,29 @@
-/** The links the light underlines when someone points at one or tabs to it. */
+/** The light underlines the link someone points at or tabs to, and one it rests under. */
+import { inkOf, type Anchor } from './ink';
 import { light, steer } from './light';
+import type { Piece } from './piece';
 import type { Place } from './rest';
 import { view } from './view';
 
-interface Anchor {
-  element: HTMLAnchorElement;
-  left: number;
-  right: number;
-  y: number;
-}
+export function createLinks(menu: HTMLElement, pieces: Piece[]) {
+  const places = new Map<Element, { anchor: Anchor; piece?: Piece }>();
+  let pointed: Element | null = null;
+  let focused: Element | null = null;
+  for (const element of document.querySelectorAll('.menu a, .piece a')) {
+    element.addEventListener('pointerenter', (event) => {
+      if ((event as PointerEvent).pointerType !== 'touch') pointed = element;
+    });
+    element.addEventListener('pointerleave', () => {
+      pointed = null;
+    });
+    element.addEventListener('focus', () => {
+      if (element.matches(':focus-visible')) focused = element;
+    });
+    element.addEventListener('blur', () => {
+      focused = null;
+    });
+  }
 
-export function createLinks(elements: HTMLAnchorElement[]) {
-  const anchors: Anchor[] = elements.map((element) => ({
-    element,
-    left: 0,
-    right: 0,
-    y: 0,
-  }));
   /** The other end of the light while it's an underline, or while it draws back into a point. */
   const tail = { x: 0, y: 0, out: false };
   let link: Anchor | null = null;
@@ -24,7 +31,19 @@ export function createLinks(elements: HTMLAnchorElement[]) {
   let to = 0;
   let there = false;
 
-  const point = (next: Anchor | null) => {
+  /** The link to be under now: one that's on screen, and whose piece is there. */
+  function wanted(active: Piece): Anchor | null {
+    for (const element of [pointed, focused]) {
+      const place = element && places.get(element);
+      if (!place) continue;
+      const { anchor, piece } = place;
+      const shows =
+        anchor.y > view.scroll + 8 && anchor.y < view.scroll + view.tall - 6;
+      if (shows && (!piece || piece.state === 'built')) return anchor;
+    }
+    return (active.state === 'built' && active.under?.()) || null;
+  }
+  function turnTo(next: Anchor | null) {
     if (next === link) return;
     link = next;
     there = false;
@@ -33,37 +52,35 @@ export function createLinks(elements: HTMLAnchorElement[]) {
       Math.abs(light.x - next.left) < Math.abs(light.x - next.right);
     from = leftNearer ? next.left + 2 : next.right - 2;
     to = leftNearer ? next.right - 2 : next.left + 2;
-  };
-  for (const anchor of anchors) {
-    const { element } = anchor;
-    element.addEventListener('pointerenter', () => point(anchor));
-    element.addEventListener('pointerleave', () => point(null));
-    element.addEventListener('focus', () => {
-      if (element.matches(':focus-visible')) point(anchor);
-    });
-    element.addEventListener('blur', () => point(null));
   }
 
   return {
     tail,
-    underlining: () => tail.out && there,
+    /** Half the light's width while it's an underline: thinner under small text. */
+    underlining: () =>
+      tail.out && there && link
+        ? Math.min(1.9, Math.max(1.2, link.size * 0.055))
+        : 0,
     measure() {
-      const context = document.createElement('canvas').getContext('2d');
-      for (const anchor of anchors) {
-        const box = anchor.element.getClientRects()[0];
-        const style = getComputedStyle(anchor.element);
-        if (context)
-          context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-        const rise =
-          context?.measureText('G').fontBoundingBoxAscent ?? box.height;
-        anchor.left = box.left + scrollX;
-        anchor.right = box.right + scrollX;
-        anchor.y =
-          box.top + view.scroll + rise + parseFloat(style.fontSize) * 0.13;
+      places.clear();
+      const keep = (anchors: Anchor[] = [], piece?: Piece) => {
+        for (const anchor of anchors)
+          places.set(anchor.element, { anchor, piece });
+      };
+      keep(inkOf(menu, 1)?.links);
+      for (const piece of pieces) {
+        for (const { letters } of piece.blocks) keep(letters?.ink.links, piece);
+        // Tabbing to a link brings all of its piece on screen, so the light can build it.
+        const { top, bottom } = piece.element.getBoundingClientRect();
+        for (const element of piece.element.querySelectorAll('a')) {
+          const own = element.getBoundingClientRect();
+          element.style.scrollMarginBlock = `${own.top - top}px ${bottom - own.bottom}px`;
+        }
       }
     },
     /** Moves the light when there's nothing to build: under a link, or else to its resting place. */
-    roam(spare: Place, dt: number) {
+    roam(active: Piece, spare: Place, dt: number) {
+      turnTo(wanted(active));
       if (!link) steer(spare, dt);
       else if (there) steer({ x: to, y: link.y }, dt, 1.9);
       else if (steer({ x: from, y: link.y }, dt, 1.5) < 7) {
@@ -79,8 +96,19 @@ export function createLinks(elements: HTMLAnchorElement[]) {
       tail.y += (light.y - tail.y) * pull;
       if (Math.hypot(light.x - tail.x, light.y - tail.y) < 1) tail.out = false;
     },
-    /** The same with reduced motion: it's there at once. */
-    jump(spare: Place) {
+    /** The light has work to do, so it's a point again. */
+    leave(dt: number) {
+      link = null;
+      there = false;
+      if (!tail.out) return;
+      const pull = 1 - Math.exp(-dt * 40);
+      tail.x += (light.x - tail.x) * pull;
+      tail.y += (light.y - tail.y) * pull;
+      if (Math.hypot(light.x - tail.x, light.y - tail.y) < 1) tail.out = false;
+    },
+    /** The same as roaming with reduced motion: it's there at once. */
+    jump(active: Piece, spare: Place) {
+      turnTo(wanted(active));
       tail.out = there = link !== null;
       if (link) Object.assign(tail, { x: link.left + 2, y: link.y });
       const { x, y } = link ? { x: link.right - 2, y: link.y } : spare;

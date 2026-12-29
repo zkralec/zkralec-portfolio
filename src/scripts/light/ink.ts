@@ -17,6 +17,15 @@ export interface Picture extends Shape {
   rows: number;
 }
 
+/** A link's words on its first line, and the height a line under them goes at. */
+export interface Anchor {
+  element: HTMLAnchorElement;
+  left: number;
+  right: number;
+  y: number;
+  size: number;
+}
+
 export interface Ink extends Picture {
   /** The end of the last line, where the light rests. */
   end: { x: number; y: number };
@@ -27,6 +36,7 @@ export interface Ink extends Picture {
   lines: Box[];
   /** Each word's own box, in reading order. */
   words: Box[];
+  links: Anchor[];
 }
 
 const ROOM = 28;
@@ -102,6 +112,9 @@ export function picture(
 
 interface Word extends Box {
   text: string;
+  /** An arrow after a link, instead of text: its SVG's path. */
+  arrow?: SVGPathElement;
+  link: HTMLAnchorElement | null;
   font: string;
   size: number;
   tracking: string;
@@ -114,13 +127,31 @@ export function inkOf(element: HTMLElement, density: number): Ink | null {
   if (!context) return null;
   const words: Word[] = [];
   const range = document.createRange();
-  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const walker = document.createTreeWalker(
+    element,
+    NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
+  );
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const parent = node.parentElement;
     if (!parent || parent.closest('.sr-only')) continue;
+    const link = parent.closest('a');
+    if (node instanceof SVGPathElement) {
+      const before = words.at(-1);
+      const box = node.getBoundingClientRect();
+      if (before && box.width > 0)
+        words.push({
+          ...before,
+          text: '',
+          arrow: node,
+          left: box.left + scrollX,
+          right: box.right + scrollX,
+        });
+      continue;
+    }
+    if (!(node instanceof Text)) continue;
     const style = getComputedStyle(parent);
     const font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    for (const match of (node as Text).data.matchAll(/[^\s-]+-?/g)) {
+    for (const match of node.data.matchAll(/[^\s-]+-?/g)) {
       range.setStart(node, match.index);
       range.setEnd(node, match.index + match[0].length);
       const box = range.getBoundingClientRect();
@@ -128,6 +159,7 @@ export function inkOf(element: HTMLElement, density: number): Ink | null {
       context.font = font;
       words.push({
         text: match[0],
+        link,
         font,
         size: parseFloat(style.fontSize),
         tracking: style.letterSpacing,
@@ -148,9 +180,35 @@ export function inkOf(element: HTMLElement, density: number): Ink | null {
     top: Math.min(...words.map((word) => word.top)),
     bottom: Math.max(...words.map((word) => word.bottom)),
   };
+  const links: Anchor[] = [];
+  for (const { link, arrow, left, right, top, ascent, size } of words) {
+    if (!link || arrow) continue;
+    const y = top + ascent + size * 0.14;
+    const known = links.find((other) => other.element === link);
+    if (!known) links.push({ element: link, left, right, y, size });
+    else if (Math.abs(known.y - y) < 4) known.right = right;
+  }
   const painted = picture(box, density, (on) => {
     on.textBaseline = 'alphabetic';
+    on.lineCap = 'square';
+    // Links have a thin line under them, which is how to tell them from the rest.
+    on.fillStyle = '#f00';
+    for (const { left, right, y, size } of links) {
+      const thick = Math.min(2, Math.max(1, size / 18));
+      on.fillRect(left, y - thick / 2, right - left, thick);
+    }
     for (const word of words) {
+      const place = word.arrow?.getScreenCTM();
+      if (word.arrow && place) {
+        on.save();
+        on.translate(scrollX, scrollY);
+        on.transform(place.a, place.b, place.c, place.d, place.e, place.f);
+        on.lineWidth = 1.5;
+        on.strokeStyle = '#f00';
+        on.stroke(new Path2D(word.arrow.getAttribute('d') ?? ''));
+        on.restore();
+        continue;
+      }
       on.font = word.font;
       on.letterSpacing = word.tracking === 'normal' ? '0px' : word.tracking;
       on.fillStyle = word.marked ? '#0f0' : '#f00';
@@ -175,7 +233,12 @@ export function inkOf(element: HTMLElement, density: number): Ink | null {
       });
     standing = baseline;
   }
-  const end = words[words.length - 1];
+  // The last word there is, or one further right on the same line.
+  const standsAt = (word: Word) => word.top + word.ascent;
+  const lowest = Math.max(...words.map(standsAt));
+  const end = words
+    .filter((word) => lowest - standsAt(word) < 4)
+    .reduce((a, b) => (b.right > a.right ? b : a));
   return {
     ...painted,
     end: {
@@ -192,6 +255,7 @@ export function inkOf(element: HTMLElement, density: number): Ink | null {
       top,
       bottom,
     })),
+    links,
   };
 }
 

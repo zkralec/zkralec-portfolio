@@ -1,5 +1,5 @@
 /** A piece of the page: its text, how the light builds it, and where the light rests after. */
-import { inkOf, rowsOf } from './ink';
+import { inkOf, rowsOf, type Anchor } from './ink';
 import { build, light, type Build, type Script } from './light';
 import { plan, type Ends, type Plan } from './path';
 import type { Color, Letters, PrintLook, Renderer } from './render';
@@ -130,6 +130,8 @@ export interface Piece {
   script: () => Script;
   /** Where the light rests when it's done. */
   rest: () => Place;
+  /** The link it rests under instead, as its underline. */
+  under?: () => Anchor | undefined;
   /** Shows it finished: for reduced motion, and when the page's layout changes. */
   finish: () => void;
   /** Takes it back to nothing. */

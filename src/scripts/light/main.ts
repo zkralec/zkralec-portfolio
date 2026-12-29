@@ -17,7 +17,7 @@ import {
   type Script,
 } from './light';
 import { createLinks } from './links';
-import { block, colorOf, piece, type Frame, type Piece } from './piece';
+import { block, colorOf, find, piece, type Frame, type Piece } from './piece';
 import { followPointer, pointer, watchPointer } from './pointer';
 import { createRenderer, type Color, type Renderer } from './render';
 import { clearOf, type Place } from './rest';
@@ -27,16 +27,29 @@ import { view, within } from './view';
 
 const canvas = document.querySelector<HTMLCanvasElement>('[data-light-canvas]');
 const renderer = canvas && createRenderer(canvas);
-if (canvas && renderer) void start(canvas, renderer);
-else document.documentElement.classList.remove('lit');
+/** Without its canvas the page is its HTML again. */
+const unlight = () => document.documentElement.classList.remove('lit');
+if (canvas && renderer)
+  start(canvas, renderer).catch((error: unknown) => {
+    unlight();
+    throw error;
+  });
+else unlight();
+
+/** The fonts a piece's text is in. */
+function fontsOf({ blocks }: Piece) {
+  return blocks.flatMap(({ element }) =>
+    [element, ...element.querySelectorAll('*')].map((each) => {
+      const { fontWeight, fontFamily } = getComputedStyle(each);
+      return `${fontWeight} 40px ${fontFamily}`;
+    }),
+  );
+}
 
 async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
   const root = document.documentElement;
   const still = matchMedia('(prefers-reduced-motion: reduce)');
-  // Without its canvas the page is its HTML again.
-  canvas.addEventListener('webglcontextlost', () =>
-    root.classList.remove('lit'),
-  );
+  canvas.addEventListener('webglcontextlost', unlight);
 
   // ------------------------------------------------------------------------------------ The pieces
   let script: Script | null = null;
@@ -60,6 +73,11 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
       script = next;
     },
   );
+  const ways = block('contact', 'all', 0.7);
+  const contact = Object.assign(piece(renderer, 'contact', [ways]), {
+    // The page ends with the light under the email.
+    under: () => ways.letters?.ink.links[0],
+  });
   const pieces: Piece[] = [
     name,
     createArtata(renderer),
@@ -67,11 +85,11 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
     sprint,
     createCmmc(renderer),
     createBay(renderer),
-    piece(renderer, 'links', [block('links', 'links', 0.85, { big: true })]),
+    piece(renderer, 'experience', [block('experience', 'all', 0.8)]),
+    piece(renderer, 'more', [block('more', 'all', 0.7)]),
+    contact,
   ];
-  const links = createLinks([
-    ...document.querySelectorAll<HTMLAnchorElement>("[data-ink='links'] a"),
-  ]);
+  const links = createLinks(find('.menu'), pieces);
   let running: Piece = name;
   let active: Piece = name;
 
@@ -114,7 +132,15 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
   function starts(item: Piece) {
     if (item.state !== 'waiting' || !item.ready()) return false;
     const share = inView(item);
-    return (share > 0.995 && pace < 1300) || (share > 0.66 && pace < 260);
+    // Someone who tabbed here is asking for it.
+    const asked = item.element.contains(document.activeElement);
+    return (
+      (share > 0.995 && pace < 1300) ||
+      (share > (asked ? 0.3 : 0.66) && pace < 260)
+    );
+  }
+  function turn(item: Piece, state: Piece['state']) {
+    item.state = item.element.dataset.state = state;
   }
   /** Until then the light goes down the page at the visitor's own pace, and arrives as the lowest row does. */
   function travel(item: Piece): Place {
@@ -164,7 +190,7 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
     // It drops what it was doing, and most of the speed it was doing it at.
     light.vx *= 0.12;
     light.vy *= 0.12;
-    item.state = item === sprint && sprint.keep() ? 'built' : 'fading';
+    turn(item, item === sprint && sprint.keep() ? 'built' : 'fading');
   }
 
   function direct(dt: number) {
@@ -175,7 +201,8 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
     active = nearest();
     if (still.matches) return;
     // It hurries when the visitor is already on the way to the next piece.
-    light.rate = script && running !== active ? 2.2 : 1;
+    const leaving = script && running !== active && inView(running) < 0.8;
+    light.rate = leaving ? 2.2 : 1;
     if (script && running !== active && inView(running) < 0.15)
       abandon(running);
     for (const item of pieces)
@@ -183,19 +210,21 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
         item.shine -= dt / 0.25;
         if (item.shine > 0) continue;
         item.clear();
-        item.state = 'waiting';
+        turn(item, 'waiting');
         item.shine = 1;
       }
-    if (script || !starts(active)) return;
-    active.state = 'building';
-    running = active;
-    script = active.script();
+    // Where two short ones show at once, the upper one goes first.
+    const next = script ? undefined : pieces.find(starts);
+    if (!next) return;
+    turn(next, 'building');
+    running = next;
+    script = next.script();
     script.next(0);
   }
 
   function finish(item: Piece) {
     item.finish();
-    item.state = 'built';
+    turn(item, 'built');
     item.shine = 1;
   }
 
@@ -214,18 +243,19 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
 
     const spare = idle();
     if (still.matches) {
-      links.jump(spare);
+      links.jump(active, spare);
       gatherTrail();
     } else {
       // Small steps, so the light's path and trail are the same at any frame rate.
       const steps = Math.max(1, Math.round(dt * 480));
       for (let i = 0; i < steps; i++) {
         if (script) {
+          links.leave(dt / steps);
           if (script.next(dt / steps).done) {
             script = null;
-            running.state = 'built';
+            turn(running, 'built');
           }
-        } else links.roam(spare, dt / steps);
+        } else links.roam(active, spare, dt / steps);
         leaveTrail();
       }
     }
@@ -253,7 +283,7 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
     // The light itself.
     const tension = sprint.test.tension();
     const ready = active === sprint && !script && sprint.test.ready();
-    const want = links.underlining() ? 1.9 : ready ? 7.4 - 4 * tension : 4.6;
+    const want = links.underlining() || (ready ? 7.4 - 4 * tension : 4.6);
     light.wide += (want - light.wide) * (1 - Math.exp(-dt * 20));
     const breath = look.still
       ? 0
@@ -273,14 +303,8 @@ async function start(canvas: HTMLCanvasElement, renderer: Renderer) {
   // The letters are drawn from the page's fonts, so those come first.
   await Promise.race([
     Promise.all(
-      pieces.flatMap(({ blocks }) =>
-        blocks.map(({ element }) => {
-          const style = getComputedStyle(element.querySelector('p') ?? element);
-          return document.fonts.load(
-            `${style.fontWeight} 40px ${style.fontFamily}`,
-            element.textContent || '0',
-          );
-        }),
+      [...new Set(pieces.flatMap(fontsOf))].map((font) =>
+        document.fonts.load(font),
       ),
     ),
     new Promise((resolve) => setTimeout(resolve, 2500)),
