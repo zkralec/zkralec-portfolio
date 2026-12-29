@@ -1,0 +1,264 @@
+---
+/**
+ * /lab/takes: Ticket Triage, the CMMC audit program and the Bay from /lab/light, each with more character in
+ * a few ways that can be tried and compared. The bar at the bottom flips between them, and the address keeps
+ * the choice. It's a workbench: once there's a pick it goes into /lab/light and this page goes away.
+ */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { bay } from '../../lib/bay';
+import { readTokens } from '../../lib/color';
+import '../../styles/light.css';
+import '../../styles/takes.css';
+import tokensCss from '../../styles/tokens.css?raw';
+
+// The same ticket as on /lab/light, where the source is.
+const ticket = {
+  before: [
+    'Five employees on the same office Wi-Fi lose their VPN connection at the same time.',
+    'So far, failures are limited to laptops that installed a recent VPN client update.',
+  ],
+  evidence:
+    'Four coworkers on the same office Wi-Fi disconnect at the same time on laptops with and without the recent VPN client update.',
+  team: 'Network Operations',
+};
+
+/** Each piece's takes, and what there is to try. */
+const takes = [
+  {
+    piece: 'triage',
+    title: 'Ticket Triage',
+    takes: [{ take: 'now', name: 'As it is', hint: 'What’s on the page now.' }],
+  },
+  {
+    piece: 'cmmc',
+    title: 'CMMC audit program',
+    takes: [
+      { take: 'now', name: 'As it is', hint: 'What’s on the page now.' },
+      {
+        take: 'push',
+        name: 'Push them in',
+        hint: 'Push the ones that stick out back in, or tap them. Run along the edge too.',
+      },
+      {
+        take: 'peek',
+        name: 'They peek',
+        hint: 'They watch the light. Come close, then tap one to look after it.',
+      },
+    ],
+  },
+  {
+    piece: 'bay',
+    title: 'Chesapeake Community Connect',
+    takes: [
+      { take: 'now', name: 'As it is', hint: 'What’s on the page now.' },
+      {
+        take: 'sail',
+        name: 'Sail the light',
+        hint: 'Point anywhere, or tap, and the light sails there by water.',
+      },
+    ],
+  },
+];
+
+/** Real places around the Bay, and the side of each its name goes on. */
+const ports: {
+  name: string;
+  at: [lon: number, lat: number];
+  side: 'left' | 'right';
+  away?: number;
+  up?: number;
+  home?: boolean;
+}[] = [
+  { name: 'Annapolis', at: [-76.48, 38.974], side: 'left' },
+  { name: 'Cambridge', at: [-76.0788, 38.5632], side: 'right' },
+  { name: 'Tangier', at: [-75.9919, 37.8257], side: 'right', away: 86 },
+  { name: 'Reedville', at: [-76.2755, 37.8424], side: 'left' },
+  { name: 'Cape Charles', at: [-76.0175, 37.2679], side: 'right' },
+  { name: 'Norfolk', at: [-76.2859, 36.8508], side: 'right' },
+  { name: 'Yorktown', at: [-76.5097, 37.2388], side: 'left' },
+  {
+    name: 'St. Mary’s',
+    at: [-76.4344, 38.1871],
+    side: 'left',
+    up: -54,
+    home: true,
+  },
+  { name: 'Quantico', at: [-77.2936, 38.5218], side: 'left' },
+  { name: 'Rock Hall', at: [-76.235, 39.1382], side: 'right' },
+  { name: 'Havre de Grace', at: [-76.0916, 39.5493], side: 'left' },
+  { name: 'Baltimore', at: [-76.58, 39.2633], side: 'left' },
+];
+---
+
+<BaseLayout
+  title="Takes | Lab | Zack Kralec"
+  description="Three pieces of the page, each with more character in a few ways."
+  themeColor={readTokens(tokensCss)['--color-light-void']}
+  noindex
+>
+  <script is:inline slot="head">
+    // The same as on /lab/light: hide the letters the canvas is about to draw.
+    if (window.WebGL2RenderingContext) {
+      document.documentElement.classList.add('lit');
+      setTimeout(function () {
+        if (!document.documentElement.dataset.light)
+          document.documentElement.classList.remove('lit');
+      }, 4000);
+    }
+  </script>
+  <canvas class="light-canvas" data-light-canvas aria-hidden="true"></canvas>
+  <main id="main-content" class="light takes" tabindex="-1">
+    <h1 class="sr-only">Three pieces, a few takes on each</h1>
+
+    <section
+      class="piece piece-triage"
+      data-piece="triage"
+      aria-labelledby="triage"
+    >
+      <div class="words" data-ink="words">
+        <h2 id="triage">Ticket Triage</h2>
+        <p class="line">
+          It reads a support ticket and shows the sentence that decided who gets
+          it.
+        </p>
+        <p class="how">
+          <a href="/work/ticket-triage/">
+            How it works <span class="sr-only">(Ticket Triage)</span>
+          </a>
+        </p>
+      </div>
+      <div class="take" data-for="now">
+        <div class="ticket" data-ticket>
+          <p data-ink="first">{ticket.before[0]}</p>
+          <p data-ink="second">{ticket.before[1]}</p>
+          <p class="decided" data-ink="third">
+            <mark>{ticket.evidence}</mark>
+          </p>
+        </div>
+        <p class="team" data-ink="team">
+          <span class="sr-only">That goes to </span>
+          {ticket.team}
+        </p>
+      </div>
+    </section>
+
+    <section class="piece piece-cmmc" data-piece="cmmc" aria-labelledby="cmmc">
+      <div class="fleet" data-fleet aria-hidden="true"></div>
+      <div class="words" data-ink="words">
+        <h2 id="cmmc">CMMC audit program</h2>
+        <p class="line">
+          It checks 100+ computers in about 10 minutes of work a day.
+        </p>
+        <p class="how">
+          <a href="/work/cmmc-audit/">
+            How it works <span class="sr-only">(CMMC audit program)</span>
+          </a>
+        </p>
+      </div>
+      <div class="take" data-for="push peek">
+        <button
+          type="button"
+          class="reach"
+          data-reach
+          aria-label="Push the next one in"
+        ></button>
+        <p class="sr-only" role="status" data-status></p>
+      </div>
+    </section>
+
+    <section class="piece piece-bay" data-piece="bay" aria-labelledby="bay">
+      <svg
+        class="bay"
+        data-bay
+        viewBox={`0 0 ${bay.width} ${bay.height}`}
+        aria-hidden="true"
+        focusable="false"
+      >
+        <defs>
+          <radialGradient
+            id="bay-fade"
+            data-bay-ocean
+            gradientUnits="userSpaceOnUse"
+            cx={bay.ocean.x}
+            cy={bay.ocean.y}
+            r={bay.ocean.reach}
+          >
+            <stop offset="0.36" stop-color="white"></stop>
+            <stop offset="1" stop-color="white" stop-opacity="0"></stop>
+          </radialGradient>
+        </defs>
+        <path
+          data-water
+          d={bay.path}
+          fill="currentColor"
+          fill-opacity="0.3"
+          fill-rule="evenodd"
+          stroke="currentColor"
+          stroke-width="4"
+        ></path>
+        <path data-ocean d={bay.ocean.path} fill="none"></path>
+      </svg>
+      <div class="words" data-ink="words">
+        <h2 id="bay">Chesapeake Community Connect</h2>
+        <p class="line">
+          A story map of the Bay. I led QA and automated its tests.
+        </p>
+        <p class="how">
+          <a href="/work/chesapeake-community-connect/">
+            How it works
+            <span class="sr-only">(Chesapeake Community Connect)</span>
+          </a>
+        </p>
+      </div>
+      <div class="take" data-for="sail">
+        <button
+          type="button"
+          class="reach"
+          data-sea
+          aria-label="Sail to the next place"
+        ></button>
+        <ul class="ports" data-ports aria-label="Places around the Bay">
+          {ports.map(({ name, at, side, away, up, home }) => (
+            <li
+              data-at={bay.at(...at).join(' ')}
+              data-side={side}
+              data-away={away}
+              data-up={up}
+              data-home={home}
+            >
+              {name}
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <form class="bar" data-bar aria-label="Takes" hidden>
+    {takes.map(({ piece, title, takes: each }) => (
+      <fieldset data-takes={piece} hidden>
+        <legend class="sr-only">{title}</legend>
+        {each.map(({ take, name, hint }) => (
+          <label>
+            <input
+              type="radio"
+              name={piece}
+              value={take}
+              data-hint={hint}
+              autocomplete="off"
+            />
+            {name}
+          </label>
+        ))}
+      </fieldset>
+    ))}
+    <p class="hint" data-hint></p>
+    <button type="button" data-again>
+      Play again
+    </button>
+  </form>
+</BaseLayout>
+
+<script>
+  import '../../scripts/light/takes/main';
+</script>

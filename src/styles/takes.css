@@ -1,0 +1,118 @@
+/* /lab/takes only: the bar that flips between takes, and what each of them needs. */
+
+/* The bar stays at the bottom, and pieces fill what it leaves. */
+.takes {
+  --bar: 6rem;
+  padding-bottom: var(--bar);
+}
+.takes .piece {
+  min-height: calc(100svh - var(--bar));
+}
+.take {
+  display: contents;
+}
+.take[hidden] {
+  display: none;
+}
+
+.bar {
+  position: fixed;
+  z-index: var(--layer-header);
+  inset: auto 0 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  box-sizing: border-box;
+  height: 6rem;
+  padding: 0 var(--spacing-gutter);
+  background: var(--color-light-void);
+  border-top: 1px solid
+    color-mix(in srgb, var(--color-light-name) 22%, transparent);
+  color: var(--color-light-name);
+  font-size: var(--text-control);
+}
+.bar[hidden],
+.bar fieldset[hidden] {
+  display: none;
+}
+.bar fieldset {
+  display: flex;
+  gap: var(--spacing-1);
+  min-width: 0;
+  margin: 0 0 0 calc(-1 * var(--spacing-3));
+  padding: 0;
+  border: 0;
+}
+.bar :is(label, button) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding: 0 var(--spacing-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.bar input {
+  position: absolute;
+  opacity: 0;
+}
+.bar label:has(:checked) {
+  background: color-mix(in srgb, var(--color-light-name) 18%, transparent);
+}
+.bar label:has(:focus-visible) {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: 2px;
+}
+.bar :is(label, button):hover {
+  color: white;
+}
+.bar button {
+  margin-right: calc(-1 * var(--spacing-3));
+}
+.bar .hint {
+  grid-area: 1 / 1 / auto / -1;
+  max-width: none;
+  margin: 0;
+  font-size: var(--text-small);
+  line-height: 1.3;
+}
+
+/* Over the stack and as far as its rows stick out. The script gives it its place. */
+.reach {
+  position: absolute;
+  border: 0;
+  background: none;
+  touch-action: pan-y;
+}
+
+/* The places around the Bay. The script puts each beside its own spot on the drawing. */
+.ports li {
+  position: absolute;
+  max-width: none;
+  font-size: var(--text-small);
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+@media (min-width: 48rem) {
+  .ports li {
+    font-size: var(--text-control);
+  }
+  .takes {
+    --bar: 4rem;
+  }
+  .bar {
+    grid-template-columns: auto 1fr auto;
+    gap: var(--spacing-5);
+    height: 4rem;
+  }
+  .bar .hint {
+    grid-area: auto;
+  }
+}
