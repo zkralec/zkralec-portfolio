@@ -15,6 +15,10 @@ import type { Renderer } from './render';
 import type { Place } from './rest';
 import { view } from './view';
 
+/** Seconds the last time stays after a press, in case the finger only wants to scroll, and takes to go dark. */
+const STAYS = 0.1;
+const CLEARS = 0.2;
+
 export function createSprint(
   renderer: Renderer,
   still: MediaQueryList,
@@ -46,8 +50,6 @@ export function createSprint(
     held = true;
     armed = flashed = false;
     goAt = Infinity;
-    if (time.clock >= 0) clearing = true;
-    time.done = false;
   }
   function release(at: number) {
     if (!held) return;
@@ -83,6 +85,11 @@ export function createSprint(
   function drop() {
     held = armed = flashed = false;
     goAt = Infinity;
+    if (!clearing) return;
+    // Then the last time is still there, and stays.
+    clearing = false;
+    time.out = 0;
+    time.done = true;
   }
 
   track.addEventListener('pointerdown', (event) => {
@@ -146,8 +153,13 @@ export function createSprint(
     clear: () => wipe(words),
     tick(dt: number, now: number) {
       text.tick(dt, now);
+      if (held && time.done && !busy()) {
+        time.done = false;
+        time.out = -STAYS / CLEARS;
+        clearing = true;
+      }
       if (clearing) {
-        time.out = Math.min(1, time.out + dt / 0.2);
+        time.out = Math.min(1, time.out + dt / CLEARS);
         if (time.out === 1 || still.matches) {
           clearing = false;
           time.clock = -1;
