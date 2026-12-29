@@ -77,6 +77,7 @@
   color: white;
 }
 .bar button {
+  grid-area: 1 / 2;
   margin-right: calc(-1 * var(--spacing-3));
 }
 /* On a phone the hint has the first line, with the button at its end, and the takes the second. */
@@ -267,7 +268,7 @@
     gap: var(--spacing-5);
     height: 4rem;
   }
-  .bar .hint {
+  .bar :is(.hint, button) {
     grid-area: auto;
   }
   .bar fieldset {

@@ -221,12 +221,15 @@ export function createPeek(renderer: Renderer, stage: Stage) {
     light.vy = -120;
     yield* wait(0.32);
     head.done = true;
-    rows[head.row].open = false;
     rows[head.row].heat = 0.7;
-    const left = waiting().length;
-    status.textContent = left ? `${left} to go` : 'All looked after';
+    lookedAfter(head);
     beside = null;
     peace = 0;
+  }
+  function lookedAfter(head: Head) {
+    rows[head.row].open = false;
+    const left = waiting().length;
+    status.textContent = left ? `${left} to go` : 'All looked after';
   }
   function* another(): Script {
     const picked: number[] = [];
@@ -271,8 +274,8 @@ export function createPeek(renderer: Renderer, stage: Stage) {
     }
     head.done = true;
     head.out = 0;
-    rows[head.row].open = false;
-    plain.finish();
+    lookedAfter(head);
+    made.finish();
   });
   reach.addEventListener('focus', () => {
     focused = reach.matches(':focus-visible');

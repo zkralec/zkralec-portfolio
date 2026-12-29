@@ -88,7 +88,7 @@ export function createPush(renderer: Renderer, stage: Stage) {
     if (!left.length) {
       beside = i;
       peace = 0;
-      later(0.3, () => stage.perform(made, cheer()));
+      if (!stage.still.matches) later(0.3, () => stage.perform(made, cheer()));
     }
   }
   /** It's all the way in. Whether it stays there is up to the row. */
@@ -209,7 +209,13 @@ export function createPush(renderer: Renderer, stage: Stage) {
         );
     if (Math.abs(middle(meant) - at) > 44) return;
     beside = meant;
-    stage.perform(made, push(meant));
+    if (!stage.still.matches) {
+      stage.perform(made, push(meant));
+      return;
+    }
+    // Without motion it's just in.
+    settle(meant);
+    plain.finish();
   });
   reach.addEventListener('focus', () => {
     focused = reach.matches(':focus-visible');

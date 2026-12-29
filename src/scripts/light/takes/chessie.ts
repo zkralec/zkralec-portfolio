@@ -169,12 +169,14 @@ export function createChessie(renderer: Renderer, stage: Stage) {
       y: head.y - slope * i * 2 * size + Math.sin(i / 8) * 2.5 * size,
     }));
   }
-  /** Without motion it's just there, on its way across. */
+  /** Without motion it's just there, on its way across. Calling it finds it somewhere else. */
+  let posed = false;
   function pose() {
-    const [from, to] = LAPS[0].map(haven);
+    const [from, to] = LAPS[lap].map(haven);
     Object.assign(head, to, { vx: 0, vy: 0 });
     trail({ x: 2 * to.x - from.x, y: 2 * to.y - from.y }, false);
     up = body = 1;
+    posed = false;
     turn('swims');
   }
   /** Down it goes, quicker or slower, and on to where it'll come up next. */
@@ -193,32 +195,41 @@ export function createChessie(renderer: Renderer, stage: Stage) {
     water.push(head.x, head.y, 11 * size, 8);
     sink(9);
   }
-  /** Where to come up for a look at the light, a little way off it and below. Nowhere if there's no room. */
+  /**
+   * Where to come up for a look at the light, a little way off it and below. Closer if it has to be, which it
+   * does on a phone, where the Bay is small next to it. Nowhere if there's no room at all.
+   */
   function beside(): Place | undefined {
     let best: Place | undefined;
-    let most = 5.5;
+    let most = 3.4;
     for (const side of [-1, 1])
-      for (const low of [10, 24, 38]) {
-        const at = water.nearest(
-          light.x + side * SHY_OF * size,
-          light.y + low * size,
-        );
-        const room = ROOM.filter(([x, y]) =>
-          water.wet(at.x + x * size, at.y + y * size),
-        ).length;
-        const off = Math.abs(apart(at, light) / size - 52) / 14;
-        const over = (head.x - light.x) * side < 0 ? 0.6 : 0;
-        if (room - off - over > most) {
-          most = room - off - over;
-          best = at;
+      for (const near of [1, 0.82])
+        for (const low of [10, 24, 38]) {
+          const at = water.nearest(
+            light.x + side * SHY_OF * near * size,
+            light.y + low * size,
+          );
+          const room = ROOM.filter(([x, y]) =>
+            water.wet(at.x + x * size, at.y + y * size),
+          ).length;
+          const off = Math.abs(apart(at, light) / size - 52 * near) / 14;
+          const over = (head.x - light.x) * side < 0 ? 0.6 : 0;
+          const fits = room - off - over - (near < 1 ? 0.7 : 0);
+          if (fits > most) {
+            most = fits;
+            best = at;
+          }
         }
-      }
     return best;
   }
 
   cover.addEventListener('click', (event) => {
-    if (!stage.here(made) || made.state !== 'built' || stage.still.matches)
+    if (!stage.here(made) || made.state !== 'built') return;
+    if (stage.still.matches) {
+      lap = (lap + 1) % LAPS.length;
+      pose();
       return;
+    }
     // Enter calls it: the light goes out on the water and waits.
     const at =
       event.detail === 0
@@ -476,6 +487,14 @@ export function createChessie(renderer: Renderer, stage: Stage) {
     return { humps, tail };
   }
 
+  /** The water around it is darker, so it stands out. */
+  function darken() {
+    if (up <= 0.05) return;
+    water.shade(head.x, head.y - 24 * size * up, 24 * size, up * 0.85);
+    for (const { at, tall, high } of parts().humps)
+      water.shade(at.x, at.y - tall * 0.4, 12 * size, high * 0.8);
+  }
+
   return Object.assign(made, {
     measure() {
       plain.measure();
@@ -497,7 +516,15 @@ export function createChessie(renderer: Renderer, stage: Stage) {
     },
     tick(dt: number, now: number) {
       plain.tick(dt, now);
-      if (!laid.done || stage.still.matches) return;
+      if (!laid.done) return;
+      if (stage.still.matches) {
+        if (posed) return;
+        water.still();
+        darken();
+        water.flow(0, renderer);
+        posed = true;
+        return;
+      }
       clock += dt;
       stays -= dt;
       if (stays < 0) sent = null;
@@ -512,12 +539,7 @@ export function createChessie(renderer: Renderer, stage: Stage) {
           7,
           -Math.min(500, Math.hypot(light.vx, light.vy)) * 0.24 * dt,
         );
-      // The water around it is darker, so it stands out.
-      if (up > 0.05) {
-        water.shade(head.x, head.y - 24 * size * up, 24 * size, up * 0.85);
-        for (const { at, tall, high } of parts().humps)
-          water.shade(at.x, at.y - tall * 0.4, 12 * size, high * 0.8);
-      }
+      darken();
       if (made.top < view.scroll + view.tall * 1.2) water.flow(dt, renderer);
     },
     draw(frame: Frame) {
