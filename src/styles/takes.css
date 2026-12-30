@@ -44,14 +44,17 @@
 .bar fieldset[hidden] {
   display: none;
 }
+/* Goes to the edge of the screen: what doesn't fit is cut there, and slides in. */
 .bar fieldset {
   grid-column: 1 / -1;
   display: flex;
   gap: var(--spacing-1);
   min-width: 0;
-  margin: 0 0 0 calc(-1 * var(--spacing-3));
-  padding: 0;
+  margin: 0 calc(-1 * var(--spacing-gutter));
+  padding: 0 calc(var(--spacing-gutter) - var(--spacing-3));
   border: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 .bar :is(label, button) {
   position: relative;
@@ -76,7 +79,7 @@
 }
 .bar label:has(:focus-visible) {
   outline: 2px solid var(--color-focus-ring);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 .bar :is(label, button):hover {
   color: white;
@@ -266,6 +269,9 @@
   .ports li {
     font-size: var(--text-control);
   }
+}
+/* The bar needs this much for one line. */
+@media (min-width: 64rem) {
   .takes {
     --bar: 4rem;
   }
@@ -279,5 +285,7 @@
   }
   .bar fieldset {
     grid-column: auto;
+    margin: 0 0 0 calc(-1 * var(--spacing-3));
+    padding: 0;
   }
 }
