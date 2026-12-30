@@ -40,7 +40,8 @@ const FITS: Record<Kind, number> = {
 const HEARD = 1.1;
 /** Seconds the light stays where a tap has sent it. */
 const WAITS = 3;
-/** Seconds after the flash: everyone smiles, then looks at who blinked, and later the next ones act up. */
+/** Seconds the flash takes. After it everyone smiles, then looks at who blinked, and later others act up. */
+const FLASHES = 0.6;
 const SMILES = 1.15;
 const STARES = 3.1;
 const NEXT = 5.4;
@@ -357,7 +358,8 @@ export function createPhoto(renderer: Renderer, stage: Stage) {
       if (!sitter) return;
       tell(sitter);
       sitter.told = 9;
-      if (!waiting().length) shot = 0;
+      // The picture, without the flash.
+      if (!waiting().length) shot = FLASHES;
       return;
     }
     if (!sitter) {
@@ -498,7 +500,7 @@ export function createPhoto(renderer: Renderer, stage: Stage) {
       return true;
     },
     test: {
-      flash: () => (shot < 0.6 ? Math.exp(-shot / 0.075) : 0),
+      flash: () => (shot < FLASHES ? Math.exp(-shot / 0.075) : 0),
       tension: () => 0,
       ready: () => false,
     },

@@ -516,7 +516,8 @@ export function createNight(renderer: Renderer, stage: Stage) {
         y: ({ top, bottom }) => (top + bottom) / 2,
       }).plan;
       const own = made.element.getBoundingClientRect();
-      const around = 18;
+      // Its ring stays on a phone's screen.
+      const around = clamp(painted.left - 8, 4, 18);
       Object.assign(reach.style, {
         left: `${painted.left - own.left - scrollX - around}px`,
         top: `${painted.top - own.top - scrollY - around}px`,
