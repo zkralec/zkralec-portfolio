@@ -125,6 +125,11 @@ export function createPhoto(renderer: Renderer, stage: Stage) {
   const room = find('[data-fleet]');
   const reach = find<HTMLButtonElement>("[data-reach='photo']");
   const status = find('[data-status]');
+  /** Said to someone with a keyboard or a screen reader. Others see it, and new text costs Chrome three frames. */
+  let byKey = false;
+  const say = (text: string) => {
+    if (byKey) status.textContent = text;
+  };
   const laid: Build = { clock: -1, done: false };
   const round: Build = { clock: -1, done: false };
 
@@ -194,7 +199,7 @@ export function createPhoto(renderer: Renderer, stage: Stage) {
         return [prank, row[place]];
       }),
     );
-    status.textContent = `Once more. ${pranks.length} aren’t ready`;
+    say(`Once more. ${pranks.length} aren’t ready`);
   }
   const waiting = () => all.filter(({ prank, told }) => prank && told < 0);
 
@@ -309,9 +314,11 @@ export function createPhoto(renderer: Renderer, stage: Stage) {
     if (sitter.told >= 0) return;
     sitter.told = 0;
     const left = waiting().length;
-    status.textContent = left
-      ? `${left} still ${left === 1 ? 'isn’t' : 'aren’t'} ready`
-      : 'Everyone’s ready. Smile!';
+    say(
+      left
+        ? `${left} still ${left === 1 ? 'isn’t' : 'aren’t'} ready`
+        : 'Everyone’s ready. Smile!',
+    );
   }
   /** To where the camera is, and then it's the flash. */
   function* shoot(): Script {
@@ -330,7 +337,7 @@ export function createPhoto(renderer: Renderer, stage: Stage) {
     blinked = middle[Math.floor(Math.random() * middle.length)];
     shot = 0;
     yield* wait(0.5);
-    status.textContent = 'Somebody blinked';
+    say('Somebody blinked');
   }
   function* rollCall(): Script {
     round.done = false;
@@ -359,7 +366,7 @@ export function createPhoto(renderer: Renderer, stage: Stage) {
   let next: Sitter | null = null;
   reach.addEventListener('click', (event) => {
     if (!stage.here(made) || made.state !== 'built') return;
-    const byKey = event.detail === 0;
+    byKey = event.detail === 0;
     const at = { x: event.clientX + scrollX, y: event.clientY + scrollY };
     const sitter = meant(byKey ? null : at);
     if (stage.still.matches) {
