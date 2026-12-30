@@ -126,6 +126,11 @@ const takes = [
         name: 'Chessie',
         hint: 'Hold still on the water and it comes to look. Rush and it dives.',
       },
+      {
+        take: 'plays',
+        name: 'Chessie plays',
+        hint: 'Lead it around with the light, then hold still.',
+      },
     ],
   },
 ];
@@ -448,6 +453,15 @@ const ports: {
           data-sea="chessie"
           aria-label="Call Chessie"
         ></button>
+      </div>
+      <div class="take" data-for="plays" hidden>
+        <button
+          type="button"
+          class="reach"
+          data-sea="plays"
+          aria-label="Call Chessie"
+        ></button>
+        <p class="sr-only" role="status" data-sighting></p>
       </div>
       <div class="take" data-for="sail" hidden>
         <button

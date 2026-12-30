@@ -10,6 +10,7 @@ import { createCross } from './cross';
 import { createNext } from './next';
 import { createNight } from './night';
 import { createPeek } from './peek';
+import { createPlays } from './plays';
 import { createPush } from './push';
 import { createSail } from './sail';
 
@@ -22,7 +23,12 @@ const TAKES: Record<string, Record<string, Make>> = {
     peek: createPeek,
     night: createNight,
   },
-  bay: { now: createBay, sail: createSail, chessie: createChessie },
+  bay: {
+    now: createBay,
+    sail: createSail,
+    chessie: createChessie,
+    plays: createPlays,
+  },
 };
 /** What's shown first: the ones I'd pick. */
 const FIRST: Record<string, string> = {
