@@ -205,11 +205,10 @@ export function createNight(renderer: Renderer, stage: Stage) {
     const eager = kind === 'tiny' ? clamp(1.3 - far / (3.2 * floor)) : 0;
     const nods = drowsy ? rise((own * 0.27) % 1, 0.35, 0.9) : 0;
     guy.leanX += (guy.lookX * lean * away - guy.leanX) * soft;
+    // Not so far down that its face is behind its paws.
+    const down = Math.min(clamp(guy.lookY * lean * 0.7, -7, 2) + nods * 7, 4);
     guy.leanY +=
-      (guy.lookY * lean * 0.7 +
-        nods * 7 -
-        eager * Math.abs(Math.sin(clock * 9)) * 9 -
-        guy.leanY) *
+      (down - eager * Math.abs(Math.sin(clock * 9)) * 9 - guy.leanY) *
       (eager > 0 ? 1 - Math.exp(-dt * 24) : soft);
     const curious = kind === 'box' ? Math.sin(own * 1.3) * 0.07 : 0;
     guy.tilt += (guy.lookX * 0.13 + curious + nods * 0.1 - guy.tilt) * soft;

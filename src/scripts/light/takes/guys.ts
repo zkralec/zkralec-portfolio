@@ -309,21 +309,23 @@ export function drawGuys(
         on(root.x + Math.cos(turn) * 17, root.y + Math.sin(turn) * 17),
       ];
     });
-  /** Its paws on the sill. A laptop has its keys there, and one paw may be before a mouth instead. */
-  const pawsOf = ({ kind, pose }: Drawn): Place[] => {
-    if (pose.hands < 0.05 || kind === 'laptop') return [];
-    const { left, right, y } = pose.sill;
-    const down = y - 2 * pose.size + (1 - pose.hands) * 9 * pose.size;
-    const paws = [{ x: left, y: down }];
-    if (pose.polite < 0.1) paws.push({ x: right, y: down });
-    return paws;
-  };
   const beforeMouth = ({ pose, build, on }: Drawn): Place => {
     const mouth = on(4, build.tall * 0.27);
     return {
       x: mix(pose.sill.right, mouth.x, pose.polite),
       y: mix(pose.sill.y, mouth.y, pose.polite),
     };
+  };
+  /** Its paws on the sill. A laptop has its keys there, and one paw may be before a mouth instead. */
+  const pawsOf = (each: Drawn): Place[] => {
+    const { kind, pose } = each;
+    if (pose.hands < 0.05 || kind === 'laptop') return [];
+    const { left, right, y } = pose.sill;
+    const down = y - 2 * pose.size + (1 - pose.hands) * 9 * pose.size;
+    return [
+      { x: left, y: down },
+      pose.polite < 0.1 ? { x: right, y: down } : beforeMouth(each),
+    ];
   };
   const drawPaw = ({ x, y }: Place, size: number) => {
     for (const [k, w] of [
@@ -345,13 +347,7 @@ export function drawGuys(
   const hidePaw = ({ x, y }: Place, size: number) =>
     renderer.stroke(x - 3, y, x + 3, y, 7 * size, 7 * size, 1, 1);
 
-  // What's behind them goes, first behind their paws and then behind the rest.
-  for (const each of drawn)
-    for (const paw of pawsOf(each)) hidePaw(paw, each.pose.size);
-  renderer.drawStrokes([1, 1, 1], 0, 1, true);
-  for (const each of drawn)
-    for (const paw of pawsOf(each)) drawPaw(paw, each.pose.size);
-  renderer.drawStrokes(color, 0, 0.3);
+  // What's behind them goes.
   for (const each of drawn) {
     const { size } = each.pose;
     fill(each.around, each.pose.y, [], seen, 1.5, 1);
@@ -523,9 +519,12 @@ export function drawGuys(
   }
   renderer.drawStrokes(color, 0, 0.86);
 
-  const polite = drawn.filter(({ pose }) => pose.polite >= 0.1);
-  for (const each of polite) hidePaw(beforeMouth(each), each.pose.size);
+  // Their paws are before all of that.
+  const paws = drawn.flatMap((each) =>
+    pawsOf(each).map((at) => ({ at, size: each.pose.size })),
+  );
+  for (const { at, size } of paws) hidePaw(at, size);
   renderer.drawStrokes([1, 1, 1], 0, 1, true);
-  for (const each of polite) drawPaw(beforeMouth(each), each.pose.size);
+  for (const { at, size } of paws) drawPaw(at, size);
   renderer.drawStrokes(color, 0, 0.3);
 }
