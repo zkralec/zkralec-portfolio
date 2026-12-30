@@ -16,17 +16,20 @@ import { view, within } from '../view';
 import { drawGuys, sizeOf, type Kind, type Pose } from './guys';
 import { clamp, mix, rise, swell } from './outline';
 
-/** How many stand in each row, from the back to the front. */
-const ROWS = [7, 8, 9, 10, 9, 10, 9, 10, 9, 10, 9, 5];
+/** How many stand in each row, from the back to the front: the closer, the bigger, and the fewer fit in. */
+const ROWS = [10, 10, 10, 9, 9, 9, 8, 8, 7, 7, 6, 6, 6];
+/** How much of the width the row at the back takes, and how close rows stand at most, next to its places. */
+const BACK = 0.8;
+const CLOSE = 0.95;
 /** What can be wrong with someone. */
 type Prank = 'sleeps' | 'turned' | 'flipped' | 'tongue' | 'jumps';
 /** Who isn't ready for the first picture: which row, and which one in it. */
 const FIRST: [prank: Prank, row: number, place: number, kind: Kind][] = [
-  ['jumps', 2, 6, 'tiny'],
-  ['sleeps', 4, 2, 'wide'],
-  ['flipped', 6, 6, 'box'],
-  ['turned', 8, 2, 'classic'],
-  ['tongue', 10, 5, 'tiny'],
+  ['jumps', 3, 6, 'tiny'],
+  ['sleeps', 5, 2, 'wide'],
+  ['flipped', 7, 5, 'box'],
+  ['turned', 9, 1, 'classic'],
+  ['tongue', 11, 4, 'tiny'],
 ];
 /** How big each kind is next to the others, so that they all fit in. */
 const FITS: Record<Kind, number> = {
@@ -36,7 +39,7 @@ const FITS: Record<Kind, number> = {
   wide: 0.8,
   tiny: 1.1,
 };
-/** How close the light has to come for someone to say they're there, in rows. */
+/** How close the light has to come for someone to say they're there, in places. */
 const HEARD = 1.1;
 /** Seconds the light stays where a tap has sent it. */
 const WAITS = 3;
@@ -52,6 +55,8 @@ interface Sitter {
   x: number;
   y: number;
   size: number;
+  /** How wide its place is, in px. */
+  space: number;
   /** Its own number, 0 to 1, so no two do the same at once. */
   own: number;
   /** Seconds since it said it's there, below 0 while it hasn't. */
@@ -133,6 +138,7 @@ export function createPhoto(renderer: Renderer, stage: Stage) {
         x: 0,
         y: 0,
         size: 1,
+        space: 1,
         own,
         here: -1,
         lookX: 0,
@@ -144,8 +150,7 @@ export function createPhoto(renderer: Renderer, stage: Stage) {
     }),
   );
   const rows = ROWS.map((_, row) => all.filter((each) => each.row === row));
-  /** Between two of them, and between two rows. */
-  let gap: Place = { x: 1, y: 1 };
+  let aside: Place = { x: 0, y: 0 };
   let box: Box = { left: 0, right: 0, top: 0, bottom: 0 };
   let pitch = 3;
 
@@ -184,7 +189,7 @@ export function createPhoto(renderer: Renderer, stage: Stage) {
     );
     goof(
       pranks.map((prank, i) => {
-        const row = rows[2 + i * 2];
+        const row = rows[FIRST[i][1]];
         const place = 1 + Math.floor(Math.random() * (row.length - 2));
         return [prank, row[place]];
       }),
@@ -201,7 +206,7 @@ export function createPhoto(renderer: Renderer, stage: Stage) {
     const to = stare && each !== blinked && blinked ? blinked : light;
     const dx = to.x - each.x;
     const dy = to.y - each.y;
-    const far = Math.max(Math.hypot(dx, dy), gap.x * 1.3);
+    const far = Math.max(Math.hypot(dx, dy), each.space * 1.3);
     const ease = 1 - Math.exp(-dt * (7 + each.own * 9));
     each.lookX += (dx / far - each.lookX) * ease;
     each.lookY += (dy / far - each.lookY) * ease;
@@ -244,7 +249,8 @@ export function createPhoto(renderer: Renderer, stage: Stage) {
       rise(here, 0.55, 1),
       prank ? rise(told, 0.9, 1.4) : 1,
     );
-    pose.bright = mix(1, 0.52, here < 0 ? 0.35 : ready ? calm : 0);
+    const deep = mix(0.4, 0.6, each.row / (ROWS.length - 1));
+    pose.bright = mix(1, deep, here < 0 ? 0.35 : ready ? calm : 0);
     if (shot < NEXT) picture(each, pose);
     return pose;
   }
@@ -280,7 +286,8 @@ export function createPhoto(renderer: Renderer, stage: Stage) {
       if (each.here >= 0) continue;
       const [dx, dy] = [each.x - was.x, each.y - was.y];
       const u = long > 0 ? clamp((dx * bx + dy * by) / long) : 0;
-      if (Math.hypot(dx - bx * u, dy - by * u) < HEARD * gap.y) each.here = 0;
+      if (Math.hypot(dx - bx * u, dy - by * u) < HEARD * each.space)
+        each.here = 0;
     }
   }
 
@@ -315,9 +322,10 @@ export function createPhoto(renderer: Renderer, stage: Stage) {
     const middle = all.filter(
       ({ row, x, prank }) =>
         !prank &&
-        row > 2 &&
-        row < 10 &&
-        Math.abs(x - (box.left + box.right) / 2) < gap.x * 3,
+        row > 4 &&
+        row < 11 &&
+        Math.abs(x - (box.left + box.right) / 2) <
+          (box.right - box.left) * 0.28,
     );
     blinked = middle[Math.floor(Math.random() * middle.length)];
     shot = 0;
@@ -381,11 +389,7 @@ export function createPhoto(renderer: Renderer, stage: Stage) {
     focused = false;
   });
 
-  /** Beside them, where someone with a camera would be. */
-  const beside = (): Place => ({
-    x: box.right + (view.width < 768 ? 16 : 30),
-    y: mix(box.top, box.bottom, 0.46),
-  });
+  const beside = () => aside;
 
   start();
   return Object.assign(made, {
@@ -396,23 +400,38 @@ export function createPhoto(renderer: Renderer, stage: Stage) {
       const own = room.getBoundingClientRect();
       const [left, top] = [own.left + scrollX, own.top + scrollY];
       pitch = small ? 7 / 3 : 3;
-      const widest = Math.max(...ROWS);
-      gap = {
-        x: own.width / (widest + 0.35),
-        y: own.height / (ROWS.length + 0.75),
-      };
-      for (const [r, row] of rows.entries())
+      const last = rows.length - 1;
+      const spaces = rows.map(
+        ({ length }, r) =>
+          (own.width * mix(BACK, 1, r / last)) / (length + 0.55),
+      );
+      const between = spaces
+        .slice(1)
+        .map((space, r) => (space + spaces[r]) / 2);
+      // From the front to the back. There has to be room for antennas over the last ones.
+      let y = top + own.height - (spaces[last] / 57) * 34;
+      const high = y - top - (spaces[0] / 57) * 46;
+      const close = Math.min(
+        CLOSE,
+        high / between.reduce((sum, each) => sum + each, 0),
+      );
+      for (let r = last; r >= 0; r--) {
+        const row = rows[r];
+        const space = spaces[r];
         for (const [i, each] of row.entries()) {
-          // The ones that sit in front have more room.
-          const space = r === ROWS.length - 1 ? 1.75 : 1;
           const loose = (each.own - 0.5) * 0.16;
-          each.size = (gap.x / 57) * FITS[each.kind] * (0.94 + 0.06 * (r / 6));
+          // Everyone looks past those in front.
+          const shift = r % 2 ? 0.25 : -0.25;
+          each.space = space;
+          each.size = (space / 57) * FITS[each.kind];
           each.x =
             left +
             own.width / 2 +
-            ((i - (row.length - 1) / 2) * space + loose) * gap.x;
-          each.y = top + (r + 0.95 + loose * 0.6) * gap.y;
+            (i - (row.length - 1) / 2 + shift + loose) * space;
+          each.y = y + loose * 0.6 * space;
         }
+        y -= close * (between[r - 1] ?? 0);
+      }
       const sides = all.map((each) => {
         const { wide, tall } = sizeOf(each.kind);
         return {
@@ -444,22 +463,33 @@ export function createPhoto(renderer: Renderer, stage: Stage) {
               : null;
           },
         },
-        1.05,
+        0.95,
       );
       const lines: Box[] = [];
       for (let r = 0; r < rows.length; r += 2) {
         const pair = [...rows[r], ...(rows[r + 1] ?? [])];
         lines.push({
-          left: Math.min(...pair.map(({ x }) => x)) + gap.x,
-          right: Math.max(...pair.map(({ x }) => x)) - gap.x,
+          left: Math.min(...pair.map(({ x, space }) => x + space)),
+          right: Math.max(...pair.map(({ x, space }) => x - space)),
           top: rows[r][0].y,
           bottom: rows[r + 1]?.[0].y ?? rows[r][0].y,
         });
       }
       round.plan = passOver(lines, {
-        lasts: (width) => 0.05 + width / 3900,
+        lasts: (width) => 0.04 + width / 5200,
         y: (line) => (line.top + line.bottom) / 2,
       }).plan;
+      // Where someone with a flash would stand: beside those at the back, who leave some room.
+      const at = mix(box.top, box.bottom, 0.2);
+      aside = {
+        x:
+          Math.max(
+            ...sides
+              .filter((side) => side.top < at + 24 && side.bottom > at - 24)
+              .map((side) => side.right),
+          ) + (small ? 20 : 34),
+        y: at,
+      };
       const from = made.element.getBoundingClientRect();
       Object.assign(reach.style, {
         left: `${box.left - from.left - scrollX - 10}px`,
@@ -511,7 +541,10 @@ export function createPhoto(renderer: Renderer, stage: Stage) {
       for (const each of all) {
         each.here = Math.max(each.here, 9);
         const at = beside();
-        const far = Math.max(gap.x, Math.hypot(at.x - each.x, at.y - each.y));
+        const far = Math.max(
+          each.space,
+          Math.hypot(at.x - each.x, at.y - each.y),
+        );
         each.lookX = (at.x - each.x) / far;
         each.lookY = (at.y - each.y) / far;
       }
