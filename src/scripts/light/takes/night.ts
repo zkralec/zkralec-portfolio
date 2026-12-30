@@ -498,7 +498,7 @@ export function createNight(renderer: Renderer, stage: Stage) {
       if (!painted) return;
       // On a phone they're bigger next to their windows, or there'd be no faces to see.
       size = (painted.floor / SIZE) * (small ? 1.24 : 1.08);
-      laid.plan = plan(painted, 1.05);
+      laid.plan = plan(painted, 0.92);
       const floors: Box[] = [];
       for (let i = 0; i < FLOORS; i += AT_ONCE) {
         const [first, last] = [i, Math.min(FLOORS, i + AT_ONCE) - 1].map(
@@ -512,7 +512,7 @@ export function createNight(renderer: Renderer, stage: Stage) {
         });
       }
       round.plan = passOver(floors, {
-        lasts: (width) => 0.05 + width / 4600,
+        lasts: (width) => 0.04 + width / 5200,
         y: ({ top, bottom }) => (top + bottom) / 2,
       }).plan;
       const own = made.element.getBoundingClientRect();
