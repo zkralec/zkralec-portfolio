@@ -10,6 +10,7 @@ import { createCross } from './cross';
 import { createNext } from './next';
 import { createNight } from './night';
 import { createPeek } from './peek';
+import { createPhoto } from './photo';
 import { createPlays } from './plays';
 import { createPush } from './push';
 import { createSail } from './sail';
@@ -22,6 +23,7 @@ const TAKES: Record<string, Record<string, Make>> = {
     push: createPush,
     peek: createPeek,
     night: createNight,
+    photo: createPhoto,
   },
   bay: {
     now: createBay,
@@ -33,8 +35,8 @@ const TAKES: Record<string, Record<string, Make>> = {
 /** What's shown first: the ones I'd pick. */
 const FIRST: Record<string, string> = {
   triage: 'next',
-  cmmc: 'push',
-  bay: 'chessie',
+  cmmc: 'night',
+  bay: 'plays',
 };
 
 const bar = find<HTMLFormElement>('[data-bar]');
@@ -77,14 +79,19 @@ void (async () => {
   const make = made;
 
   let shown = '';
-  /** The bar is about the piece the light is at. */
+  /** The bar is about the piece the light is at, with the take that's on in view. */
   function show(piece: string) {
     if (piece !== shown)
       for (const group of bar.querySelectorAll<HTMLElement>('[data-takes]'))
         group.hidden = group.dataset.takes !== piece;
     shown = piece;
-    hint.textContent =
-      find(`[data-takes='${piece}'] :checked`).dataset.hint ?? '';
+    const row = find(`[data-takes='${piece}']`);
+    const on = find(`[data-takes='${piece}'] :checked`);
+    hint.textContent = on.dataset.hint ?? '';
+    const name = on.parentElement?.getBoundingClientRect();
+    const { left, right } = row.getBoundingClientRect();
+    if (name && (name.left < left || name.right > right))
+      row.scrollLeft += (name.left + name.right - left - right) / 2;
   }
   director.arrives(show);
   bar.hidden = false;

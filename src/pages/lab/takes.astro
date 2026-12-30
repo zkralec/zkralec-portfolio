@@ -70,34 +70,38 @@ const tickets: {
   },
 ];
 
-/** Each piece's takes, and what there is to try. */
+/** Each piece's takes, and what there is to try: those still in the running first. */
 const takes = [
   {
     piece: 'triage',
     title: 'Ticket Triage',
     takes: [
-      { take: 'now', name: 'As it is', hint: 'What’s on the page now.' },
-      {
-        take: 'cross',
-        name: 'Cross it out',
-        hint: 'Cross out what decided it, and it has to think again.',
-      },
       {
         take: 'next',
         name: 'Next ticket',
         hint: 'Tickets the way people write them. Try all four.',
       },
+      {
+        take: 'cross',
+        name: 'Cross it out',
+        hint: 'Cross out what decided it, and it has to think again.',
+      },
+      { take: 'now', name: 'As it is', hint: 'What’s on the page now.' },
     ],
   },
   {
     piece: 'cmmc',
     title: 'CMMC audit program',
     takes: [
-      { take: 'now', name: 'As it is', hint: 'What’s on the page now.' },
       {
-        take: 'push',
-        name: 'Push them in',
-        hint: 'Push the ones that stick out back in, or sweep down the edge.',
+        take: 'night',
+        name: 'Night shift',
+        hint: 'You have the flashlight. Tap the ones that are still up.',
+      },
+      {
+        take: 'photo',
+        name: 'Class photo',
+        hint: 'Tap the ones that aren’t ready for the picture.',
       },
       {
         take: 'peek',
@@ -105,21 +109,21 @@ const takes = [
         hint: 'They watch the light. Come close, then tap one to look after it.',
       },
       {
-        take: 'night',
-        name: 'Night shift',
-        hint: 'You have the flashlight. Tap the ones that are still up.',
+        take: 'push',
+        name: 'Push them in',
+        hint: 'Push the ones that stick out back in, or sweep down the edge.',
       },
+      { take: 'now', name: 'As it is', hint: 'What’s on the page now.' },
     ],
   },
   {
     piece: 'bay',
     title: 'Chesapeake Community Connect',
     takes: [
-      { take: 'now', name: 'As it is', hint: 'What’s on the page now.' },
       {
-        take: 'sail',
-        name: 'Sail the light',
-        hint: 'Point anywhere, or tap, and the light sails there by water.',
+        take: 'plays',
+        name: 'Chessie plays',
+        hint: 'Lead it around with the light, then hold still.',
       },
       {
         take: 'chessie',
@@ -127,10 +131,11 @@ const takes = [
         hint: 'Hold still on the water and it comes to look. Rush and it dives.',
       },
       {
-        take: 'plays',
-        name: 'Chessie plays',
-        hint: 'Lead it around with the light, then hold still.',
+        take: 'sail',
+        name: 'Sail the light',
+        hint: 'Point anywhere, or tap, and the light sails there by water.',
       },
+      { take: 'now', name: 'As it is', hint: 'What’s on the page now.' },
     ],
   },
 ];
@@ -397,7 +402,15 @@ const ports: {
           aria-label="Put the next one to bed"
         ></button>
       </div>
-      <div class="take" data-for="push peek night" hidden>
+      <div class="take" data-for="photo" hidden>
+        <button
+          type="button"
+          class="reach"
+          data-reach="photo"
+          aria-label="Get the next one ready"
+        ></button>
+      </div>
+      <div class="take" data-for="push peek night photo" hidden>
         <p class="sr-only" role="status" data-status></p>
       </div>
     </section>

@@ -385,6 +385,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   let lightX = 0;
   let lightY = 0;
   let lightPower = 1;
+  let ground: Color = [0, 0, 0];
   const hot: Color = [1, 0.985, 0.95];
 
   // Strokes: the trail, the thread to the team's name, the underline and the light itself.
@@ -570,6 +571,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       lightX = light.x;
       lightY = light.y;
       lightPower = power;
+      ground = back;
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.clearColor(...back, 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
@@ -764,7 +766,13 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.bindBuffer(gl.ARRAY_BUFFER, strokeBuffer);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, strokes, 0, strokeCount * 8);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, strokeCount);
-      if (hides) gl.blendEquation(gl.MAX);
+      if (hides) {
+        // What's left there is the page.
+        gl.blendEquation(gl.MAX);
+        gl.uniform1f(stroke.at('uWhite'), 0);
+        gl.uniform3f(stroke.at('uColor'), ...ground);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, strokeCount);
+      }
       strokeCount = 0;
     },
   };
