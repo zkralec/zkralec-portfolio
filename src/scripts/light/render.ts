@@ -10,7 +10,7 @@ import type { Box } from './rest';
 
 export type Color = [number, number, number];
 
-const UNEASE = `
+export const UNEASE = `
 const float RAMP = ${RAMP.toFixed(3)};
 const float TOP = 1. / (1. - RAMP);
 float unease(float x) {
@@ -388,7 +388,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   const hot: Color = [1, 0.985, 0.95];
 
   // Strokes: the trail, the thread to the team's name, the underline and the light itself.
-  const STROKES = 420;
+  const STROKES = 1600;
   const strokes = new Float32Array(STROKES * 8);
   let strokeCount = 0;
   const strokeBuffer = gl.createBuffer();
@@ -442,6 +442,16 @@ export function createRenderer(canvas: HTMLCanvasElement) {
 
   return {
     gl,
+    /** For drawings with a shader of their own: makes one, and draws a rectangle with it. */
+    program,
+    quad(at: (name: string) => WebGLUniformLocation | null) {
+      view(at);
+      gl.bindVertexArray(empty);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    },
+    /** Where the light is, and how strong. */
+    lightAt: (): [number, number, number] => [lightX, lightY, lightPower],
+    hot,
     resize(w: number, h: number, d: number) {
       width = w;
       height = h;
@@ -737,21 +747,24 @@ export function createRenderer(canvas: HTMLCanvasElement) {
 
     /**
      * Draws the strokes added since the last call, plainly or with the light's tight glow. The brightest
-     * are white, or less so.
+     * are white, or less so. `hides`: they take away what's behind them instead.
      */
-    drawStrokes(color: Color, glow: number, white = 1) {
+    drawStrokes(color: Color, glow: number, white = 1, hides = false) {
       if (strokeCount === 0) return;
       stroke.use();
       view(stroke.at);
       gl.uniform1f(stroke.at('uGlow'), glow);
       gl.uniform1f(stroke.at('uWhite'), white);
       gl.uniform3f(stroke.at('uColor'), ...color);
-      gl.blendEquation(glow > 0 ? gl.FUNC_ADD : gl.MAX);
+      gl.blendEquation(
+        hides ? gl.FUNC_REVERSE_SUBTRACT : glow > 0 ? gl.FUNC_ADD : gl.MAX,
+      );
       gl.blendFunc(gl.ONE, gl.ONE);
       gl.bindVertexArray(strokeArray);
       gl.bindBuffer(gl.ARRAY_BUFFER, strokeBuffer);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, strokes, 0, strokeCount * 8);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, strokeCount);
+      if (hides) gl.blendEquation(gl.MAX);
       strokeCount = 0;
     },
   };

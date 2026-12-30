@@ -8,6 +8,7 @@ import { createTriage } from '../triage';
 import { createChessie } from './chessie';
 import { createCross } from './cross';
 import { createNext } from './next';
+import { createNight } from './night';
 import { createPeek } from './peek';
 import { createPush } from './push';
 import { createSail } from './sail';
@@ -15,7 +16,12 @@ import { createSail } from './sail';
 type Make = (renderer: Renderer, stage: Stage) => Piece;
 const TAKES: Record<string, Record<string, Make>> = {
   triage: { now: createTriage, cross: createCross, next: createNext },
-  cmmc: { now: createCmmc, push: createPush, peek: createPeek },
+  cmmc: {
+    now: createCmmc,
+    push: createPush,
+    peek: createPeek,
+    night: createNight,
+  },
   bay: { now: createBay, sail: createSail, chessie: createChessie },
 };
 /** What's shown first: the ones I'd pick. */

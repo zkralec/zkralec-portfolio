@@ -15,6 +15,11 @@
 .take {
   display: contents;
 }
+/* A tower takes all the height there is. */
+[data-take='night'] .fleet {
+  max-width: none;
+  height: min(54svh, 100svh - 19.5rem - var(--bar));
+}
 .take[hidden] {
   display: none;
 }
@@ -214,7 +219,8 @@
 
 /* A drawing beside its words has the whole height for itself. */
 @media (min-width: 48rem) and (min-aspect-ratio: 5 / 4) {
-  .takes .bay {
+  .takes .bay,
+  [data-take='night'] .fleet {
     height: calc(100svh - var(--bar) - 2 * var(--spacing-gutter));
   }
 }

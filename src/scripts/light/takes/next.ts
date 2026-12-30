@@ -122,7 +122,11 @@ export function createNext(renderer: Renderer, stage: Stage) {
     },
     clear() {
       desk.clear();
-      desk.fresh([words, more, ...partsOf(scene)]);
+      desk.fresh([words, more]);
+      // However far someone got, it starts with the first one.
+      if (scene === scenes[0]) desk.fresh(partsOf(scene));
+      else enter(scenes[0]);
+      status.textContent = '';
     },
     /** What the light was in the middle of is there when the visitor comes back. */
     keep() {

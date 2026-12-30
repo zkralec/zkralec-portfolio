@@ -104,6 +104,11 @@ const takes = [
         name: 'They peek',
         hint: 'They watch the light. Come close, then tap one to look after it.',
       },
+      {
+        take: 'night',
+        name: 'Night shift',
+        hint: 'You have the flashlight. Tap the ones that are still up.',
+      },
     ],
   },
   {
@@ -379,7 +384,15 @@ const ports: {
           aria-label="Pat the next one"
         ></button>
       </div>
-      <div class="take" data-for="push peek" hidden>
+      <div class="take" data-for="night" hidden>
+        <button
+          type="button"
+          class="reach"
+          data-reach="night"
+          aria-label="Put the next one to bed"
+        ></button>
+      </div>
+      <div class="take" data-for="push peek night" hidden>
         <p class="sr-only" role="status" data-status></p>
       </div>
     </section>
