@@ -160,6 +160,21 @@ test.describe('the CMMC audit program’s tower', () => {
       await expect(tower(page)).toHaveAttribute('data-does', /^sleeps/);
       await expect(said(page)).toHaveText('4 still up');
     });
+
+    test('two fingers zoom in on it', async ({ page }) => {
+      await openAt(page, 'cmmc');
+      const box = (await button(page).boundingBox())!;
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Input.synthesizePinchGesture', {
+        x: box.x + box.width / 2,
+        y: box.y + box.height / 2,
+        scaleFactor: 2,
+        gestureSourceType: 'touch',
+      });
+      await expect
+        .poll(() => page.evaluate(() => visualViewport!.scale))
+        .toBeGreaterThan(1.7);
+    });
   });
 
   test.describe('without JavaScript', () => {

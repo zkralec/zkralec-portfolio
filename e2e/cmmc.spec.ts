@@ -337,6 +337,38 @@ test.describe('screenshots', () => {
       await expect.poll(() => scrolled(page)).toBeGreaterThan(at + 200);
       expect((await times.jsonValue()).shown).toBe(0);
     });
+
+    test('two fingers zoom in on one, and then one finger moves it sideways', async ({
+      page,
+    }) => {
+      await open(page, path);
+      const { x, y } = await show(page, 'shot-1', [0.5, 0.5]);
+      const cdp = await page.context().newCDPSession(page);
+      const seen = () =>
+        page.evaluate(() => {
+          const { scale, offsetLeft } = visualViewport!;
+          return { scale, offsetLeft };
+        });
+      expect((await seen()).scale).toBe(1);
+      await cdp.send('Input.synthesizePinchGesture', {
+        x,
+        y,
+        scaleFactor: 2,
+        gestureSourceType: 'touch',
+      });
+      await expect.poll(async () => (await seen()).scale).toBeGreaterThan(1.7);
+      const { offsetLeft } = await seen();
+      // On the picture still: half of the screen is all there is to see now.
+      await cdp.send('Input.synthesizeScrollGesture', {
+        x: 90,
+        y: 200,
+        xDistance: 80,
+        gestureSourceType: 'touch',
+      });
+      await expect
+        .poll(async () => (await seen()).offsetLeft)
+        .toBeLessThan(offsetLeft - 20);
+    });
   });
 });
 

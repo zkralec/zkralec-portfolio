@@ -18,9 +18,16 @@ export async function open(page: Page, path = home) {
   await expect(page.locator('html')).toHaveAttribute('data-light', 'on');
 }
 export const scrolled = (page: Page) => page.evaluate(() => scrollY);
-/** Puts a spot in the page at the top of the screen, at once. */
+/** Puts a spot in the page at the top of the screen, at once. The light knows a frame later, so it waits for that. */
 export const jump = (page: Page, to: number) =>
-  page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), to);
+  page.evaluate(
+    (top) =>
+      new Promise<void>((there) => {
+        scrollTo({ top, behavior: 'instant' });
+        requestAnimationFrame(() => requestAnimationFrame(() => there()));
+      }),
+    to,
+  );
 export const topOf = (section: Locator) =>
   section.evaluate((element) => element.getBoundingClientRect().top + scrollY);
 export const jumpTo = async (page: Page, name: string) =>
