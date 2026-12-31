@@ -4,10 +4,12 @@ import {
   changes,
   expectBuilt,
   expectFocusOnScreen,
+  expectNoDeadButtons,
   expectText,
   home as path,
   jump,
   jumpTo,
+  loseCanvas,
   menu,
   open,
   phone,
@@ -654,15 +656,9 @@ test.describe('the page is its HTML', () => {
   test('when the canvas is lost', async ({ page }) => {
     await open(page);
     await expect(page.locator('html')).toHaveClass(/lit/);
-    await page
-      .locator('canvas')
-      .evaluate((canvas: HTMLCanvasElement) =>
-        canvas
-          .getContext('webgl2')!
-          .getExtension('WEBGL_lose_context')!
-          .loseContext(),
-      );
+    await loseCanvas(page);
     await expectText(page);
+    await expectNoDeadButtons(page);
   });
 
   test.describe('without JavaScript', () => {

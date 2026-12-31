@@ -39,7 +39,11 @@ function unlight() {
   document.documentElement.classList.remove('lit');
   for (const spot of document.querySelectorAll<HTMLButtonElement>('.spot'))
     spot.disabled = true;
-  document.querySelector('[data-pause]')?.setAttribute('hidden', '');
+  // Nor is there anything to pause, and no computer to put to bed or Chessie to call.
+  for (const each of document.querySelectorAll<HTMLButtonElement>(
+    '[data-pause], [data-reach], [data-sea]',
+  ))
+    each.hidden = true;
 }
 
 interface Page {

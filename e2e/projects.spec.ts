@@ -5,11 +5,13 @@ import { formatYearMonth } from '../src/lib/dates';
 import {
   expectBuilt,
   expectFocusOnScreen,
+  expectNoDeadButtons,
   expectText,
   follow,
   home,
   jumpTo,
   lightOf,
+  loseCanvas,
   menu,
   open,
   piece,
@@ -493,16 +495,10 @@ for (const project of projects) {
 
       test('when the canvas is lost', async ({ page }) => {
         await open(page, path);
-        await page
-          .locator('canvas')
-          .evaluate((canvas: HTMLCanvasElement) =>
-            canvas
-              .getContext('webgl2')!
-              .getExtension('WEBGL_lose_context')!
-              .loseContext(),
-          );
+        await loseCanvas(page);
         await expectText(page);
         await expectPictures(page);
+        await expectNoDeadButtons(page);
       });
 
       for (const width of [390, 1440])

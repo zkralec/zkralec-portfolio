@@ -83,6 +83,24 @@ export async function expectFocusOnScreen(page: Page, path: string) {
   }
 }
 
+/** Takes the page's canvas away, as a browser does that's short of memory. */
+export const loseCanvas = (page: Page) =>
+  page
+    .locator('canvas')
+    .evaluate((canvas: HTMLCanvasElement) =>
+      canvas
+        .getContext('webgl2')!
+        .getExtension('WEBGL_lose_context')!
+        .loseContext(),
+    );
+/** Expects none of the buttons that would then do nothing. */
+export async function expectNoDeadButtons(page: Page) {
+  for (const button of await page
+    .locator('[data-reach], [data-sea], [data-pause]')
+    .all())
+    await expect(button).toBeHidden();
+}
+
 /** One thing a drawing was up to, and when it began, in ms. */
 export interface Entry {
   does: string;
