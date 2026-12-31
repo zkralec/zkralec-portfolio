@@ -508,7 +508,7 @@ export function createCmmc(
     const guy = meant(byKey ? null : at);
     if (!guy) {
       // A tap anywhere else sends the light there.
-      if (!byKey && (event as PointerEvent).pointerType !== 'mouse') {
+      if (!byKey && pointer.touch) {
         sent = at;
         stays = WAITS;
       }

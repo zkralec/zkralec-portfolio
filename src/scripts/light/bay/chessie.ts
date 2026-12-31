@@ -9,6 +9,7 @@
 import type { Stage } from '../director';
 import { light, type Script } from '../light';
 import { does, type Frame } from '../piece';
+import { pointer } from '../pointer';
 import type { Color, Renderer } from '../render';
 import type { Place } from '../rest';
 import { view, within } from '../view';
@@ -703,7 +704,7 @@ export function createBay(renderer: Renderer, stage: Stage) {
     if (water.wet(spot.x, spot.y)) water.push(spot.x, spot.y, 9, -9);
     done = undefined;
     // A mouse stays where it is. After a tap or a key the light waits there by itself.
-    if ((event as PointerEvent).pointerType !== 'mouse') {
+    if (byKey || pointer.touch) {
       sent = spot;
       stays = SENT;
     }

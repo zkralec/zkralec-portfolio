@@ -10,6 +10,8 @@ export const pointer = {
   on: 0,
   /** Up to 1.3: how fast it has been going. */
   push: 0,
+  /** The last press was a finger's. Its click doesn't tell: Safari says that every one is a mouse's. */
+  touch: false,
 };
 let seen = false;
 let wasX = -9999;
@@ -27,6 +29,13 @@ export function watchPointer() {
       seen = true;
     },
     { passive: true },
+  );
+  addEventListener(
+    'pointerdown',
+    ({ pointerType }) => {
+      pointer.touch = pointerType !== 'mouse';
+    },
+    { passive: true, capture: true },
   );
   const leave = () => {
     seen = false;
