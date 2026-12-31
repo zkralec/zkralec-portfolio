@@ -62,6 +62,7 @@ const marks = await Promise.all(
         height={crop[3]}
         alt={alt}
         loading={name ? 'lazy' : 'eager'}
+        fetchpriority={name ? undefined : 'high'}
         decoding="async"
       />
     </picture>

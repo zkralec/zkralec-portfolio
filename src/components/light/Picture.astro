@@ -35,6 +35,7 @@ const hrefOf = (wide: number) => `/work/shots/${nameOf(src, wide)}.avif`;
       height={height}
       alt={alt}
       loading={name ? 'lazy' : 'eager'}
+      fetchpriority={name ? undefined : 'high'}
       decoding="async"
     />
   </div>
