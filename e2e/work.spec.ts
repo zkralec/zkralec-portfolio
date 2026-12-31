@@ -1,10 +1,11 @@
 import { gzipSync } from 'node:zlib';
-import { expect, test, type Page, type Response } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 import { formatCount } from '../src/lib/work';
+import { open } from './light';
 import { caseStudies, statsOf } from './work';
 
-// The home-page cards that lead to the case studies, and what a case study's full story takes from elsewhere. The
-// rest of those pages is in projects.spec.ts.
+// What a full story takes from elsewhere, how much script the pages load, and how one page gives way to the next.
+// The rest of the project pages is in projects.spec.ts.
 
 /** The value a facts list shows for `term`, or null when it has no such row. */
 function fact(page: Page, term: string) {
@@ -15,18 +16,6 @@ function fact(page: Page, term: string) {
     return dt?.nextElementSibling?.textContent?.trim() ?? null;
   }, term);
 }
-
-test('the home cards lead to the case studies, in order', async ({ page }) => {
-  await page.goto('/');
-  const cards = page.locator('#work .work-card');
-  await expect(cards).toHaveCount(caseStudies.length);
-  for (const [i, slug] of caseStudies.entries()) {
-    const card = cards.nth(i);
-    await expect(
-      card.getByRole('heading', { level: 3 }).getByRole('link'),
-    ).toHaveAttribute('href', `/work/${slug}/`);
-  }
-});
 
 for (const slug of caseStudies)
   test.describe(`/work/${slug}/`, () => {
@@ -60,23 +49,25 @@ for (const slug of caseStudies)
     });
   });
 
-test('home loads only its hero’s script files', async ({ page }) => {
-  const scripts: Response[] = [];
-  page.on('response', (response) => {
-    if (response.request().resourceType() === 'script') scripts.push(response);
-  });
-  await page.goto('/');
-  await expect(page.locator('#top canvas')).toBeVisible();
-  await expect(page.locator('astro-island')).toHaveCount(0);
-  const names = scripts.map((script) => script.url().split('/').at(-1)!);
-  expect(names.length).toBeGreaterThan(0);
-  expect(
-    names.filter((name) => !/^(Hero\.astro|player\.|worker-)/.test(name)),
-  ).toEqual([]);
-  // CLAUDE.md's budget: 250 KB gzipped, worker included.
-  let size = 0;
-  for (const script of scripts) size += gzipSync(await script.body()).length;
-  expect(size).toBeLessThan(250 * 1024);
+test('no page loads more than 60 KB of script, or any of a framework’s', async ({
+  page,
+  request,
+}) => {
+  for (const path of ['/', ...caseStudies.map((slug) => `/work/${slug}/`)]) {
+    const scripts = new Set<string>();
+    const note = (asked: Request) => {
+      if (asked.resourceType() === 'script') scripts.add(asked.url());
+    };
+    page.on('request', note);
+    await open(page, path);
+    page.off('request', note);
+    expect(scripts.size).toBeGreaterThan(0);
+    let size = 0;
+    for (const script of scripts)
+      size += gzipSync(await (await request.get(script)).body()).length;
+    expect(size, path).toBeLessThan(60 * 1024);
+    await expect(page.locator('astro-island')).toHaveCount(0);
+  }
 });
 
 test('view transitions run only without reduced motion', async ({ page }) => {
@@ -100,18 +91,4 @@ test('view transitions run only without reduced motion', async ({ page }) => {
   expect(await matches()).toBe(true);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   expect(await matches()).toBe(false);
-});
-
-test('home has every section that links lead to', async ({ page }) => {
-  await page.goto('/');
-  for (const id of ['work', 'other-work', 'experience', 'skills', 'contact'])
-    await expect(page.locator(`main > section#${id}`)).toHaveCount(1);
-});
-
-test('the other work list gives each project a heading', async ({ page }) => {
-  await page.goto('/');
-  const items = page.locator('#other-work .other-item');
-  expect(await items.count()).toBeGreaterThan(0);
-  for (const item of await items.all())
-    await expect(item.getByRole('heading', { level: 3 })).toHaveCount(1);
 });

@@ -20,8 +20,8 @@ import {
   withoutWebGL,
 } from './light';
 
-// /lab/light: one point of light builds the page, piece by piece, as the visitor comes to each. What there is to
-// play with in three of the pieces is in light-pieces.spec.ts.
+// The home page: one point of light builds it, piece by piece, as the visitor comes to each. What there is to play
+// with in three of the pieces is in light-pieces.spec.ts.
 const pieces = [
   'name',
   'artata',
@@ -54,7 +54,7 @@ const projects = [
 const proofs = {
   artata:
     'Built with TypeScript, three.js and coding agents. 250,000 particles at 60 frames a second.',
-  cmmc: 'Built it alone with Python, Power Apps and Power Automate. Replaced 20+ hours of manual review.',
+  cmmc: 'Built it alone with Python, Power Apps and Power Automate. Replaced an estimated 20+ hours of manual review.',
   sprint: 'Built with Swift. On the App Store.',
   triage:
     'Built with a coding agent for Atlassian Codegeist 2026, using JavaScript and Forge.',
@@ -115,7 +115,7 @@ test.describe('links', () => {
     await expect(more.getByRole('listitem')).toHaveText([
       'Knowledge Base Review Automation',
       'Infrastructure & Endpoint Automation',
-      'personal-dot',
+      'Personal Dot',
       'AI Interview Simulator',
       'Everything else on GitHub',
     ]);
@@ -131,7 +131,6 @@ test.describe('links', () => {
 
   test('contact has the email, GitHub, LinkedIn and the résumé', async ({
     page,
-    request,
   }) => {
     await page.goto(path);
     const contact = piece(page, 'contact');
@@ -146,22 +145,7 @@ test.describe('links', () => {
       ).toHaveAttribute('href', href);
     await expect(contact.getByRole('link', { name: 'Résumé' })).toHaveAttribute(
       'download',
-      'Zachary-Kralec-Resume.pdf',
     );
-    const resume = await request.get('/Zachary-Kralec-Resume.pdf');
-    expect(resume.headers()['content-type']).toContain('application/pdf');
-  });
-
-  test('links off the site open a new tab and are protected', async ({
-    page,
-  }) => {
-    await page.goto(path);
-    const outside = page.locator('main a[href^="https:"]');
-    await expect(outside).toHaveCount(6);
-    for (const link of await outside.all()) {
-      await expect(link).toHaveAttribute('target', '_blank');
-      await expect(link).toHaveAttribute('rel', 'noreferrer');
-    }
   });
 
   test('the light becomes the underline of the link with the focus', async ({
@@ -684,11 +668,13 @@ test.describe('the page is its HTML', () => {
         .getByRole('listitem')
         .evaluateAll((rows) =>
           rows.map((row) =>
-            [...row.children].map((each) => each.textContent?.trim()),
+            [...row.children].map((each) =>
+              each.textContent?.trim().replace(/\s+/g, ' '),
+            ),
           ),
         );
       expect(jobs).toEqual([
-        ['Sinclair', 'Associate Development Engineer', 'From 2027'],
+        ['Sinclair', 'Associate Development Engineer', 'From January 2027'],
         [
           'Resource Management Concepts',
           'Information Technology Intern, then Corporate IT Analyst',
@@ -696,6 +682,12 @@ test.describe('the page is its HTML', () => {
         ],
         ['LTN Global Communications', 'Software Engineering Intern', '2024'],
         ['Sinclair', 'Business Systems Analyst Intern', '2023'],
+        [
+          'B.S. in Computer Science, minor in Business',
+          'St. Mary’s College of Maryland',
+          '2026',
+        ],
+        ['CompTIA Security+', '2026'],
       ]);
     });
   });

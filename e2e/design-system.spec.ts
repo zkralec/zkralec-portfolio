@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { checkPairs, composite, readTokens } from '../src/lib/color';
+import { checkPairs, readTokens } from '../src/lib/color';
 import { caseStudies } from './work';
 
 // The design system's rules, checked in the built pages. See src/styles/tokens.css and
@@ -9,7 +9,7 @@ const pages = [
   '/',
   ...caseStudies.map((slug) => `/work/${slug}/`),
   '/styleguide/',
-  '/lab/light/',
+  '/no/such/page',
 ];
 const tokensCss = readFileSync('src/styles/tokens.css', 'utf8');
 const tokens = readTokens(tokensCss);
@@ -22,21 +22,6 @@ test('every allowed text and background pair meets WCAG AA', () => {
         `${pair.text} on ${pair.background}: ${pair.ratio.toFixed(2)}:1, needs ${pair.minimum}:1`,
     );
   expect(failures).toEqual([]);
-});
-
-test('line particles are each ramp stop at the line alpha over graphite', () => {
-  const alpha = Number(
-    /--particle-line-alpha:\s*([\d.]+)/.exec(tokensCss)?.[1],
-  );
-  expect(alpha).toBeGreaterThan(0);
-  for (const stop of [0, 25, 50, 75, 100])
-    expect(tokens[`--color-particle-line-${stop}`], `stop ${stop}`).toBe(
-      composite(
-        tokens[`--color-ramp-${stop}`],
-        tokens['--color-graphite'],
-        alpha,
-      ),
-    );
 });
 
 test('the styleguide shows every token', async ({ page }) => {
@@ -56,35 +41,23 @@ test('the styleguide shows every token', async ({ page }) => {
   expect([...declared].filter((name) => !text.includes(name))).toEqual([]);
 });
 
-test('reduced motion zeroes travel and shortens transitions to fades', async ({
-  page,
-}) => {
-  // Computed values come back minified (".64s"), so compare them as milliseconds and pixels.
+test('reduced motion shortens transitions to fades', async ({ page }) => {
+  // Computed values come back minified (".64s"), so compare them as milliseconds.
   const read = () =>
     page.evaluate(() => {
       const style = getComputedStyle(document.documentElement);
-      return [
-        '--travel-medium',
-        '--travel-large',
-        '--duration-slow',
-        '--duration-settle',
-      ].map((name) => {
-        const value = style.getPropertyValue(name).trim();
-        const number = parseFloat(value);
-        return value.endsWith('ms') || value.endsWith('px')
-          ? number
-          : value.endsWith('s')
-            ? number * 1000
-            : number;
+      return ['quick', 'moderate', 'slow'].map((name) => {
+        const value = style.getPropertyValue(`--duration-${name}`).trim();
+        return parseFloat(value) * (value.endsWith('ms') ? 1 : 1000);
       });
     });
   await page.goto('/styleguide/');
-  expect(await read()).toEqual([16, 48, 640, 2400]);
+  expect(await read()).toEqual([160, 320, 640]);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  expect(await read()).toEqual([0, 0, 160, 0]);
+  expect(await read()).toEqual([100, 120, 160]);
 });
 
-test('keyboard focus shows the pale-ice ring', async ({ page }) => {
+test('keyboard focus shows the ring', async ({ page }) => {
   await page.goto('/styleguide/');
   await page.keyboard.press('Tab');
   const skip = page.getByRole('link', { name: 'Skip to content' });
@@ -145,7 +118,7 @@ function lineLengths(page: Page, selector: string) {
         // Leaf blocks only: a block holding others (a two-column figcaption) would merge rows.
         .filter(
           (element) =>
-            !element.closest('table, nav, pre, .sg-scale') &&
+            !element.closest('table, nav, pre, .scale') &&
             !element.querySelector(
               'p, li, dd, figcaption, blockquote, div, ul, ol',
             ),
@@ -189,7 +162,7 @@ for (const width of [390, 1440]) {
 
 // Body text keeps to 60–75 characters a line. The sample is real body copy; any other
 // element at body size may average at most 75. Smaller caption text sets more short words and
-// digits in the same measure, so it gets a ceiling of 80. The old site ran 88–99.
+// digits in the same measure, so it gets a ceiling of 80.
 for (const width of [768, 1440]) {
   test(`running text keeps to 60–75 characters a line at ${width}px`, async ({
     page,
@@ -242,8 +215,8 @@ for (const path of pages)
     expect(text.match(/.{0,20}[←→↑↓↗↘].{0,20}/g) ?? []).toEqual([]);
   });
 
-// /lab/light gives years only, so it has no dates to format.
-for (const path of pages.filter((path) => path !== '/lab/light/'))
+// All of them but the one for an address without a page have dates.
+for (const path of pages.filter((path) => path !== '/no/such/page'))
   test(`${path} formats every date from its data`, async ({ page }) => {
     await page.goto(path);
     const dates = await page.locator('time[datetime]').evaluateAll((times) =>
@@ -267,13 +240,13 @@ for (const path of pages.filter((path) => path !== '/lab/light/'))
   });
 
 for (const path of pages.filter((path) => path !== '/styleguide/'))
-  test(`${path} avoids the template patterns from the design review`, async ({
+  test(`${path} avoids what makes a page look like a template`, async ({
     page,
   }) => {
     await page.goto(path);
-    // Numbered labels such as "04 / Experience"; the audit workflow is a real sequence.
+    // Numbered labels such as "04 / Experience".
     const numbered = await page
-      .locator(':is(.eyebrow, .label, .small-label, p, span)')
+      .locator(':is(.label, p, span)')
       .evaluateAll((elements) =>
         elements
           .filter((element) => !element.closest('ol'))
@@ -300,31 +273,3 @@ for (const path of pages.filter((path) => path !== '/styleguide/'))
 
     expect((await prose(page)).match(/.{0,20} · .{0,20}/g) ?? []).toEqual([]);
   });
-
-// Tailwind ships its own `container`; components.css extends it with the token widths.
-// Measured inside the column's parent, not the viewport: scrollbar-gutter: stable narrows the
-// page wherever scrollbars take space. On CI's macOS runner (no trackpad, scrollbars hidden by
-// headless Chromium) the gutter is reserved while clientWidth still reports the full viewport.
-test('the page column keeps its gutter and its token width', async ({
-  page,
-}) => {
-  for (const width of [390, 1440]) {
-    await page.setViewportSize({ width, height: 900 });
-    await page.goto('/styleguide/');
-    const column = await page
-      .locator('main .container')
-      .first()
-      .evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        const parent = element.parentElement!.getBoundingClientRect();
-        return {
-          left: Math.round(box.left - parent.left),
-          right: Math.round(parent.right - box.right),
-          width: Math.round(box.width),
-        };
-      });
-    expect(column.right, `${width}px: centered`).toBe(column.left);
-    if (width === 390) expect(column.left, '--spacing-gutter').toBe(20);
-    else expect(column.width, '--container-page').toBe(1248);
-  }
-});

@@ -12,7 +12,7 @@ import {
   type Entry,
 } from './light';
 
-// The three pieces of /lab/light with something to play with: the CMMC audit program's tower, Ticket Triage's
+// The three pieces of the home page with something to play with: the CMMC audit program's tower, Ticket Triage's
 // tickets, and Chessie in the Chesapeake Bay. By mouse, by touch and by keyboard.
 
 /** Opens the page at a piece, once the light has built it. */

@@ -1,289 +1,307 @@
 import { expect, test, type Page } from '@playwright/test';
+import sharp from 'sharp';
+import { menu, open, phone, piece, wide } from './light';
 import { caseStudies } from './work';
 
-const sectionIds = [
-  'top',
-  'work',
-  'other-work',
-  'experience',
-  'education',
-  'skills',
-  'contact',
-];
+// What holds for the whole site: what search engines and shared links get, its files, its links and the older ones
+// that lead here, the page for an address without one, and that the browser owns the scroll.
+const site = 'https://www.zkralec.dev';
+const works = caseStudies.map((slug) => `/work/${slug}/`);
+/** What anyone can find. */
+const shown = ['/', ...works];
+/** And what nothing leads to. */
+const hidden = ['/styleguide/', '/no/such/page'];
 
-test('every navigation link has a labelled section', async ({ page }) => {
-  await page.goto('/');
-  await expect(
-    page.getByRole('heading', {
-      level: 1,
-      name: 'Systems & Automation Analyst',
-    }),
-  ).toBeVisible();
-  const ids = await page
-    .locator('main > section')
-    .evaluateAll((sections) => sections.map((section) => section.id));
-  expect(ids).toEqual(sectionIds);
+const meta = (page: Page, name: string) =>
+  page
+    .locator(`meta[name="${name}"], meta[property="${name}"]`)
+    .getAttribute('content');
 
-  const navLinks = page
-    .getByRole('navigation', { name: 'Primary' })
-    .getByRole('link');
-  for (const href of await navLinks.evaluateAll((links) =>
-    links.map((link) => link.getAttribute('href') ?? ''),
-  )) {
-    const section = page.locator(`main > section${href}`);
-    await expect(section).toHaveAttribute('aria-labelledby');
-    const labelId = await section.getAttribute('aria-labelledby');
-    await expect(page.locator(`#${labelId}`)).toHaveCount(1);
-  }
-});
+test.describe('search engines and shared links', () => {
+  test('the home page says who and what', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveTitle('Zack Kralec, software developer');
+    const about = (await meta(page, 'description'))!;
+    expect(about).toMatch(/^I make useful software that’s fun to use\. .+/);
+    // Longer ones get cut off in search results.
+    expect(about.length).toBeLessThan(161);
+    const person = JSON.parse(
+      (await page
+        .locator('script[type="application/ld+json"]')
+        .textContent()) as string,
+    ) as Record<string, unknown>;
+    expect(person).toMatchObject({
+      '@type': 'Person',
+      name: 'Zack Kralec',
+      jobTitle: 'Software developer',
+      url: `${site}/`,
+    });
+  });
 
-test('head keeps the canonical URL, social tags and structured data', async ({
-  page,
-}) => {
-  await page.goto('/');
-  await expect(page).toHaveTitle(
-    'Zachary Kralec | Systems, Infrastructure & Automation',
-  );
-  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
-    'href',
-    'https://www.zkralec.dev/',
-  );
-  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
-    'content',
-    'https://www.zkralec.dev/images/social-preview.png',
-  );
-  const person = JSON.parse(
-    (await page
-      .locator('script[type="application/ld+json"]')
-      .textContent()) as string,
-  );
-  expect(person).toMatchObject({
-    '@type': 'Person',
-    name: 'Zachary Kralec',
-    url: 'https://www.zkralec.dev/',
+  test('every page has its own title, and the same picture for where it’s shared', async ({
+    page,
+    request,
+  }) => {
+    const titles = new Set<string>();
+    for (const path of shown) {
+      await page.goto(path);
+      const title = await page.title();
+      titles.add(title);
+      if (path !== '/') expect(title).toMatch(/^.+ \| Zack Kralec$/);
+      expect(await meta(page, 'og:title')).toBe(title);
+      expect(await meta(page, 'og:description')).toBe(
+        await meta(page, 'description'),
+      );
+      expect(await meta(page, 'og:url')).toBe(`${site}${path}`);
+      await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+        'href',
+        `${site}${path}`,
+      );
+      expect(await meta(page, 'og:image')).toBe(
+        `${site}/images/social-preview.png`,
+      );
+      expect(await meta(page, 'og:image:alt')).toContain('Zack Kralec');
+      expect(await meta(page, 'twitter:card')).toBe('summary_large_image');
+    }
+    expect(titles.size).toBe(shown.length);
+    const picture = await request.get('/images/social-preview.png');
+    const { width, height, format } = await sharp(
+      await picture.body(),
+    ).metadata();
+    expect({ width, height, format }).toEqual({
+      width: 1200,
+      height: 630,
+      format: 'png',
+    });
+  });
+
+  test('they can find those pages and no others', async ({ page, request }) => {
+    for (const path of shown) {
+      await page.goto(path);
+      await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+    }
+    for (const path of hidden) {
+      await page.goto(path);
+      expect(await meta(page, 'robots')).toBe('noindex');
+      await expect(page.locator('link[rel="canonical"]')).toHaveCount(0);
+    }
+    const map = await request.get('/sitemap.xml');
+    expect(map.headers()['content-type']).toContain('xml');
+    const listed = [...(await map.text()).matchAll(/<loc>(.*?)<\/loc>/g)].map(
+      ([, address]) => address,
+    );
+    expect(listed).toEqual(shown.map((path) => `${site}${path}`));
+    const robots = await (await request.get('/robots.txt')).text();
+    expect(robots).toContain(`Sitemap: ${site}/sitemap.xml`);
+    expect(robots).toMatch(/^User-agent: \*\nDisallow:$/m);
+  });
+
+  test('the prototypes are gone', async ({ request }) => {
+    for (const path of ['/lab/', '/lab/light/', '/lab/takes/'])
+      expect((await request.get(path)).status(), path).toBe(404);
   });
 });
 
-test('resume PDF and images stay at their public URLs', async ({
+test('icons, the manifest and the résumé are where they’ve always been', async ({
   page,
   request,
 }) => {
   await page.goto('/');
+  const icons = await page
+    .locator('link[rel~="icon"], link[rel="apple-touch-icon"]')
+    .evaluateAll((all) => all.map((each) => each.getAttribute('href')!));
+  const manifest = (await (await request.get('/manifest.json')).json()) as {
+    name: string;
+    icons: { src: string; sizes: string }[];
+  };
+  expect(manifest.name).toBe(await page.title());
+  for (const { src, sizes } of manifest.icons) {
+    const { width, height } = await sharp(
+      await (await request.get(src)).body(),
+    ).metadata();
+    expect(`${width}x${height}`, src).toBe(sizes);
+  }
+  for (const file of [...icons, '/logo192.png', '/logo512.png', '/favicon.ico'])
+    expect((await request.get(file)).status(), file).toBe(200);
   const resume = await request.get('/Zachary-Kralec-Resume.pdf');
-  expect(resume.status()).toBe(200);
   expect(resume.headers()['content-type']).toContain('application/pdf');
   expect((await resume.body()).subarray(0, 4).toString()).toBe('%PDF');
-
-  const downloads = page.getByRole('link', { name: /download resume/i });
-  await expect(downloads).toHaveCount(2);
-  for (const link of await downloads.all()) {
-    await expect(link).toHaveAttribute('href', '/Zachary-Kralec-Resume.pdf');
-    await expect(link).toHaveAttribute('download', 'Zachary-Kralec-Resume.pdf');
-  }
-
-  const assets = await page.evaluate(() => [
-    ...new Set([
-      ...[...document.images].map((img) => img.getAttribute('src') ?? ''),
-      '/images/social-preview.png',
-      '/images/favicon.svg',
-      '/images/logo.png',
-      '/manifest.json',
-      '/favicon.ico',
-      '/robots.txt',
-      '/sitemap.xml',
-    ]),
-  ]);
-  for (const asset of assets) {
-    expect((await request.get(asset)).status(), asset).toBe(200);
-  }
 });
 
-// Prototypes under /lab are reachable by URL only.
-test('nothing under /lab is in the home page’s links or the sitemap', async ({
-  page,
-  request,
-}) => {
-  await page.goto('/');
-  const hrefs = await page
-    .locator('a[href]')
-    .evaluateAll((links) => links.map((link) => link.getAttribute('href')));
-  expect(hrefs.filter((href) => href?.includes('/lab'))).toEqual([]);
-  expect(await (await request.get('/sitemap.xml')).text()).not.toContain(
-    '/lab',
-  );
-});
-
-test('without a current resume PDF, the resume button asks for one by email', async ({
-  page,
-}) => {
-  // A test-only page renders the Contact section with resume.href: null; see
-  // e2e/fixtures/resume-fallback.astro.
-  await page.goto('/__e2e/resume-fallback/');
-  await expect(
-    page.getByRole('link', { name: /request resume/i }),
-  ).toHaveAttribute(
-    'href',
-    'mailto:zkralec@icloud.com?subject=Resume%20request',
-  );
-  await expect(
-    page.getByRole('link', { name: /download resume/i }),
-  ).toHaveCount(0);
-  await expect(page.locator('a[download], a[href$=".pdf"]')).toHaveCount(0);
-  await expect(
-    page.getByText(
-      'Resume download is being updated. Please email me for a current copy.',
-    ),
-  ).toBeVisible();
-});
-
-test('contact links work and links that open a new tab are protected', async ({
-  page,
-}) => {
-  await page.goto('/');
-  await expect(
-    page.getByRole('link', { name: /email zkralec@icloud.com/i }),
-  ).toHaveAttribute('href', 'mailto:zkralec@icloud.com');
-  const newTabLinks = page.locator('a[target="_blank"]');
-  expect(await newTabLinks.count()).toBeGreaterThan(0);
-  for (const link of await newTabLinks.all()) {
-    await expect(link).toHaveAttribute('rel', 'noreferrer');
-    await expect(link).toHaveAttribute('href', /^https:\/\//);
-  }
-});
-
-// The nav is plain HTML and CSS (src/components/ui/SiteNav.astro): no island to hydrate.
-test.describe('navigation without JavaScript', () => {
-  test.use({ javaScriptEnabled: false });
-
-  for (const width of [390, 768, 1440]) {
-    test(`every link shows and moves focus to its section at ${width}px`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 844 });
-      await page.goto('/');
-      const nav = page.getByRole('navigation', { name: 'Primary' });
-      const links = await nav.getByRole('link').all();
-      expect(links.length).toBeGreaterThan(0);
-      for (const link of links) await expect(link).toBeVisible();
-
-      await nav.getByRole('link', { name: 'Experience' }).click();
-      await expect(page).toHaveURL(/#experience$/);
-      const section = page.getByRole('region', {
-        name: 'A foundation in real operations.',
-      });
-      await expect(section).toBeFocused();
-      await expect(section).toBeInViewport();
-    });
-  }
-
-  test('the header sticks only where it fits on one row', async ({ page }) => {
-    const header = page.locator('header.site-header');
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/');
-    await expect(header).toHaveCSS('position', 'sticky');
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(header).not.toHaveCSS('position', 'sticky');
-  });
-});
-
-test('all content is in the HTML without JavaScript', async ({ browser }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false });
-  const page = await context.newPage();
-  await page.goto('/');
-  for (const id of sectionIds) {
-    const labelId = await page
-      .locator(`#${id}`)
-      .getAttribute('aria-labelledby');
-    await expect(page.locator(`#${labelId}`)).toBeVisible();
-  }
-  await expect(
-    page.locator('#work').getByRole('link', { name: /.+/ }),
-  ).toHaveCount(4);
-  await expect(
-    page.getByRole('link', { name: /download resume/i }).first(),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('link', { name: /github/i }).first(),
-  ).toBeVisible();
-  await context.close();
-});
-
-test('reveal runs once per block and stays off with reduced motion', async ({
-  page,
-}) => {
-  await page.goto('/');
-  // The hero itself never waits to be revealed; the text under it does.
-  await expect(page.locator('#top .comp [data-reveal]')).toHaveCount(0);
-  const introBlock = page.locator('#top [data-reveal]').first();
-  await expect(introBlock).not.toHaveClass(/is-revealed/);
-  await introBlock.scrollIntoViewIfNeeded();
-  await expect(introBlock).toHaveClass(/is-revealed/);
-  const contactBlock = page.locator('#contact [data-reveal]').first();
-  await expect(contactBlock).not.toHaveClass(/is-revealed/);
-  await contactBlock.scrollIntoViewIfNeeded();
-  await expect(contactBlock).toHaveClass(/is-revealed/);
-
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.reload();
-  await page.waitForLoadState('load');
-  await expect(page.locator('[data-reveal].is-revealed')).toHaveCount(0);
-});
-
-test('native scroll only: no scroll-snap and nothing can intercept the wheel', async ({
-  page,
-}) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error') errors.push(message.text());
+test.describe('links', () => {
+  test('each one on the site leads to a page, a file or a section that’s there', async ({
+    page,
+    request,
+  }) => {
+    const seen = new Map<string, string[]>();
+    for (const path of [...shown, ...hidden]) {
+      await page.goto(path);
+      const hrefs = await page
+        .locator('a[href]')
+        .evaluateAll((all) =>
+          (all as HTMLAnchorElement[])
+            .filter(({ origin }) => origin === location.origin)
+            .map(({ pathname, hash }) => pathname + hash),
+        );
+      expect(hrefs.length).toBeGreaterThan(0);
+      for (const href of hrefs) seen.set(href, [path]);
+    }
+    for (const href of seen.keys()) {
+      const [path, id] = href.split('#');
+      if (hidden.includes(path)) continue;
+      const answer = await request.get(path);
+      expect(answer.status(), href).toBe(200);
+      if (id) expect(await answer.text(), href).toContain(`id="${id}"`);
+    }
   });
 
-  await page.goto('/');
-  await page
-    .locator('#contact')
-    .evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+  test('those off the site open a new tab and are protected', async ({
+    page,
+  }) => {
+    for (const path of shown) {
+      await page.goto(path);
+      for (const link of await page.locator('a[href^="https:"]').all()) {
+        await expect(link).toHaveAttribute('target', '_blank');
+        await expect(link).toHaveAttribute('rel', 'noreferrer');
+      }
+    }
+  });
 
-  const snapping = await page.evaluate(() =>
-    [document.documentElement, ...document.querySelectorAll('*')]
-      .filter((el) => getComputedStyle(el).scrollSnapType !== 'none')
-      .map((el) => el.tagName),
-  );
-  expect(snapping).toEqual([]);
-
-  const cdp = await page.context().newCDPSession(page);
-  const listenersOf = async (expression: string) => {
-    const { result } = await cdp.send('Runtime.evaluate', { expression });
-    const { listeners } = await cdp.send('DOMDebugger.getEventListeners', {
-      objectId: result.objectId!,
-      depth: -1,
-      pierce: true,
-    });
-    return listeners.filter((listener) =>
-      ['wheel', 'mousewheel', 'DOMMouseScroll'].includes(listener.type),
-    );
+  // The names that sections had on the sites before this one, and the piece that each leads to now.
+  const older = {
+    top: 'name',
+    'main-content': 'name',
+    work: 'artata',
+    'selected-work': 'artata',
+    'cmmc-audit': 'cmmc',
+    'sprint-start-pro': 'sprint',
+    experience: 'experience',
+    education: 'experience',
+    skills: 'experience',
+    'other-work': 'more',
+    'professional-systems': 'more',
+    'mission-control': 'more',
+    contact: 'contact',
   };
-  expect(await listenersOf('window')).toEqual([]);
-  // React, once an island ships, delegates every event type to its roots; those listeners are
-  // passive, so they can never cancel a scroll. Anything non-passive would be a violation.
-  const wheel = await listenersOf('document');
-  expect(wheel.filter((listener) => !listener.passive)).toEqual([]);
+  for (const [where, use] of [
+    ['at 1440px', wide],
+    ['on a phone', phone],
+  ] as const)
+    test.describe(where, () => {
+      test.use({ ...use, reducedMotion: 'reduce' });
 
-  expect(errors).toEqual([]);
+      test('older ones to a section still lead to what they’re about', async ({
+        page,
+      }) => {
+        test.slow();
+        for (const [id, name] of Object.entries(older)) {
+          await page.goto('about:blank');
+          await open(page, `/#${id}`);
+          const target = ['education', 'skills'].includes(id)
+            ? page.locator(`#${id}`)
+            : piece(page, name).locator('h1, h2').first();
+          await expect(target, `#${id}`).toBeInViewport({ ratio: 0.9 });
+          // What's before it isn't what the visitor sees first.
+          const above = await piece(page, name).evaluate(
+            (section) => section.getBoundingClientRect().top / innerHeight,
+          );
+          expect(above, `#${id}`).toBeLessThan(0.5);
+        }
+      });
+    });
 });
 
-// Pages whose scrolling is tested end to end: every page that ships, and the next home page.
-const scrollPages = [
-  '/',
-  ...caseStudies.map((slug) => `/work/${slug}/`),
-  '/styleguide/',
-  '/lab/light/',
-];
+test.describe('an address without a page', () => {
+  const lost = '/no/such/page';
 
-/** Opens `path` once its client:load islands have hydrated and attached their listeners. */
-async function openHydrated(page: Page, path: string) {
-  await page.goto(path);
-  await expect(page.locator('astro-island[client="load"][ssr]')).toHaveCount(0);
-}
+  for (const [where, use] of [
+    ['at 1440px', wide],
+    ['on a phone', phone],
+  ] as const)
+    test.describe(where, () => {
+      test.use(use);
+
+      test('says so, and the light ends up under the way home', async ({
+        page,
+      }) => {
+        const answer = await page.goto(lost);
+        expect(answer!.status()).toBe(404);
+        await expect(page).toHaveTitle('Page not found | Zack Kralec');
+        await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+          'Not found',
+        );
+        await expect(piece(page, 'lost')).toHaveAttribute(
+          'data-state',
+          'built',
+          { timeout: 15_000 },
+        );
+        await expect(page.locator('.line')).toBeInViewport({ ratio: 1 });
+        await expect(menu(page).getByRole('link')).toHaveText([
+          'Zack Kralec',
+          'Work',
+          'Experience',
+          'Contact',
+          'Résumé',
+        ]);
+        const way = page.getByRole('link', { name: 'Go to the home page' });
+        await expect(way).toBeInViewport({ ratio: 1 });
+        await way.click();
+        await expect(page).toHaveURL('/');
+      });
+    });
+
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false });
+
+    test('says the same', async ({ page }) => {
+      await page.goto(lost);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await page.getByRole('link', { name: 'Go to the home page' }).click();
+      await expect(page).toHaveURL('/');
+    });
+  });
+});
+
+/** Pages whose scrolling is tried from end to end: all of them. */
+const scrollPages = [...shown, ...hidden];
+
+for (const path of scrollPages)
+  test(`native scroll only: no scroll-snap, and nothing on ${path} can intercept the wheel`, async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    await page.goto(path);
+    await page.evaluate(() =>
+      scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }),
+    );
+    const snapping = await page.evaluate(() =>
+      [document.documentElement, ...document.querySelectorAll('*')]
+        .filter((el) => getComputedStyle(el).scrollSnapType !== 'none')
+        .map((el) => el.tagName),
+    );
+    expect(snapping).toEqual([]);
+
+    const cdp = await page.context().newCDPSession(page);
+    for (const expression of ['window', 'document']) {
+      const { result } = await cdp.send('Runtime.evaluate', { expression });
+      const { listeners } = await cdp.send('DOMDebugger.getEventListeners', {
+        objectId: result.objectId!,
+        depth: -1,
+        pierce: true,
+      });
+      expect(
+        listeners.filter(({ type }) =>
+          ['wheel', 'mousewheel', 'DOMMouseScroll'].includes(type),
+        ),
+      ).toEqual([]);
+    }
+    // The browser itself reports the page that isn't there.
+    expect(errors.filter((each) => !/404/.test(each))).toEqual([]);
+  });
 
 /** The scroll position once it has held still for five frames (scrolling may animate). */
 function settledScroll(page: Page) {
@@ -311,11 +329,14 @@ async function expectScrolledDown(page: Page, from: { x: number; y: number }) {
   return to;
 }
 
-for (const path of scrollPages) {
+/** Those of them that are higher than the screen. */
+const longPages = scrollPages.filter((path) => path !== '/no/such/page');
+
+for (const path of longPages)
   test(`native scroll only: wheel, PageDown and Space each scroll ${path} down`, async ({
     page,
   }) => {
-    await openHydrated(page, path);
+    await page.goto(path);
     const { width, height } = page.viewportSize()!;
     await page.mouse.move(width / 2, height / 2);
     let at = await settledScroll(page);
@@ -328,26 +349,20 @@ for (const path of scrollPages) {
     await page.keyboard.press('Space');
     await expectScrolledDown(page, at);
   });
-}
 
 test.describe('native scroll on a touch screen', () => {
-  test.use({
-    viewport: { width: 390, height: 844 },
-    isMobile: true,
-    hasTouch: true,
-  });
+  test.use(phone);
 
-  for (const path of scrollPages) {
+  for (const path of longPages)
     test(`native scroll only: touch swipes scroll ${path} down`, async ({
       page,
     }) => {
-      await openHydrated(page, path);
+      await page.goto(path);
       let at = await settledScroll(page);
       expect(at).toEqual({ x: 0, y: 0 });
 
-      // Chrome's synthetic touch gesture goes through the real input pipeline, so a
-      // touchmove listener that cancels it would stop the scroll. It works in headless
-      // Chromium on macOS but never scrolls on Linux (cause unknown), so CI runs on macOS.
+      // Chrome's synthetic touch gesture goes through the real input pipeline, so a touchmove listener that
+      // cancels it would stop the scroll.
       const cdp = await page.context().newCDPSession(page);
       for (let swipe = 0; swipe < 2; swipe++) {
         // A finger dragged 300 px up the screen; a negative yDistance scrolls down.
@@ -360,5 +375,4 @@ test.describe('native scroll on a touch screen', () => {
         at = await expectScrolledDown(page, at);
       }
     });
-  }
 });

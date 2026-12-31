@@ -69,9 +69,9 @@ const projects: Project[] = [
   {
     slug: 'cmmc-audit',
     title: 'CMMC audit program',
-    line: 'It checks 100+ computers in about 10 minutes of work a day.',
+    line: 'It checked 100+ computers in about 10 minutes of work a day.',
     proof:
-      'Built it alone with Python, Power Apps and Power Automate. Replaced 20+ hours of manual review.',
+      'Built it alone with Python, Power Apps and Power Automate. Replaced an estimated 20+ hours of manual review.',
     top: '[data-tower]',
     order: [
       'The problem',
@@ -92,7 +92,7 @@ const projects: Project[] = [
       'One decision covers them all',
       'Open full size (Bulk review screen)',
     ],
-    begins: 'For CMMC, the company has to show',
+    begins: 'For CMMC, the company had to show',
     screens: 4,
     dates: ['August 2026', 'December 2026'],
     previous: ['Artata', '/work/artata/'],
@@ -114,6 +114,8 @@ const projects: Project[] = [
       'The result',
     ],
     stops: [
+      'GitHub (Ticket Triage)',
+      'Demo video (Ticket Triage)',
       'The sentence that decided it',
       'The team that should get it',
       'The reason, in one line',
@@ -188,6 +190,8 @@ function monthsOf(slug: string) {
 const top = (page: Page) => page.locator('[data-piece]').first();
 const story = (page: Page) => page.locator('details');
 const button = (page: Page) => page.locator('summary');
+const meta = (page: Page) =>
+  page.locator('meta[name="description"]').getAttribute('content');
 const nameOf = async (page: Page, i: number) =>
   (await page
     .locator('[data-piece]')
@@ -584,6 +588,35 @@ test.describe('the map of the Bay', () => {
     await expect(map.getByRole('button')).toHaveCount(0);
     expect(await page.locator('main').textContent()).not.toContain('Chessie');
   });
+});
+
+test('CMMC’s page says when it ran, not that it does', async ({ page }) => {
+  await page.goto('/work/cmmc-audit/');
+  const ran = 'running every weekday when I left in December 2026';
+  await expect(page.locator('#result + p')).toContainText(ran);
+  await expect(story(page)).toContainText(ran);
+  // Nothing on it, or about it on the home page, is in the present anymore.
+  const now = /\b(runs|checks|now|currently|is running)\b/i;
+  for (const text of [
+    await page.locator('main article').textContent(),
+    await meta(page),
+  ])
+    expect(text).not.toMatch(now);
+  await page.goto(home);
+  expect(await piece(page, 'cmmc').textContent()).not.toMatch(now);
+});
+
+test('Ticket Triage links to its code and its video, before the full story', async ({
+  page,
+}) => {
+  await page.goto('/work/ticket-triage/');
+  for (const [name, href] of [
+    ['GitHub', 'https://github.com/zkralec/ticket-triage'],
+    ['Demo video', 'https://youtu.be/IiqhwunFOqo'],
+  ])
+    await expect(
+      top(page).getByRole('link', { name: `${name} (Ticket Triage)` }),
+    ).toHaveAttribute('href', href);
 });
 
 test.describe('CMMC’s tower', () => {

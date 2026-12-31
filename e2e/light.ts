@@ -1,8 +1,8 @@
-// What the tests of the pages in the light's style share: /lab/light/ and the project pages that look like it.
+// What the tests of the pages share: the home page, and the projects' own.
 import { expect, type Locator, type Page } from '@playwright/test';
 import sharp from 'sharp';
 
-export const home = '/lab/light/';
+export const home = '/';
 
 /** The two screens that everything is tried on. */
 export const wide = { viewport: { width: 1440, height: 900 } };
