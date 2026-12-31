@@ -17,9 +17,9 @@ export interface Picture extends Shape {
   rows: number;
 }
 
-/** A link's words on its first line, and the height a line under them goes at. */
+/** A link's words on its first line, or a button's that looks like one, and the height a line under them goes at. */
 export interface Anchor {
-  element: HTMLAnchorElement;
+  element: HTMLElement;
   left: number;
   right: number;
   y: number;
@@ -114,7 +114,7 @@ interface Word extends Box {
   text: string;
   /** An arrow after a link, instead of text: its SVG's path. */
   arrow?: SVGPathElement;
-  link: HTMLAnchorElement | null;
+  link: HTMLElement | null;
   font: string;
   size: number;
   tracking: string;
@@ -134,7 +134,7 @@ export function inkOf(element: HTMLElement, density: number): Ink | null {
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const parent = node.parentElement;
     if (!parent || parent.closest('.sr-only')) continue;
-    const link = parent.closest('a');
+    const link = parent.closest<HTMLElement>('a, .act');
     if (node instanceof SVGPathElement) {
       const before = words.at(-1);
       const box = node.getBoundingClientRect();
@@ -168,7 +168,7 @@ export function inkOf(element: HTMLElement, density: number): Ink | null {
         top: box.top + scrollY,
         bottom: box.bottom + scrollY,
         ascent: context.measureText(match[0]).fontBoundingBoxAscent,
-        marked: parent.closest('mark') !== null,
+        marked: parent.closest('mark, [data-marked]') !== null,
       });
     }
   }

@@ -102,6 +102,11 @@ export const bay = {
   /** In half units, as the path is. */
   width,
   height: TALL * 2,
+  /** Where a real place is on the drawing. */
+  at: (lon: number, lat: number): Point => {
+    const [x, y] = project([lon, lat]);
+    return [Math.round(x * 2), Math.round(y * 2)];
+  },
   /**
    * The coast, which stays open at the Bay's mouth, and then the islands. Filled by the even-odd rule it's
    * the water; stroked, it's the shoreline.
