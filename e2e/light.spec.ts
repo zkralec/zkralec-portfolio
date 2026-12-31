@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import {
+  changes,
   expectBuilt,
   expectText,
   home as path,
@@ -8,9 +9,11 @@ import {
   jumpTo,
   menu,
   open,
+  phone,
   piece,
   scrolled,
   topOf,
+  wide,
   withoutWebGL,
 } from './light';
 
@@ -51,7 +54,7 @@ const proofs = {
   cmmc: 'Built it alone with Python, Power Apps and Power Automate. Replaced 20+ hours of manual review.',
   sprint: 'Built with Swift. On the App Store.',
   triage:
-    'Built alone for Atlassian Codegeist 2026, with JavaScript and Forge.',
+    'Built with a coding agent for Atlassian Codegeist 2026, using JavaScript and Forge.',
   bay: 'Capstone team project. Tested with Python, pytest and Selenium.',
 };
 /** The menu's links down the page: each one's section, and the piece that starts there. */
@@ -504,6 +507,86 @@ test.describe('reduced motion', () => {
     await page.waitForTimeout(150);
     await page.keyboard.up('Space');
     await expect(time(page)).toHaveText(aTime);
+  });
+});
+
+test.describe('pause motion', () => {
+  const button = (page: Page, name: 'Pause motion' | 'Play motion') =>
+    page.getByRole('button', { name });
+  /** Goes to a piece, and waits for as long as it takes to settle down or to get going. */
+  async function expectMoves(page: Page, name: string, moves: boolean) {
+    await jumpTo(page, name);
+    await expectBuilt(page, name);
+    const much = expect.poll(() => changes(page), {
+      message: `${name} ${moves ? 'moves' : 'holds still'}`,
+      timeout: 15_000,
+    });
+    if (moves) await much.toBeGreaterThan(400);
+    else await much.toBeLessThan(40);
+  }
+
+  for (const [where, use] of [
+    ['at 1440px', wide],
+    ['on a phone', phone],
+  ] as const)
+    test.describe(where, () => {
+      test.use(use);
+      const press = (page: Page, name: 'Pause motion' | 'Play motion') =>
+        use === phone ? button(page, name).tap() : button(page, name).click();
+
+      test('stops the lily and the water, there and on the next visit', async ({
+        page,
+      }) => {
+        test.slow();
+        await open(page);
+        await expectMoves(page, 'artata', true);
+        await press(page, 'Pause motion');
+        await expect(button(page, 'Play motion')).toBeVisible();
+        await expectMoves(page, 'artata', false);
+        await expectMoves(page, 'bay', false);
+
+        await page.reload();
+        await expect(button(page, 'Play motion')).toBeVisible();
+        await expectMoves(page, 'artata', false);
+        // The same water, on the project's own page.
+        await open(page, '/work/chesapeake-community-connect/');
+        await expectMoves(page, 'bay', false);
+        await press(page, 'Play motion');
+        await expect(button(page, 'Pause motion')).toBeVisible();
+        await expectMoves(page, 'bay', true);
+      });
+    });
+
+  test('is at the very end, and works by keyboard', async ({ page }) => {
+    await page.setViewportSize(wide.viewport);
+    await open(page);
+    await piece(page, 'contact').getByRole('link', { name: 'Résumé' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(button(page, 'Pause motion')).toBeFocused();
+    await expect(button(page, 'Pause motion')).toBeInViewport();
+    await page.keyboard.press('Enter');
+    await expect(button(page, 'Play motion')).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(button(page, 'Pause motion')).toBeFocused();
+  });
+
+  test('isn’t there when nothing moves by itself', async ({ page }) => {
+    const all = page.locator('[data-pause]');
+    // These two pages have nothing that keeps moving.
+    for (const other of ['/work/artata/', '/work/ticket-triage/']) {
+      await page.goto(other);
+      await expect(all).toHaveCount(0);
+    }
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page);
+    await expect(all).toBeHidden();
+    // It comes when the visitor turns that setting off.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect(all).toBeVisible();
+    await withoutWebGL(page);
+    await page.goto(path);
+    await expect(page.locator('html')).not.toHaveClass(/lit/);
+    await expect(all).toBeHidden();
   });
 });
 

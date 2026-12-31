@@ -1,5 +1,6 @@
 // What the tests of the pages in the light's style share: /lab/light/ and the project pages that look like it.
 import { expect, type Locator, type Page } from '@playwright/test';
+import sharp from 'sharp';
 
 export const home = '/lab/light/';
 
@@ -66,6 +67,27 @@ export async function follow(drawing: Locator) {
     return entries;
   });
   return (): Promise<Entry[]> => diary.jsonValue();
+}
+
+/** How bright a part of the screen is on average, and its color as [red, green, blue]. */
+export async function lightOf(page: Page, element: Locator) {
+  const box = (await element.boundingBox())!;
+  const { channels } = await sharp(
+    await page.screenshot({ clip: box }),
+  ).stats();
+  const color = channels.slice(0, 3).map(({ mean }) => mean);
+  return { color, sum: color.reduce((sum, each) => sum + each, 0) };
+}
+/** How much of the screen is clearly different from one moment to the next, in px times three colors. */
+export async function changes(page: Page) {
+  const before = await page.screenshot();
+  await page.waitForTimeout(400);
+  const pixels = await sharp(before)
+    .composite([{ input: await page.screenshot(), blend: 'difference' }])
+    .removeAlpha()
+    .raw()
+    .toBuffer();
+  return pixels.filter((each) => each > 5).length;
 }
 
 /** The page's words as a reader gets them: without what's only there for later, or for screen readers. */

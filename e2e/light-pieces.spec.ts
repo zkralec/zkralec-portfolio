@@ -6,7 +6,9 @@ import {
   home,
   jumpTo,
   open,
+  phone,
   piece,
+  wide,
   type Entry,
 } from './light';
 
@@ -19,12 +21,6 @@ async function openAt(page: Page, name: string) {
   await jumpTo(page, name);
   await expectBuilt(page, name);
 }
-const wide = { viewport: { width: 1440, height: 900 } };
-const phone = {
-  viewport: { width: 390, height: 844 },
-  isMobile: true,
-  hasTouch: true,
-};
 const didOf = (entries: Entry[]) => entries.map(({ does }) => does);
 /** On an iPhone every click says that it comes from a mouse, whatever pressed. */
 const asOnAnIPhone = (page: Page) =>
@@ -344,6 +340,39 @@ test.describe('Ticket Triage’s tickets', () => {
     });
   });
 
+  for (const [width, height] of [
+    [844, 390],
+    [667, 375],
+  ])
+    test.describe(`on a phone held sideways, ${width} by ${height}`, () => {
+      test.use({ ...phone, viewport: { width, height } });
+
+      test('all of it fits on the screen, whatever the ticket says', async ({
+        page,
+      }) => {
+        test.slow();
+        await openAt(page, 'triage');
+        const box = (await piece(page, 'triage').boundingBox())!;
+        expect(Math.abs(box.y)).toBeLessThan(1);
+        expect(box.height).toBeLessThanOrEqual(height);
+        for (let i = 0; i < 4; i++) {
+          if (i > 0) {
+            await next(page).tap();
+            await expect(heard(page)).toContainText(/That goes to|It asks/);
+          }
+          const parts = scene(page).locator(
+            '[data-says], [data-team], [data-asks]',
+          );
+          expect(await parts.count()).toBe(4);
+          for (const part of [...(await parts.all()), next(page)])
+            await expect(part).toBeInViewport({ ratio: 1 });
+        }
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBe(width);
+      });
+    });
+
   test.describe('without JavaScript', () => {
     test.use({ javaScriptEnabled: false });
 
@@ -474,6 +503,38 @@ test.describe('Chessie', () => {
       await expectDoes(page, 'balances');
       await expectDoes(page, 'up');
       await expect(said(page)).toHaveText('and flips it back to you');
+    });
+
+    test('most of the Bay shows while it’s up', async ({ page }) => {
+      await openAt(page, 'bay');
+      await expectDoes(page, 'up');
+      const clip = (await bay(page).locator('[data-bay]').boundingBox())!;
+      /** What's nearly white: Chessie, and the check marks, which stay. The Bay is purple. */
+      const pale = async () => {
+        const { data, info } = await sharp(await page.screenshot({ clip }))
+          .removeAlpha()
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        return Array.from({ length: info.height }, (_, y) =>
+          Array.from({ length: info.width }, (_, x) => {
+            const from = 3 * (y * info.width + x);
+            const color = [...data.subarray(from, from + 3)];
+            const most = Math.max(...color);
+            return most > 130 && most - Math.min(...color) < 0.2 * most;
+          }),
+        );
+      };
+      await page.waitForTimeout(2500);
+      const up = await pale();
+      await expectDoes(page, 'under');
+      await page.waitForTimeout(700);
+      const gone = await pale();
+      const rows = [...up.keys()].filter(
+        (y) => up[y].filter((is, x) => is && !gone[y][x]).length > 3,
+      );
+      const share = (rows[rows.length - 1] - rows[0]) / up.length;
+      expect(share).toBeGreaterThan(0.12);
+      expect(share).toBeLessThan(0.33);
     });
   });
 

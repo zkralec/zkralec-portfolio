@@ -1,9 +1,9 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import sharp from 'sharp';
 import {
   expectBuilt,
   follow,
   jumpTo,
+  lightOf,
   open,
   phone,
   scrolled,
@@ -47,6 +47,40 @@ const pages: Record<string, Shot[]> = {
       tone: 'red',
     },
   ],
+  '/work/ticket-triage/': [
+    {
+      // With the title, at the top.
+      name: 'triage',
+      title: 'A recommended team',
+      captions: [
+        'The sentence that decided it',
+        'The team that should get it',
+        'The reason, in one line',
+      ],
+      original: '/images/ticket-triage-team.webp',
+      tone: 'blue',
+    },
+    {
+      name: 'shot-1',
+      title: 'Conflicting evidence',
+      captions: [
+        'Two teams, each with evidence',
+        'The question that would settle it',
+      ],
+      original: '/images/ticket-triage-conflict.webp',
+      tone: 'blue',
+    },
+    {
+      name: 'shot-2',
+      title: 'Not enough evidence',
+      captions: [
+        'It asks instead of guessing',
+        'This ticket has no description',
+      ],
+      original: '/images/ticket-triage-question.webp',
+      tone: 'blue',
+    },
+  ],
 };
 
 const shotIn = (page: Page, name: string) => {
@@ -85,15 +119,6 @@ const aside = async (page: Page) => {
   const { width, height } = page.viewportSize()!;
   await page.mouse.move(width - 4, height - 4);
 };
-/** How bright a part of the screen is on average, and its color as [red, green, blue]. */
-async function lightOf(page: Page, element: Locator) {
-  const box = (await element.boundingBox())!;
-  const { channels } = await sharp(
-    await page.screenshot({ clip: box }),
-  ).stats();
-  const color = channels.slice(0, 3).map(({ mean }) => mean);
-  return { color, sum: color.reduce((sum, each) => sum + each, 0) };
-}
 /** Expects one of the captions to be the current one, for the eye and for assistive technology. */
 async function expectCurrent({ captions }: Parts, i: number) {
   for (const [k, caption] of (await captions.all()).entries())
@@ -275,6 +300,28 @@ for (const [path, shots] of Object.entries(pages))
         await expect
           .poll(() => page.evaluate(() => visualViewport!.scale))
           .toBeGreaterThan(1.7);
+      });
+    });
+
+    test.describe('on a phone held sideways', () => {
+      test.use({ ...phone, viewport: { width: 844, height: 390 } });
+
+      test('each is beside its captions, so both are on the screen', async ({
+        page,
+      }) => {
+        await open(page, path);
+        for (const shot of shots) {
+          const { frame, captions } = shotIn(page, shot.name);
+          const { x, width } = (await frame.boundingBox())!;
+          expect(width).toBeGreaterThan(300);
+          expect(x + width).toBeLessThanOrEqual(844);
+          for (const caption of await captions.all()) {
+            await caption.scrollIntoViewIfNeeded();
+            const box = (await caption.boundingBox())!;
+            expect(box.x + box.width).toBeLessThan(x);
+            await expect(frame).toBeInViewport({ ratio: 0.5 });
+          }
+        }
       });
     });
 
