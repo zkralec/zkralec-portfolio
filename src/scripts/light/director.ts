@@ -67,16 +67,20 @@ export async function direct(cast: Cast, page: Page = {}) {
   unlight();
 }
 
-/** The fonts a piece's text is in. */
-function fontsOf({ element: whole, blocks }: Piece) {
+/** Waits for the fonts a piece's text is in, but not for longer than anyone would. */
+async function fontsOf({ element: whole, blocks }: Piece) {
   const plain = whole.querySelectorAll<HTMLElement>('[data-text]');
-  return [...blocks.map(({ element }) => element), ...plain].flatMap(
+  const fonts = [...blocks.map(({ element }) => element), ...plain].flatMap(
     (element) =>
       [element, ...element.querySelectorAll('*')].map((each) => {
         const { fontWeight, fontFamily } = getComputedStyle(each);
         return `${fontWeight} 40px ${fontFamily}`;
       }),
   );
+  await Promise.race([
+    Promise.all([...new Set(fonts)].map((font) => document.fonts.load(font))),
+    new Promise((resolve) => setTimeout(resolve, 2500)),
+  ]);
 }
 
 async function start(
@@ -106,13 +110,15 @@ async function start(
   const links = createLinks(menu, () => pieces);
 
   /** Pieces whose letters aren't known yet, or only from before the page changed its size. */
-  const stale = new Set<Piece>();
+  const stale = new Set(pieces);
   const known = () => pieces.filter((item) => !stale.has(item));
-  function layout() {
+  /** Those whose fonts have come. Their letters are drawn from them. */
+  const typeset = new Set<Piece>();
+  /** Finds out where everything is. */
+  function survey() {
     view.width = canvas.clientWidth;
     view.height = canvas.clientHeight;
     view.density = Math.min(devicePixelRatio, 2);
-    renderer.resize(view.width, view.height, view.density);
     view.scroll = scrollY;
     view.tall = innerHeight;
     for (const item of pieces) {
@@ -121,9 +127,17 @@ async function start(
       item.tall = height;
       stale.add(item);
     }
+  }
+  function layout() {
+    survey();
+    renderer.resize(view.width, view.height, view.density);
     links.measure();
     prepare(false);
   }
+  /** On the screen, or no further from it than half of one. */
+  const near = ({ top, tall }: Piece) =>
+    Math.max(top - (view.scroll + view.tall), view.scroll - (top + tall)) <=
+    view.tall / 2;
   /**
    * Takes pieces' letters off the page. That's a good few milliseconds each, so only those near the screen
    * are done at once. The others follow one a frame while the light holds still, which it first does just
@@ -131,9 +145,8 @@ async function start(
    */
   function prepare(spare: boolean) {
     for (const item of stale) {
-      const below = item.top - (view.scroll + view.tall);
-      const above = view.scroll - (item.top + item.tall);
-      if (Math.max(below, above) > view.tall / 2) {
+      if (!typeset.has(item)) continue;
+      if (!near(item)) {
         if (!spare) continue;
         spare = false;
       }
@@ -354,16 +367,23 @@ async function start(
 
   // ------------------------------------------------------------------------------------------ Begin
   watchPointer();
-  // The letters are drawn from the page's fonts, so those come first.
-  await Promise.race([
-    Promise.all(
-      [...new Set(pieces.flatMap(fontsOf))].map((font) =>
-        document.fonts.load(font),
-      ),
-    ),
-    new Promise((resolve) => setTimeout(resolve, 2500)),
-  ]);
+  // It may have given up on this script by now (LightLayout.astro).
+  root.classList.add('lit');
+  survey();
+  // What's further down can wait for its fonts for longer.
+  await Promise.all(
+    pieces.map((item) => {
+      const fonts = fontsOf(item).then(() => typeset.add(item));
+      return near(item) && fonts;
+    }),
+  );
   layout();
+  // The words that showed before the light came stay where the visitor is. It goes over them.
+  if (root.classList.replace('early', 'came-late'))
+    for (const item of known())
+      if (inView(item) > 0)
+        for (const each of item.blocks)
+          each.there = each.letters && each.element.matches('[data-ink]');
   root.dataset.light = 'on';
   offerPause(still);
   if (still.matches) pieces.forEach(finish);

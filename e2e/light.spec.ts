@@ -6,9 +6,11 @@ import {
   expectFocusOnScreen,
   expectNoDeadButtons,
   expectText,
+  holdScript,
   home as path,
   jump,
   jumpTo,
+  lightOf,
   loseCanvas,
   menu,
   open,
@@ -627,6 +629,78 @@ test.describe('building', () => {
     await jumpTo(page, 'bay');
     await expect(piece(page, 'bay')).toHaveAttribute('data-state', 'building');
     await expectBuilt(page, 'bay');
+  });
+});
+
+test.describe('on a slow connection', () => {
+  test.use(phone);
+
+  test('the words show within a second and a half, and the light goes over them once it’s there', async ({
+    page,
+  }) => {
+    await holdScript(page, 2600);
+    await page.goto(path, { waitUntil: 'commit' });
+    const title = page.getByRole('heading', { level: 1 });
+    await expect(page.locator('html')).toHaveClass(/early/);
+    const waited = await page.evaluate(() => performance.now());
+    expect(waited).toBeLessThan(2000);
+    await expect(page.locator('html')).not.toHaveAttribute('data-light');
+    await expect(title).not.toHaveCSS('color', 'rgba(0, 0, 0, 0)');
+    await expect(piece(page, 'name').locator('.line')).not.toHaveCSS(
+      'color',
+      'rgba(0, 0, 0, 0)',
+    );
+    await expect(menu(page).locator('..')).toHaveCSS('opacity', '1');
+
+    // From then on the name is always there: as text, and then as the canvas's.
+    const { sum: asText } = await lightOf(page, title);
+    let least = Infinity;
+    while ((await piece(page, 'name').getAttribute('data-state')) !== 'built')
+      least = Math.min(least, (await lightOf(page, title)).sum);
+    expect(least).toBeGreaterThan(asText * 0.6);
+    await expect(title).toHaveCSS('color', 'rgba(0, 0, 0, 0)');
+  });
+
+  test('a link to a section leads there before the script has come', async ({
+    page,
+  }) => {
+    await holdScript(page, 2600);
+    await page.goto(`${path}#contact`, { waitUntil: 'commit' });
+    const email = page.getByRole('link', { name: 'zkralec@icloud.com' });
+    await expect(email).toBeInViewport();
+    await expect(page.locator('html')).not.toHaveAttribute('data-light');
+    await expectBuilt(page, 'contact');
+    await expect(email).toBeInViewport();
+  });
+
+  test('the light still comes after the page has given up on it', async ({
+    page,
+  }) => {
+    await holdScript(page, 4600);
+    await page.goto(path, { waitUntil: 'commit' });
+    await expect(page.locator('html')).toHaveClass(/lit/);
+    await expect(page.locator('html')).not.toHaveClass(/lit/);
+    await expect(page.locator('html')).toHaveAttribute('data-light', 'on');
+    await expectBuilt(page, 'name');
+    await jumpTo(page, 'artata');
+    await expectBuilt(page, 'artata');
+  });
+
+  test('no part of the script waits for another', async ({ page }) => {
+    for (const each of [path, '/work/cmmc-audit/', '/no/such/page']) {
+      const asked = new Set<string>();
+      page.on('request', (request) => {
+        if (request.resourceType() === 'script')
+          asked.add(new URL(request.url()).pathname);
+      });
+      await open(page, each);
+      page.removeAllListeners('request');
+      const named = await page
+        .locator('link[rel="modulepreload"]')
+        .evaluateAll((all) => all.map((link) => link.getAttribute('href')!));
+      expect(asked.size).toBeGreaterThan(1);
+      expect([...asked].filter((part) => !named.includes(part))).toEqual([]);
+    }
   });
 });
 

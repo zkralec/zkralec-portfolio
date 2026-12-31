@@ -8,6 +8,8 @@ import {
   expectNoDeadButtons,
   expectText,
   follow,
+  hiddenWords,
+  holdScript,
   home,
   jumpTo,
   lightOf,
@@ -15,7 +17,6 @@ import {
   menu,
   open,
   piece,
-  reads,
   wide,
   withoutWebGL,
 } from './light';
@@ -415,20 +416,14 @@ for (const project of projects) {
     test('the light builds the title and the pictures, and all other text is there right away', async ({
       page,
     }) => {
-      // Its script never arrives. Until the page gives up on it, this is what there is.
-      await page.route(/\/_astro\/.*\.js/, (route) => route.abort());
+      // Its script never comes, so this is what there is before. The page waits for it on a clock of ours.
+      await page.clock.install();
+      await holdScript(page);
       await page.goto(path);
       await expect(page.locator('html')).toHaveClass(/lit/);
-      const clear = await page
-        .locator(reads)
-        .evaluateAll((all) =>
-          all
-            .filter(
-              (each) => getComputedStyle(each).color === 'rgba(0, 0, 0, 0)',
-            )
-            .map((each) => each.textContent?.trim()),
-        );
-      expect(clear).toEqual([project.title]);
+      expect(await hiddenWords(page)).toEqual([project.title]);
+      await page.clock.runFor(1600);
+      expect(await hiddenWords(page)).toEqual([]);
     });
 
     test.describe('reduced motion', () => {

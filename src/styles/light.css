@@ -42,12 +42,15 @@ html:not(.lit) .menu a:hover {
   text-decoration: underline;
   text-underline-offset: 0.3em;
 }
-/* The light builds the name first. Tabbing to the menu skips the wait. */
+/*
+ * The light builds the name first. Tabbing to the menu skips the wait, and so does a slow connection, on which the name
+ * doesn't wait for the light either.
+ */
 @media (prefers-reduced-motion: no-preference) {
-  .lit .menu {
+  .lit:not(.early, .came-late) .menu {
     animation: menu-in var(--duration-slow) 1.9s backwards;
   }
-  .lit .menu:focus-within {
+  .lit:not(.early, .came-late) .menu:focus-within {
     animation-delay: -1s;
   }
 }
@@ -58,7 +61,7 @@ html:not(.lit) .menu a:hover {
 }
 
 /* On a project's own page it's there from the start. Its first link leads home, on a phone in a line of its own. */
-.lit .menu.away {
+.lit:not(.early, .came-late) .menu.away {
   animation: none;
 }
 @media (max-width: 31.99rem) {
@@ -118,9 +121,18 @@ html:not(.lit) .menu a:hover {
   color: color-mix(in srgb, white 62%, var(--ink));
   background: none;
 }
-/* What the canvas draws. On a project's own page that's only its title. */
-.lit .piece :is(h1, h2, h3, p, li, mark, a, output):not(.study *),
-.lit .study h1 {
+/*
+ * What the canvas draws. On a project's own page that's only its title. While a slow connection keeps the light
+ * waiting the words show, but not what goes with a picture (LightLayout.astro).
+ */
+.lit
+  .piece
+  :is(h1, h2, h3, p, li, mark, a, output):not(
+    .study *,
+    .early [data-ink],
+    .early [data-ink] *
+  ),
+.lit:not(.early) .study h1 {
   color: transparent;
   text-decoration: none;
 }

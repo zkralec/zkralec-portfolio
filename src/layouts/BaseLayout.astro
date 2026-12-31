@@ -73,9 +73,9 @@ const person = {
     <link rel="icon" href="/images/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/images/logo.png" />
     <link rel="manifest" href="/manifest.json" />
-    {/* The faces tokens.css names. Only the display face is preloaded. */}
+    {/* The faces tokens.css names. The two that the top of every page is in come first. */}
     <Font cssVariable="--font-clash-display" preload={[{ weight: 500 }]} />
-    <Font cssVariable="--font-general-sans" />
+    <Font cssVariable="--font-general-sans" preload={[{ weight: 400 }]} />
     <Font cssVariable="--font-plex-mono" />
     <slot name="head" />
     <script type="application/ld+json" set:html={JSON.stringify(person)} />

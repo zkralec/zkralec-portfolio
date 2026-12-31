@@ -160,6 +160,25 @@ export async function expectText(page: Page) {
   }
 }
 
+/** What a page's script is made of. */
+const parts = /\/_astro\/.*\.js/;
+/** Has the script take this long to come, or never come at all. */
+export const holdScript = (page: Page, ms = Infinity) =>
+  page.route(parts, async (route) => {
+    if (ms === Infinity) return route.abort();
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    await route.continue();
+  });
+/** The words that don't show, since the canvas is to draw them. */
+export const hiddenWords = (page: Page) =>
+  page
+    .locator(reads)
+    .evaluateAll((all) =>
+      all
+        .filter((each) => getComputedStyle(each).color === 'rgba(0, 0, 0, 0)')
+        .map((each) => each.textContent?.replace(/\s+/g, ' ').trim()),
+    );
+
 /** Makes a browser that has no WebGL 2 of this one. */
 export const withoutWebGL = (page: Page) =>
   page.addInitScript(() => {

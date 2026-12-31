@@ -68,6 +68,7 @@ uniform float uRowCount;
 uniform vec4 uBox;
 uniform float uFoot, uTop, uPitch, uReach, uClock, uCool, uCut;
 uniform vec3 uGap;   // the gap between two rows: how dark, and where it starts and ends
+uniform float uThere; // it's plain text until the light passes
 uniform float uWhole; // how much of the gap what's marked goes without
 uniform vec3 uSwell; // water: how far its rows rise and fall, the time, and how much the pointer stirs it
 uniform int uCount;
@@ -111,6 +112,8 @@ void main() {
     own = (n & 1) == 0 ? two.xy : two.zw;
   }
   float old = since(uPass[i], uClock, vAt.x - own.x);
+  bool plain = old < 0. && uThere > .5;
+  if (plain) old = 1e3;
   if (old < 0.) discard;
   // The pointer plucks the rows sideways, each a little differently.
   vec2 away = (vec2(vAt.x, mid) - uPluck.xy) / vec2(uPluck.w, uPluck.w * .42);
@@ -120,9 +123,9 @@ void main() {
   float marked = ink.r > 0. ? min(1., ink.g / ink.r) : 0.;
   // Outside its rows the texture would repeat the outermost one.
   bool printed = row >= 0. && row < uRowCount;
-  if (uCut > .5) ink.r = printed ? textureLod(uRows, vec2(uv.x, (row + .5) / uRowCount), 0.).r : 0.;
+  if (uCut > .5 && !plain) ink.r = printed ? textureLod(uRows, vec2(uv.x, (row + .5) / uRowCount), 0.).r : 0.;
   float across = abs(fract((uFoot - y) / uPitch) - .5) * 2.;
-  float bead = 1. - uGap.x * smoothstep(uGap.y, uGap.z, across) * (1. - uWhole * marked);
+  float bead = plain ? 1. : 1. - uGap.x * smoothstep(uGap.y, uGap.z, across) * (1. - uWhole * marked);
   float heat = max(uHeat, exp(-old / uCool));
   float strength = 1. + .3 * crest * min(1., uSwell.x) * (1. - marked);
   // Water that stands high catches the light, and the shore keeps some of it for a while.
@@ -299,6 +302,8 @@ export interface PrintLook {
   big?: boolean;
   /** How bright it all is: less than 1 while an unfinished piece fades. */
   shine: number;
+  /** It's on the page before the light comes, as plain text without rows. The light goes over that. */
+  there?: boolean;
   /** 0 to 1: rows going dark, from the top. */
   out?: number;
   /** The gap between two rows: how dark it is, and where in a row it starts and ends, from its middle. */
@@ -653,6 +658,7 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       );
       gl.uniform1f(at('uWhole'), look.whole ?? 0);
       gl.uniform3f(at('uSwell'), ...(look.swell ?? [0, 0, 0]));
+      gl.uniform1f(at('uThere'), look.there ? 1 : 0);
       gl.uniform1f(at('uOut'), look.out ?? 0);
       gl.uniform1f(at('uShine'), look.shine);
       gl.uniform3f(at('uColor'), ...look.color);

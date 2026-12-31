@@ -39,6 +39,8 @@ export interface Block extends Build {
   color?: Color;
   /** 0 to 1: its rows going dark. */
   out: number;
+  /** It showed as plain text before the light came, and stays until the light has gone over it. */
+  there?: boolean;
 }
 
 export const block = (
@@ -114,7 +116,9 @@ export const endOf = (item: Block): Place => item.letters?.ink.end ?? light;
 /** Every bit of a piece's text that's on the page by now, whoever draws it. */
 export const writtenIn = ({ blocks, texts }: Piece): TextLayout[] => [
   ...texts,
-  ...blocks.flatMap(({ done, letters }) => (done && letters?.ink) || []),
+  ...blocks.flatMap(
+    ({ done, there, letters }) => ((done || there) && letters?.ink) || [],
+  ),
 ];
 
 /** What's true of the whole page while a frame is drawn. */
@@ -259,14 +263,15 @@ export function drawBlock(
   { pointer, shift }: Frame,
   more: Partial<PrintLook> = {},
 ) {
-  const { letters, big } = item;
-  if (!letters || item.clock < 0) return;
+  const { letters, big, there } = item;
+  if (!letters || (item.clock < 0 && !there)) return;
   const { size } = letters.ink;
   renderer.drawPrint(letters, {
     clock: item.clock,
     color: item.color ?? color,
     big,
-    shine,
+    there,
+    shine: there ? 1 : shine,
     out: item.out,
     pluck: [
       pointer.x,

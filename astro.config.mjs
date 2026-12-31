@@ -2,10 +2,13 @@
 import { defineConfig, fontProviders } from 'astro/config';
 import mdx from '@astrojs/mdx';
 import tailwindcss from '@tailwindcss/vite';
+import { preloadScripts } from './scripts/build/preload-scripts.mjs';
 
 export default defineConfig({
   site: 'https://www.zkralec.dev',
-  integrations: [mdx()],
+  integrations: [mdx(), preloadScripts()],
+  // In the page itself, so that nothing on it waits for one more trip to the server.
+  build: { inlineStylesheets: 'always' },
   // Self-hosted at build time, with size-adjusted fallbacks (optimizedFallbacks, on by default).
   // BaseLayout renders a <Font> for each and preloads the display face. Arrows are inline SVG
   // (src/components/ui/Arrow.astro), so no font needs arrow glyphs.
