@@ -71,6 +71,17 @@ npm run preview
 
 Most content changes only touch `src/content/`.
 
+## Pictures of the projects
+
+They're all in `public/images/`. To replace one, save the new picture over it under the same name. The ones for Artata have a transparent background.
+
+| Project          | Files                                                                                   |
+| ---------------- | --------------------------------------------------------------------------------------- |
+| Artata           | `artata-plant.webp`, `artata-galaxy.webp`, `artata-knot.webp`                           |
+| Ticket Triage    | `ticket-triage-team.webp`, `ticket-triage-question.webp`, `ticket-triage-conflict.webp` |
+| CMMC             | `cmmc-*.png`, below                                                                     |
+| Sprint Start Pro | `sprint-start-*.png`                                                                    |
+
 ## CMMC screenshots
 
 RMC cleared the case study's screenshots for publishing in December 2026. This repo is public and keeps its history, so cover an image before it goes anywhere near a commit:
