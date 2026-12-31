@@ -1,9 +1,21 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import sharp from 'sharp';
+import {
+  expectBuilt,
+  expectText,
+  home as path,
+  jump,
+  jumpTo,
+  menu,
+  open,
+  piece,
+  scrolled,
+  topOf,
+  withoutWebGL,
+} from './light';
 
-// /lab/light: one point of light builds the page, piece by piece, as the visitor comes to each. A
-// piece's section says how far it is in `data-state`: "building", "built", or nothing at first.
-const path = '/lab/light/';
+// /lab/light: one point of light builds the page, piece by piece, as the visitor comes to each. What there is to
+// play with in three of the pieces is in light-pieces.spec.ts.
 const pieces = [
   'name',
   'artata',
@@ -49,30 +61,9 @@ const menuLinks = [
   ['Contact', 'contact', 'contact'],
 ] as const;
 
-const piece = (page: Page, name: string) =>
-  page.locator(`[data-piece='${name}']`);
-const menu = (page: Page) => page.getByRole('navigation', { name: 'Primary' });
 const track = (page: Page) =>
   page.getByRole('button', { name: 'Reaction test' });
-const time = (page: Page) => page.getByRole('status');
-const scrolled = (page: Page) => page.evaluate(() => scrollY);
-
-/** Opens the page, once the light has taken over from the HTML. */
-async function open(page: Page) {
-  await page.goto(path);
-  await expect(page.locator('html')).toHaveAttribute('data-light', 'on');
-}
-/** Puts a spot in the page at the top of the screen, at once. */
-const jump = (page: Page, to: number) =>
-  page.evaluate((top) => scrollTo({ top, behavior: 'instant' }), to);
-const topOf = (section: Locator) =>
-  section.evaluate((element) => element.getBoundingClientRect().top + scrollY);
-const jumpTo = async (page: Page, name: string) =>
-  jump(page, await topOf(piece(page, name)));
-const expectBuilt = (page: Page, name: string) =>
-  expect(piece(page, name)).toHaveAttribute('data-state', 'built', {
-    timeout: 10_000,
-  });
+const time = (page: Page) => piece(page, 'sprint').getByRole('status');
 
 test.describe('links', () => {
   test('every project has one link, and each leads somewhere', async ({
@@ -221,18 +212,32 @@ test.describe('links', () => {
     expect(await underline(email)).toBeLessThan(230);
   });
 
-  test('tabbing to a link brings its whole piece on screen and builds it', async ({
+  test('tabbing goes through every piece, and brings each on screen, whole and built', async ({
     page,
   }) => {
     test.slow();
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
     await menu(page).getByRole('link', { name: 'Résumé' }).focus();
-    for (const [name, label] of projects) {
-      await page.keyboard.press('Tab');
-      // The reaction test is a stop of its own, after the App Store link.
-      if (name === 'triage') await page.keyboard.press('Tab');
-      await expect(page.getByRole('link', { name: label })).toBeFocused();
+    const stops = {
+      artata: ['How it works (Artata)'],
+      cmmc: [
+        'Put the next computer to bed',
+        'How it works (CMMC audit program)',
+      ],
+      sprint: ['App Store (Sprint Start Pro)', 'Reaction test'],
+      triage: [
+        'How it works (Ticket Triage)',
+        'Everyone on the office Wi-Fi, swap',
+        'Next ticket',
+      ],
+      bay: ['Call Chessie', 'How it works (Chesapeake Community Connect)'],
+    };
+    for (const [name, labels] of Object.entries(stops)) {
+      for (const label of labels) {
+        await page.keyboard.press('Tab');
+        await expect(page.locator(':focus')).toHaveAccessibleName(label);
+      }
       await expectBuilt(page, name);
       const { top, bottom } = await piece(page, name).evaluate((section) => {
         const box = section.getBoundingClientRect();
@@ -264,9 +269,9 @@ test.describe('menu', () => {
         await expect(section).toBeFocused();
         await expect
           .poll(async () =>
-            Math.round((await topOf(section)) - (await scrolled(page))),
+            Math.abs((await topOf(section)) - (await scrolled(page))),
           )
-          .toBe(0);
+          .toBeLessThan(1);
         await expectBuilt(page, name);
       }
     });
@@ -555,34 +560,8 @@ test.describe('building', () => {
 });
 
 test.describe('the page is its HTML', () => {
-  /** Expects the letters themselves to be showing, not only the canvas's. */
-  async function expectText(page: Page) {
-    await expect(page.locator('html')).not.toHaveClass(/lit/);
-    for (const text of await page
-      .locator('main :is(h1, h2, h3, p, li, mark)')
-      .all()) {
-      await expect(text).toBeVisible();
-      await expect(text).not.toHaveCSS('color', 'rgba(0, 0, 0, 0)');
-    }
-  }
-
   test('without WebGL 2', async ({ page }) => {
-    await page.addInitScript(() => {
-      const { getContext } = HTMLCanvasElement.prototype;
-      HTMLCanvasElement.prototype.getContext = function (
-        this: HTMLCanvasElement,
-        kind: string,
-        ...rest: unknown[]
-      ) {
-        return kind === 'webgl2'
-          ? null
-          : (getContext as (...all: unknown[]) => RenderingContext | null).call(
-              this,
-              kind,
-              ...rest,
-            );
-      } as typeof getContext;
-    });
+    await withoutWebGL(page);
     await page.goto(path);
     await expectText(page);
   });

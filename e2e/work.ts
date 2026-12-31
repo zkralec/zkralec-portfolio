@@ -6,6 +6,8 @@ interface CaseStudy {
   order: number;
   /** `repos` from the frontmatter: public "owner/name" refs or private labels. */
   repos: string[];
+  /** It has a short version, and with that a page of its own in the light's style. */
+  short: boolean;
 }
 
 const folder = 'src/content/work';
@@ -18,7 +20,12 @@ function read(file: string): CaseStudy {
   const block = /^repos:\n((?:\s+- .+\n?)*)/m.exec(frontmatter)?.[1] ?? '';
   const repos = [...block.matchAll(/- (.+)/g)].map(([, ref]) => ref.trim());
   if (!Number.isFinite(order)) throw new Error(`${file} has no order`);
-  return { slug: file.replace(/\.mdx$/, ''), order, repos };
+  return {
+    slug: file.replace(/\.mdx$/, ''),
+    order,
+    repos,
+    short: /^short:/m.test(frontmatter),
+  };
 }
 
 export const caseStudyData: CaseStudy[] = readdirSync(folder)

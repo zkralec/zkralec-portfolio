@@ -4,11 +4,14 @@ import { expect, test, type Page, type Response } from '@playwright/test';
 import { formatCount, statsFor, type StatsDataset } from '../src/lib/work';
 import { caseStudies, caseStudyData } from './work';
 
-// The case studies under /work/ and the home-page cards that lead to them.
+// The case studies under /work/ and the home-page cards that lead to them. Those in the light's style have their
+// own tests, such as cmmc.spec.ts.
 
 const dataset = JSON.parse(
   readFileSync('src/data/commits.json', 'utf8'),
 ) as StatsDataset;
+
+const plain = caseStudyData.filter(({ short }) => !short);
 
 const sections = [
   'Problem and constraints',
@@ -47,7 +50,7 @@ test('the home cards lead to the case studies, in order', async ({ page }) => {
   }
 });
 
-for (const { slug, repos } of caseStudyData) {
+for (const { slug, repos } of plain) {
   test.describe(`/work/${slug}/`, () => {
     test('has one title and the sections in order', async ({ page }) => {
       await page.goto(`/work/${slug}/`);
@@ -121,7 +124,7 @@ test('case studies show the content without JavaScript', async ({
 }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();
-  for (const slug of caseStudies) {
+  for (const { slug } of plain) {
     await page.goto(`/work/${slug}/`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(
@@ -141,7 +144,7 @@ test('case studies load no script files, and home only its hero’s', async ({
   page.on('response', (response) => {
     if (response.request().resourceType() === 'script') scripts.push(response);
   });
-  for (const slug of caseStudies) {
+  for (const { slug } of plain) {
     await page.goto(`/work/${slug}/`);
     await page.waitForLoadState('networkidle');
     expect(
@@ -192,7 +195,8 @@ test('a case study links home, to its neighbors and off the site safely', async 
   page,
   request,
 }) => {
-  for (const [i, slug] of caseStudies.entries()) {
+  for (const { slug } of plain) {
+    const i = caseStudies.indexOf(slug);
     await page.goto(`/work/${slug}/`);
     const nav = page.getByRole('navigation', { name: 'Primary' });
     const hrefs = await nav
