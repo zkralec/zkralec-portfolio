@@ -203,7 +203,10 @@ async function start(
       y: from.y + (first.y - from.y) * part,
     };
   }
-  /** Where the light is when there's nothing to build. Once the page holds still, never on text. */
+  /**
+   * Where the light is when there's nothing to build. Once the page holds still, never on text, and with reduced
+   * motion not before that either, so it doesn't move once more after the page has.
+   */
   function idle(): Place {
     const led = active.state === 'built' && active.lead?.();
     if (led) return within(led);
@@ -212,7 +215,7 @@ async function start(
       14,
       26,
     );
-    if (pace > 60) return goal;
+    if (pace > 60 && !still.matches) return goal;
     const written = known().flatMap((item) =>
       writtenIn(item).flatMap(({ lines }) => lines),
     );
