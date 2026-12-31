@@ -24,7 +24,7 @@ npm run check      # astro check (types and content schemas), ESLint, Prettier
 npm run test:e2e   # Playwright against the production build
 ```
 
-The first run of `test:e2e` needs a browser: `npx playwright install chromium`. The end-to-end tests cover section navigation, page metadata, the resume PDF and image URLs, the Request Resume fallback, contact links, the hero and its fallbacks, the pages without JavaScript, the reveal motion, and the native-scroll rule. They also use `/lab/light` and the CMMC page by mouse, touch and keyboard. States the real content never renders, such as the resume fallback, are test-only pages in `e2e/fixtures/`; only the Playwright build routes them (`E2E_FIXTURES=1`).
+The first run of `test:e2e` needs a browser: `npx playwright install chromium`. The end-to-end tests cover section navigation, page metadata, the resume PDF and image URLs, the Request Resume fallback, contact links, the hero and its fallbacks, the pages without JavaScript, the reveal motion, and the native-scroll rule. They also use `/lab/light` and the four project pages by mouse, touch and keyboard. States the real content never renders, such as the resume fallback, are test-only pages in `e2e/fixtures/`; only the Playwright build routes them (`E2E_FIXTURES=1`).
 
 Scrolling stays native: no smooth-scroll libraries, scroll pinning, scroll-snap, wheel listeners, or non-passive touchmove listeners. ESLint rejects them in `src/`, and the end-to-end tests check the built page: no snapping or wheel interception, and the wheel, PageDown, Space, and a touch swipe all scroll it down.
 
@@ -39,7 +39,7 @@ npm run poster -- eye    # draw the home hero's still image from it
 
 ## The tower's still image
 
-`/lab/light` and `/work/cmmc-audit/` are ordinary HTML that a light draws again on a canvas. The CMMC tower is only on the canvas, so there's a picture of it for browsers without JavaScript or WebGL 2, and for the moment before the canvas is ready. It's in git. If the tower changes, shoot it again while `npm run dev` is running:
+`/lab/light` and the project pages in `/work/` are ordinary HTML with a canvas behind it, where a light builds the titles and pictures. The CMMC tower is only on the canvas, so there's a picture of it for browsers without JavaScript or WebGL 2, and for the moment before the canvas is ready. It's in git. If the tower changes, shoot it again while `npm run dev` is running:
 
 ```sh
 npm run still
@@ -93,7 +93,15 @@ They're all in `public/images/`. To replace one, save the new picture over it un
 | CMMC             | `cmmc-*.png`, below                                                                     |
 | Sprint Start Pro | `sprint-start-*.png`                                                                    |
 
-A project's page can open with a short version: `short` in its file in `src/content/work/`. That has two or three of the project's screenshots, with a line about each and the part to show, as `[left, top, width, height]` in the original's own pixels. `crop` is for wide screens. `small` is for phones, where small text is only readable if there's little else in the picture. The build cuts them out, and the light gives them their color.
+A project's page opens with a short version of about 300 words: `short` in its file in `src/content/work/`. The full story under it is the file's body.
+
+`short` also says which pictures the page shows. Under `pictures` are the ones a project made itself, as Artata's, which keep their own colors. Under `shots` are screenshots, which get the project's color. Every place in one is `[left, top, width, height]` in the original's own pixels:
+
+- `crop` is the part that shows on wide screens.
+- `small` is for phones, where small text is only readable if there's little else in the picture. Its `parts` go one under the other in a picture as wide as `width`, and a long line of text wraps.
+- `spots` are the two or three things the light points out, each with a short `caption` and where it is (`at`).
+
+The build cuts the pictures out. If a new screenshot has another size or layout, its places need setting again.
 
 ## CMMC screenshots
 

@@ -158,7 +158,7 @@ export const pairs: Pair[] = [
   pair(
     '--color-light-quiet',
     '--color-light-void',
-    'Captions and labels in a full story',
+    'Labels in a full story, and “Pause motion”',
   ),
   pair('--color-light-artata', '--color-light-void', 'Artata’s text'),
   pair('--color-light-triage', '--color-light-void', 'Ticket Triage’s text'),
