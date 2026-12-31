@@ -1,0 +1,47 @@
+---
+/**
+ * A page that one point of light draws: near-black, with the menu, and a canvas behind the page's own HTML.
+ * Where the canvas (src/scripts/light) draws letters, the HTML's turn transparent. Without JavaScript or
+ * WebGL 2 the HTML shows.
+ */
+import Menu from '../components/light/Menu.astro';
+import { readTokens } from '../lib/color';
+import '../styles/light.css';
+import tokensCss from '../styles/tokens.css?raw';
+import BaseLayout from './BaseLayout.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  noindex?: boolean;
+  /** The light builds the top of the page, so nothing of it shows before. */
+  dark?: boolean;
+  /** The home page's address, on every other page. */
+  home?: string;
+}
+
+const { title, description, noindex, dark = false, home } = Astro.props;
+---
+
+<BaseLayout
+  title={title}
+  description={description}
+  themeColor={readTokens(tokensCss)['--color-light-void']}
+  noindex={noindex}
+>
+  {dark && <script is:inline slot="head">
+    // Before the first paint: hide the HTML letters the canvas is about to draw. The script takes this
+    // back if WebGL 2 isn't there, and so does the timer if the script never arrives.
+    if (window.WebGL2RenderingContext) {
+      document.documentElement.classList.add('lit');
+      setTimeout(function () {
+        if (!document.documentElement.dataset.light)
+          document.documentElement.classList.remove('lit');
+      }, 4000);
+    }
+  </script>}
+  <slot name="head" slot="head" />
+  <canvas class="light-canvas" data-light-canvas aria-hidden="true"></canvas>
+  <Menu home={home} />
+  <slot />
+</BaseLayout>

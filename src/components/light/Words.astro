@@ -1,0 +1,43 @@
+---
+/** What the page says about a project: its name, one sentence, one line of proof and one link. */
+import Arrow from '../ui/Arrow.astro';
+
+interface Props {
+  /** The heading's id, which names the section. The sentence's is the same with "-line". */
+  id: string;
+  title: string;
+  line?: string;
+  proof?: string;
+  link: { label: string; href: string };
+}
+
+const { id, title, line, proof, link } = Astro.props;
+if (!line || !proof) throw new Error(`"${title}" needs a line and a proof`);
+const outside = link.href.startsWith('https:');
+// Where there's room each sentence of it gets a line.
+const sentences = proof.split(/(?<=\.) /);
+---
+
+<div class="words" data-ink="words">
+  <h2 id={id}>{title}</h2>
+  <p class="line" id={`${id}-line`}>
+    {line}
+  </p>
+  <p class="proof">
+    {sentences.map((each) => (
+      <>
+        <span>{each}</span>{' '}
+      </>
+    ))}
+  </p>
+  <p class="how">
+    <a
+      href={link.href}
+      target={outside ? '_blank' : undefined}
+      rel={outside ? 'noreferrer' : undefined}
+    >
+      {link.label} <span class="sr-only">({title})</span>
+      {outside && <Arrow direction="up-right" />}
+    </a>
+  </p>
+</div>

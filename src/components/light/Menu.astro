@@ -1,0 +1,43 @@
+---
+/**
+ * The menu at the top right: plain links that work without JavaScript. On the home page they go down the page.
+ * A project's own page passes `home`, and starts with a link back there.
+ */
+import { getProfile } from '../../lib/content';
+import Arrow from '../ui/Arrow.astro';
+
+interface Props {
+  home?: string;
+}
+
+const { home = '' } = Astro.props;
+const { resume } = await getProfile();
+const sections = ['Work', 'Experience', 'Contact'];
+---
+
+<header class="menu">
+  <nav aria-label="Primary">
+    <ul>
+      {home && (
+        <li>
+          <a href={home}>Zack Kralec</a>
+        </li>
+      )}
+      {sections.map((section) => (
+        <li>
+          <a href={`${home}#${section.toLowerCase()}`}>{section}</a>
+        </li>
+      ))}
+      <li>
+        {resume.href ? (
+          <a href={resume.href} download="Zachary-Kralec-Resume.pdf">
+            Résumé
+            <Arrow direction="down" />
+          </a>
+        ) : (
+          <a href={resume.requestHref}>Résumé</a>
+        )}
+      </li>
+    </ul>
+  </nav>
+</header>

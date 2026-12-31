@@ -28,9 +28,9 @@ void direct(
     return [
       name,
       createArtata(renderer),
-      createTriage(renderer),
-      createSprint(renderer, stage),
       createCmmc(renderer),
+      createSprint(renderer, stage),
+      createTriage(renderer),
       createBay(renderer),
       piece(renderer, 'experience', [block('experience', 'all', 0.8)]),
       piece(renderer, 'more', [block('more', 'all', 0.7)]),

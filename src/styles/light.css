@@ -29,11 +29,14 @@ html {
 }
 .menu ul {
   display: flex;
-  gap: var(--spacing-5);
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: var(--spacing-5);
 }
 .menu a {
   display: inline-flex;
   align-items: center;
+  gap: 0.3em;
   min-height: var(--target-min);
   color: var(--ink);
   font-size: var(--text-control);
@@ -102,6 +105,14 @@ html:not(.lit) .menu a:hover {
   margin-top: var(--spacing-4);
   font-size: clamp(1.25rem, 1.05rem + 0.85vw, 1.875rem);
   line-height: 1.35;
+  text-wrap: balance;
+}
+/* One plain line of proof, under the sentence it backs up. */
+.proof {
+  max-width: 27em;
+  margin-top: var(--spacing-4);
+  font-size: var(--text-body);
+  line-height: 1.5;
   text-wrap: balance;
 }
 .how {
@@ -338,11 +349,16 @@ html:not(.lit) .menu a:hover {
   }
   .piece-artata .words {
     position: relative;
-    width: 21rem;
     padding-bottom: 6svh;
   }
   .piece-artata .words .line {
-    max-width: none;
+    max-width: 21rem;
+  }
+  .proof {
+    max-width: 30em;
+  }
+  .proof span {
+    display: inline-block;
   }
   .lily {
     position: absolute;

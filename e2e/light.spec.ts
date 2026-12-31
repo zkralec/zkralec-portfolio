@@ -7,9 +7,9 @@ const path = '/lab/light/';
 const pieces = [
   'name',
   'artata',
-  'triage',
-  'sprint',
   'cmmc',
+  'sprint',
+  'triage',
   'bay',
   'experience',
   'more',
@@ -19,20 +19,30 @@ const github = 'https://github.com/zkralec';
 /** Each project's one link: to its case study, or to the App Store. */
 const projects = [
   ['artata', 'How it works (Artata)', '/work/artata/'],
-  ['triage', 'How it works (Ticket Triage)', '/work/ticket-triage/'],
+  ['cmmc', 'How it works (CMMC audit program)', '/work/cmmc-audit/'],
   [
     'sprint',
     'App Store (Sprint Start Pro)',
     'https://apps.apple.com/us/app/sprint-start-pro/id6760863199',
   ],
-  ['cmmc', 'How it works (CMMC audit program)', '/work/cmmc-audit/'],
+  ['triage', 'How it works (Ticket Triage)', '/work/ticket-triage/'],
   [
     'bay',
     'How it works (Chesapeake Community Connect)',
     '/work/chesapeake-community-connect/',
   ],
 ] as const;
-/** The menu: each link's section, and the piece that starts there. */
+/** The one plain line of proof under each. */
+const proofs = {
+  artata:
+    'Built with TypeScript, three.js and coding agents. 250,000 particles at 60 frames a second.',
+  cmmc: 'Built it alone with Python, Power Apps and Power Automate. Replaced 20+ hours of manual review.',
+  sprint: 'Built with Swift. On the App Store.',
+  triage:
+    'Built alone for Atlassian Codegeist 2026, with JavaScript and Forge.',
+  bay: 'Capstone team project. Tested with Python, pytest and Selenium.',
+};
+/** The menu's links down the page: each one's section, and the piece that starts there. */
 const menuLinks = [
   ['Work', 'work', 'artata'],
   ['Experience', 'experience', 'experience'],
@@ -77,6 +87,26 @@ test.describe('links', () => {
       await expect(link).toHaveAttribute('href', href);
       if (href.startsWith('/'))
         expect((await request.get(href)).status(), href).toBe(200);
+    }
+  });
+
+  test('under the name and each project is one plain sentence, and proof under those', async ({
+    page,
+  }) => {
+    await page.goto(path);
+    await expect(piece(page, 'name').locator('p')).toHaveText(
+      'I make useful software that’s fun to use.',
+    );
+    for (const [name, proof] of Object.entries(proofs)) {
+      const line = piece(page, name).locator('.proof');
+      await expect(line).toHaveText(proof);
+      const size = (text: Locator) =>
+        text.evaluate((element) =>
+          parseFloat(getComputedStyle(element).fontSize),
+        );
+      expect(await size(line), name).toBeLessThan(
+        await size(piece(page, name).locator('.line')),
+      );
     }
   });
 
@@ -197,11 +227,11 @@ test.describe('links', () => {
     test.slow();
     await page.setViewportSize({ width: 1440, height: 900 });
     await open(page);
-    await menu(page).getByRole('link', { name: 'Contact' }).focus();
+    await menu(page).getByRole('link', { name: 'Résumé' }).focus();
     for (const [name, label] of projects) {
       await page.keyboard.press('Tab');
       // The reaction test is a stop of its own, after the App Store link.
-      if (name === 'cmmc') await page.keyboard.press('Tab');
+      if (name === 'triage') await page.keyboard.press('Tab');
       await expect(page.getByRole('link', { name: label })).toBeFocused();
       await expectBuilt(page, name);
       const { top, bottom } = await piece(page, name).evaluate((section) => {
@@ -222,9 +252,10 @@ test.describe('menu', () => {
       test.slow();
       await page.setViewportSize({ width, height: 844 });
       await open(page);
-      await expect(menu(page).getByRole('link')).toHaveText(
-        menuLinks.map(([label]) => label),
-      );
+      await expect(menu(page).getByRole('link')).toHaveText([
+        ...menuLinks.map(([label]) => label),
+        'Résumé',
+      ]);
       for (const [label, id, name] of menuLinks) {
         await jump(page, 0);
         await menu(page).getByRole('link', { name: label }).click();
@@ -238,6 +269,30 @@ test.describe('menu', () => {
           .toBe(0);
         await expectBuilt(page, name);
       }
+    });
+  }
+
+  for (const width of [390, 1440]) {
+    test(`the last link downloads the résumé, at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await open(page);
+      const resume = menu(page).getByRole('link', { name: 'Résumé' });
+      await expect(resume).toBeInViewport({ ratio: 1 });
+      // All on one line.
+      const tops = await menu(page)
+        .getByRole('link')
+        .evaluateAll((links) =>
+          links.map((link) => link.getBoundingClientRect().top),
+        );
+      expect(new Set(tops).size).toBe(1);
+      const [file] = await Promise.all([
+        page.waitForEvent('download'),
+        resume.click(),
+      ]);
+      expect(file.suggestedFilename()).toBe('Zachary-Kralec-Resume.pdf');
+      expect(new URL(file.url()).pathname).toBe('/Zachary-Kralec-Resume.pdf');
     });
   }
 
@@ -557,9 +612,9 @@ test.describe('the page is its HTML', () => {
       );
       await expect(page.getByRole('heading', { level: 2 })).toHaveText([
         'Artata',
-        'Ticket Triage',
-        'Sprint Start Pro',
         'CMMC audit program',
+        'Sprint Start Pro',
+        'Ticket Triage',
         'Chesapeake Community Connect',
         'Experience',
         'More work',

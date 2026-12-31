@@ -153,6 +153,9 @@ const work = defineCollection({
     context: text,
     /** One sentence: what came out of it. The page's lead and the home card's text. */
     outcome: text,
+    /** What /lab/light says about it, in one sentence, and one plain line of proof under that. */
+    line: text,
+    proof: text,
     /** A few words for the facts list; the body's "My role" section says the rest. */
     role: text,
     /** For work without repos in the dataset. Repo-backed work takes its dates from commits. */
@@ -188,6 +191,9 @@ const otherWork = defineCollection({
     status: text,
     /** One plain sentence. */
     description: text,
+    /** The same two lines as a case study's, for a project /lab/light shows. */
+    line: text.optional(),
+    proof: text.optional(),
     tech: z.array(text),
     period: period.optional(),
     repos,

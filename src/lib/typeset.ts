@@ -16,6 +16,7 @@ const unbreakable = [
   'Entra ID',
   'Windows 11',
   'Security+ CE',
+  'Codegeist 2026',
 ];
 const unbreakablePattern = new RegExp(
   unbreakable.map((name) => name.replace(/[+]/g, '\\+')).join('|'),

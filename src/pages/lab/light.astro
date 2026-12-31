@@ -6,13 +6,16 @@
  * All text here is ordinary HTML. When the canvas (src/scripts/light/main.ts) runs it draws the same
  * letters in the same places and the HTML turns transparent; without JavaScript or WebGL 2 the HTML shows.
  */
+import Words from '../../components/light/Words.astro';
 import Arrow from '../../components/ui/Arrow.astro';
-import BaseLayout from '../../layouts/BaseLayout.astro';
+import LightLayout from '../../layouts/LightLayout.astro';
 import { bay } from '../../lib/bay';
-import { readTokens } from '../../lib/color';
-import { getExperience, getOtherWork, getProfile } from '../../lib/content';
-import '../../styles/light.css';
-import tokensCss from '../../styles/tokens.css?raw';
+import {
+  getExperience,
+  getOtherWork,
+  getProfile,
+  getWork,
+} from '../../lib/content';
 
 const { contactLinks, resume } = await getProfile();
 const contact = (label: string) => {
@@ -40,19 +43,32 @@ for (const { company, role, start, end } of await getExperience()) {
 const years = ({ from, to }: (typeof jobs)[number]) =>
   !to ? `From ${from}` : from === to ? from : `${from}–${to}`;
 
+const studies = await getWork();
+/** What a project with a page of its own says here. */
+const study = (slug: string) => {
+  const entry = studies.find(({ id }) => id === slug);
+  if (!entry) throw new Error(`src/content/work has no "${slug}"`);
+  const { title, line, proof } = entry.data;
+  const link = { label: 'How it works', href: `/work/${slug}/` };
+  return { title, line, proof, link };
+};
 const otherWork = await getOtherWork();
-const work = (title: string, label: string) => {
+const other = (title: string) => {
   const entry = otherWork.find((each) => each.title === title);
   if (!entry) throw new Error(`other-work.yaml has no "${title}"`);
-  return { title, href: entry.links.find((l) => l.label === label)?.href };
+  return entry;
 };
-const appStore = work('Sprint Start Pro', 'App Store');
+const sprint = other('Sprint Start Pro');
+const [appStore] = sprint.links.filter(({ label }) => label === 'App Store');
 const more = [
   'Knowledge Base Review Automation',
   'Infrastructure & Endpoint Automation',
   'personal-dot',
   'AI Interview Simulator',
-].map((title) => work(title, 'Repository'));
+].map((title) => ({
+  title,
+  href: other(title).links.find(({ label }) => label === 'Repository')?.href,
+}));
 
 // The README's conflicting ticket with its follow-up sentence added. src/frontend/issue-triage.js in
 // zkralec/ticket-triage, run on these three sentences with the summary "VPN disconnects every ten minutes",
@@ -68,46 +84,19 @@ const ticket = {
 };
 ---
 
-<BaseLayout
+<LightLayout
   title="One light | Lab | Zack Kralec"
   description="One point of light builds the whole page, row by row."
-  themeColor={readTokens(tokensCss)['--color-light-void']}
   noindex
+  dark
 >
-  <script is:inline slot="head">
-    // Before the first paint: hide the HTML letters the canvas is about to draw. The script takes this
-    // back if WebGL 2 isn't there, and so does the timer if the script never arrives.
-    if (window.WebGL2RenderingContext) {
-      document.documentElement.classList.add('lit');
-      setTimeout(function () {
-        if (!document.documentElement.dataset.light)
-          document.documentElement.classList.remove('lit');
-      }, 4000);
-    }
-  </script>
-  <canvas class="light-canvas" data-light-canvas aria-hidden="true"></canvas>
-  <header class="menu">
-    <nav aria-label="Primary">
-      <ul>
-        <li>
-          <a href="#work">Work</a>
-        </li>
-        <li>
-          <a href="#experience">Experience</a>
-        </li>
-        <li>
-          <a href="#contact">Contact</a>
-        </li>
-      </ul>
-    </nav>
-  </header>
   <main id="main-content" class="light" tabindex="-1">
     <section class="piece piece-name" data-piece="name">
       <h1 data-ink="title">
         <span>Zack</span> <span>Kralec</span>
       </h1>
       <p class="line" data-ink="line">
-        I build software.
+        I make useful software that’s fun to use.
       </p>
     </section>
 
@@ -119,17 +108,29 @@ const ticket = {
       tabindex="-1"
     >
       <div class="lily" data-lily aria-hidden="true"></div>
-      <div class="words" data-ink="words">
-        <h2 id="artata">Artata</h2>
-        <p class="line">
-          Give it a spreadsheet and every row becomes one glowing particle.
-        </p>
-        <p class="how">
-          <a href="/work/artata/">
-            How it works <span class="sr-only">(Artata)</span>
-          </a>
-        </p>
-      </div>
+      <Words id="artata" {...study('artata')} />
+    </section>
+
+    <section class="piece piece-cmmc" data-piece="cmmc" aria-labelledby="cmmc">
+      <div class="fleet" data-fleet aria-hidden="true"></div>
+      <Words id="cmmc" {...study('cmmc-audit')} />
+    </section>
+
+    <section
+      class="piece piece-sprint"
+      data-piece="sprint"
+      aria-labelledby="sprint"
+    >
+      <Words id="sprint" {...sprint} link={appStore} />
+      <button
+        type="button"
+        class="track"
+        id="sprint-track"
+        data-track
+        aria-label="Reaction test"
+        aria-describedby="sprint-line"
+      ></button>
+      <output class="time" data-ink="time" for="sprint-track"></output>
     </section>
 
     <section
@@ -137,18 +138,7 @@ const ticket = {
       data-piece="triage"
       aria-labelledby="triage"
     >
-      <div class="words" data-ink="words">
-        <h2 id="triage">Ticket Triage</h2>
-        <p class="line">
-          It reads a support ticket and shows the sentence that decided who gets
-          it.
-        </p>
-        <p class="how">
-          <a href="/work/ticket-triage/">
-            How it works <span class="sr-only">(Ticket Triage)</span>
-          </a>
-        </p>
-      </div>
+      <Words id="triage" {...study('ticket-triage')} />
       <div class="ticket" data-ticket>
         <p data-ink="first">{ticket.before[0]}</p>
         <p data-ink="second">{ticket.before[1]}</p>
@@ -160,49 +150,6 @@ const ticket = {
         <span class="sr-only">That goes to </span>
         {ticket.team}
       </p>
-    </section>
-
-    <section
-      class="piece piece-sprint"
-      data-piece="sprint"
-      aria-labelledby="sprint"
-    >
-      <div class="words" data-ink="words">
-        <h2 id="sprint">Sprint Start Pro</h2>
-        <p class="line" id="sprint-how">
-          Hold, wait for the flash, let go.
-        </p>
-        <p class="how">
-          <a href={appStore.href} target="_blank" rel="noreferrer">
-            App Store <span class="sr-only">(Sprint Start Pro)</span>
-            <Arrow direction="up-right" />
-          </a>
-        </p>
-      </div>
-      <button
-        type="button"
-        class="track"
-        id="sprint-track"
-        data-track
-        aria-label="Reaction test"
-        aria-describedby="sprint-how"
-      ></button>
-      <output class="time" data-ink="time" for="sprint-track"></output>
-    </section>
-
-    <section class="piece piece-cmmc" data-piece="cmmc" aria-labelledby="cmmc">
-      <div class="fleet" data-fleet aria-hidden="true"></div>
-      <div class="words" data-ink="words">
-        <h2 id="cmmc">CMMC audit program</h2>
-        <p class="line">
-          It checks 100+ computers in about 10 minutes of work a day.
-        </p>
-        <p class="how">
-          <a href="/work/cmmc-audit/">
-            How it works <span class="sr-only">(CMMC audit program)</span>
-          </a>
-        </p>
-      </div>
     </section>
 
     <section class="piece piece-bay" data-piece="bay" aria-labelledby="bay">
@@ -257,18 +204,7 @@ const ticket = {
           mask="url(#bay-ocean)"
         ></path>
       </svg>
-      <div class="words" data-ink="words">
-        <h2 id="bay">Chesapeake Community Connect</h2>
-        <p class="line">
-          A story map of the Bay. I led QA and automated its tests.
-        </p>
-        <p class="how">
-          <a href="/work/chesapeake-community-connect/">
-            How it works
-            <span class="sr-only">(Chesapeake Community Connect)</span>
-          </a>
-        </p>
-      </div>
+      <Words id="bay" {...study('chesapeake-community-connect')} />
     </section>
 
     <section
@@ -353,7 +289,7 @@ const ticket = {
       </div>
     </section>
   </main>
-</BaseLayout>
+</LightLayout>
 
 <script>
   import '../../scripts/light/main';

@@ -37,6 +37,8 @@
   title: Sprint Start Pro
   status: Released on the App Store
   description: An iPhone app for sprinters that plays a race start with realistic cues, times the reaction, catches false starts and sets a daily challenge.
+  line: Hold, wait for the flash, let go.
+  proof: Built with Swift. On the App Store.
   tech:
     - Swift
     - SwiftUI
