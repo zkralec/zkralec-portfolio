@@ -3,20 +3,13 @@
  * The office tower of the CMMC audit program, which the light builds and then checks (src/scripts/light/cmmc).
  * The button is as big as the tower. Someone with a keyboard puts one computer to bed with every press.
  *
- * There's a picture of it too (`npm run still`), for when there's no canvas. At the top of its own page it's
- * also the first thing to paint, until the canvas has the tower.
+ * There's a picture of it too (`npm run still`), for when there's no canvas.
  */
 import phone from '../../assets/light/tower-phone.avif';
 import phoneWebp from '../../assets/light/tower-phone.webp';
 import wide from '../../assets/light/tower-wide.avif';
 import wideWebp from '../../assets/light/tower-wide.webp';
 
-interface Props {
-  /** It's at the top of the page. */
-  first?: boolean;
-}
-
-const { first = false } = Astro.props;
 /** Where it stands beside its words: the same as in light.css. */
 const beside = '(min-width: 48rem) and (min-aspect-ratio: 5 / 4)';
 ---
@@ -39,9 +32,8 @@ const beside = '(min-width: 48rem) and (min-aspect-ratio: 5 / 4)';
       width={phone.width}
       height={phone.height}
       alt=""
-      loading={first ? 'eager' : 'lazy'}
-      fetchpriority={first ? 'high' : undefined}
-      decoding={first ? 'sync' : 'async'}
+      loading="lazy"
+      decoding="async"
     />
   </picture>
 </div>

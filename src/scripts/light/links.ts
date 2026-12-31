@@ -1,5 +1,5 @@
 /** The light underlines the link someone points at or tabs to, and one it rests under. */
-import { inkOf, type Anchor } from './ink';
+import { layoutOf, type Anchor } from './ink';
 import { light, steer } from './light';
 import type { Piece } from './piece';
 import type { Place } from './rest';
@@ -9,7 +9,11 @@ export function createLinks(
   menu: HTMLElement | undefined,
   cast: () => Piece[],
 ) {
-  const places = new Map<Element, { anchor: Anchor; piece?: Piece }>();
+  /** Where each is, whose it is, and whether it's on the page from the start. */
+  const places = new Map<
+    Element,
+    { anchor: Anchor; piece?: Piece; plain: boolean }
+  >();
   let pointed: Element | null = null;
   let focused: Element | null = null;
   const linked = document.querySelectorAll<HTMLElement>(
@@ -44,14 +48,17 @@ export function createLinks(
     for (const element of [pointed, focused]) {
       const place = element && places.get(element);
       if (!place) continue;
-      const { anchor, piece } = place;
-      if (shows(anchor) && (!piece || piece.state === 'built')) return anchor;
+      const { anchor, piece, plain } = place;
+      if (shows(anchor) && (plain || piece?.state === 'built')) return anchor;
     }
     const under = active.state === 'built' && active.under?.();
     return under && shows(under) ? under : null;
   }
+  /** Whether the light is under it, for a link that the page underlines by itself until then (light.css). */
+  const lit = (is: boolean) => link?.element.toggleAttribute('data-lit', is);
   function turnTo(next: Anchor | null) {
     if (next === link) return;
+    lit(false);
     link = next;
     there = false;
     if (!next) return;
@@ -71,8 +78,8 @@ export function createLinks(
     /** Finds the menu's links, and gives every other one the room of its whole piece. */
     measure() {
       places.clear();
-      for (const anchor of (menu && inkOf(menu, 1)?.links) ?? [])
-        places.set(anchor.element, { anchor });
+      for (const anchor of (menu && layoutOf(menu)?.links) ?? [])
+        places.set(anchor.element, { anchor, plain: true });
       const rooms = cast().flatMap(({ element }) => {
         const { top, bottom } = element.getBoundingClientRect();
         // One that goes on for longer than the screen can't be brought there whole.
@@ -93,9 +100,12 @@ export function createLinks(
     know(piece: Piece) {
       for (const [element, place] of places)
         if (place.piece === piece) places.delete(element);
-      for (const { letters } of piece.blocks)
-        for (const anchor of letters?.ink.links ?? [])
-          places.set(anchor.element, { anchor, piece });
+      const know = (links: Anchor[] | undefined, plain: boolean) => {
+        for (const anchor of links ?? [])
+          places.set(anchor.element, { anchor, piece, plain });
+      };
+      for (const { letters } of piece.blocks) know(letters?.ink.links, false);
+      for (const { links } of piece.texts) know(links, true);
     },
     /** Moves the light when there's nothing to build: under a link, or else to its resting place. */
     roam(active: Piece, spare: Place, dt: number) {
@@ -104,6 +114,7 @@ export function createLinks(
       else if (there) steer({ x: to, y: link.y }, dt, 1.9);
       else if (steer({ x: from, y: link.y }, dt, 1.5) < 7) {
         there = true;
+        lit(true);
         tail.x = from;
         tail.y = light.y = link.y;
         tail.out = true;
@@ -117,6 +128,7 @@ export function createLinks(
     },
     /** The light has work to do, so it's a point again. */
     leave(dt: number) {
+      lit(false);
       link = null;
       there = false;
       if (!tail.out) return;
@@ -128,6 +140,7 @@ export function createLinks(
     /** The same as roaming with reduced motion: it's there at once. */
     jump(active: Piece, spare: Place) {
       turnTo(wanted(active));
+      lit(true);
       tail.out = there = link !== null;
       if (link) Object.assign(tail, { x: link.left + 2, y: link.y });
       const { x, y } = link ? { x: link.right - 2, y: link.y } : spare;

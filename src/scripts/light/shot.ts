@@ -7,16 +7,7 @@ import { CURVE, FLOOR, GRAY, KNEE, LEFT } from '../../lib/lit';
 import type { Stage } from './director';
 import { build, light, type Build, type Script } from './light';
 import { plan } from './path';
-import {
-  block,
-  does,
-  extentOf,
-  find,
-  piece,
-  show,
-  wipe,
-  type Frame,
-} from './piece';
+import { does, extentOf, find, piece, show, wipe, type Frame } from './piece';
 import { BOX_VERTEX, flat, UNEASE, type Renderer } from './render';
 import type { Box, Place } from './rest';
 import { view } from './view';
@@ -91,8 +82,7 @@ const shaders = new WeakMap<Renderer, ReturnType<Renderer['program']>>();
 
 export function createShot(renderer: Renderer, stage: Stage, name: string) {
   const { gl } = renderer;
-  const words = block(name, 'words', 0.36);
-  const made = piece(renderer, name, [words]);
+  const made = piece(renderer, name, []);
   const plain = { ...made };
   const frame = find(`[data-piece='${name}'] [data-shot]`);
   const image = find<HTMLImageElement>(`[data-piece='${name}'] img`);
@@ -175,7 +165,7 @@ export function createShot(renderer: Renderer, stage: Stage, name: string) {
     });
 
   return Object.assign(made, {
-    extent: () => extentOf([words.plan, laid.plan]),
+    extent: () => extentOf([laid.plan]),
     ready: () => texture !== null || missing,
     asks: () => over,
     measure() {

@@ -12,7 +12,7 @@ import {
   type Script,
 } from './light';
 import { createLinks } from './links';
-import { colorOf, type Frame, type Piece } from './piece';
+import { colorOf, writtenIn, type Frame, type Piece } from './piece';
 import { followPointer, pointer, watchPointer } from './pointer';
 import { createRenderer, type Color, type Renderer } from './render';
 import { clearOf, type Place } from './rest';
@@ -56,12 +56,14 @@ export async function direct(cast: Cast, page: Page = {}) {
 }
 
 /** The fonts a piece's text is in. */
-function fontsOf({ blocks }: Piece) {
-  return blocks.flatMap(({ element }) =>
-    [element, ...element.querySelectorAll('*')].map((each) => {
-      const { fontWeight, fontFamily } = getComputedStyle(each);
-      return `${fontWeight} 40px ${fontFamily}`;
-    }),
+function fontsOf({ element: whole, blocks }: Piece) {
+  const plain = whole.querySelectorAll<HTMLElement>('[data-text]');
+  return [...blocks.map(({ element }) => element), ...plain].flatMap(
+    (element) =>
+      [element, ...element.querySelectorAll('*')].map((each) => {
+        const { fontWeight, fontFamily } = getComputedStyle(each);
+        return `${fontWeight} 40px ${fontFamily}`;
+      }),
   );
 }
 
@@ -202,10 +204,8 @@ async function start(
       26,
     );
     if (pace > 60) return goal;
-    const written = known().flatMap(({ blocks }) =>
-      blocks.flatMap(({ done, letters }) =>
-        done && letters ? letters.ink.lines : [],
-      ),
+    const written = known().flatMap((item) =>
+      writtenIn(item).flatMap(({ lines }) => lines),
     );
     const edge = 14;
     const screen = {
@@ -350,9 +350,10 @@ async function start(
   root.dataset.light = 'on';
   if (still.matches) pieces.forEach(finish);
   active = nearest();
+  const first = active.first();
   Object.assign(
     light,
-    within(active.opens?.() ?? entry(active.first()), 14, 26),
+    within(active.opens?.() ?? (first ? entry(first) : active.rest()), 14, 26),
   );
   gatherTrail();
   last = performance.now();

@@ -1,9 +1,9 @@
 /**
- * What the light builds, as pictures: the page's own letters, word by word where the browser put them, or
- * anything else that can be painted.
+ * Where the page's own letters are, word by word where the browser put them. And what the light builds, as
+ * pictures: those letters, or anything else that can be painted.
  */
 import type { Shape } from './path';
-import type { Box } from './rest';
+import type { Box, Place } from './rest';
 
 export interface Picture extends Shape {
   /** Its box, page px. It has some room around what's painted for the glow. */
@@ -26,9 +26,10 @@ export interface Anchor {
   size: number;
 }
 
-export interface Ink extends Picture {
+/** Where some text is, whoever draws it. */
+export interface TextLayout {
   /** The end of the last line, where the light rests. */
-  end: { x: number; y: number };
+  end: Place;
   size: number;
   /** Where the last line's letters stand. */
   baseline: number;
@@ -38,6 +39,7 @@ export interface Ink extends Picture {
   words: Box[];
   links: Anchor[];
 }
+export type Ink = Picture & TextLayout;
 
 const ROOM = 28;
 const sheet = () =>
@@ -122,9 +124,11 @@ interface Word extends Box {
   marked: boolean;
 }
 
-export function inkOf(element: HTMLElement, density: number): Ink | null {
-  const context = sheet();
-  if (!context) return null;
+let gauge: CanvasRenderingContext2D | null = null;
+
+function wordsOf(element: HTMLElement): Word[] {
+  const context = (gauge ??= sheet());
+  if (!context) return [];
   const words: Word[] = [];
   const range = document.createRange();
   const walker = document.createTreeWalker(
@@ -172,14 +176,11 @@ export function inkOf(element: HTMLElement, density: number): Ink | null {
       });
     }
   }
-  if (words.length === 0) return null;
+  return words;
+}
 
-  const box = {
-    left: Math.min(...words.map((word) => word.left)),
-    right: Math.max(...words.map((word) => word.right)),
-    top: Math.min(...words.map((word) => word.top)),
-    bottom: Math.max(...words.map((word) => word.bottom)),
-  };
+/** The lines and links that words make. There's at least one word. */
+function layOut(words: Word[]): TextLayout {
   const links: Anchor[] = [];
   for (const { link, arrow, left, right, top, ascent, size } of words) {
     if (!link || arrow) continue;
@@ -188,34 +189,6 @@ export function inkOf(element: HTMLElement, density: number): Ink | null {
     if (!known) links.push({ element: link, left, right, y, size });
     else if (Math.abs(known.y - y) < 4) known.right = right;
   }
-  const painted = picture(box, density, (on) => {
-    on.textBaseline = 'alphabetic';
-    on.lineCap = 'square';
-    // Links have a thin line under them, which is how to tell them from the rest.
-    on.fillStyle = '#f00';
-    for (const { left, right, y, size } of links) {
-      const thick = Math.min(2, Math.max(1, size / 18));
-      on.fillRect(left, y - thick / 2, right - left, thick);
-    }
-    for (const word of words) {
-      const place = word.arrow?.getScreenCTM();
-      if (word.arrow && place) {
-        on.save();
-        on.translate(scrollX, scrollY);
-        on.transform(place.a, place.b, place.c, place.d, place.e, place.f);
-        on.lineWidth = 1.5;
-        on.strokeStyle = '#f00';
-        on.stroke(new Path2D(word.arrow.getAttribute('d') ?? ''));
-        on.restore();
-        continue;
-      }
-      on.font = word.font;
-      on.letterSpacing = word.tracking === 'normal' ? '0px' : word.tracking;
-      on.fillStyle = word.marked ? '#0f0' : '#f00';
-      on.fillText(word.text, word.left, word.top + word.ascent);
-    }
-  });
-  if (!painted) return null;
 
   const lines: Box[] = [];
   let standing = NaN;
@@ -240,7 +213,6 @@ export function inkOf(element: HTMLElement, density: number): Ink | null {
     .filter((word) => lowest - standsAt(word) < 4)
     .reduce((a, b) => (b.right > a.right ? b : a));
   return {
-    ...painted,
     end: {
       x: end.right + Math.min(30, Math.max(9, end.size * 0.34)),
       // Mid-letter after a line of text, on the baseline after big letters, like a full stop.
@@ -257,6 +229,53 @@ export function inkOf(element: HTMLElement, density: number): Ink | null {
     })),
     links,
   };
+}
+
+/** Where an element's text is, for the light to keep off it, and its links. */
+export function layoutOf(element: HTMLElement): TextLayout | null {
+  const words = wordsOf(element);
+  return words.length ? layOut(words) : null;
+}
+
+/** The same, painted too, for the light to build. */
+export function inkOf(element: HTMLElement, density: number): Ink | null {
+  const words = wordsOf(element);
+  if (words.length === 0) return null;
+  const text = layOut(words);
+  const box = {
+    left: Math.min(...words.map((word) => word.left)),
+    right: Math.max(...words.map((word) => word.right)),
+    top: Math.min(...words.map((word) => word.top)),
+    bottom: Math.max(...words.map((word) => word.bottom)),
+  };
+  const painted = picture(box, density, (on) => {
+    on.textBaseline = 'alphabetic';
+    on.lineCap = 'square';
+    // Links have a thin line under them, which is how to tell them from the rest.
+    on.fillStyle = '#f00';
+    for (const { left, right, y, size } of text.links) {
+      const thick = Math.min(2, Math.max(1, size / 18));
+      on.fillRect(left, y - thick / 2, right - left, thick);
+    }
+    for (const word of words) {
+      const place = word.arrow?.getScreenCTM();
+      if (word.arrow && place) {
+        on.save();
+        on.translate(scrollX, scrollY);
+        on.transform(place.a, place.b, place.c, place.d, place.e, place.f);
+        on.lineWidth = 1.5;
+        on.strokeStyle = '#f00';
+        on.stroke(new Path2D(word.arrow.getAttribute('d') ?? ''));
+        on.restore();
+        continue;
+      }
+      on.font = word.font;
+      on.letterSpacing = word.tracking === 'normal' ? '0px' : word.tracking;
+      on.fillStyle = word.marked ? '#0f0' : '#f00';
+      on.fillText(word.text, word.left, word.top + word.ascent);
+    }
+  });
+  return painted && { ...painted, ...text };
 }
 
 /**

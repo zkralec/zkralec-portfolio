@@ -103,11 +103,11 @@ interface Guy {
   blinks: number;
 }
 
-/** `stands`: it's there from the start, as at the top of its own page, and the light only writes the words. */
+/** `own`: it's at the top of the project's own page. There it's finished once it's built, without the round. */
 export function createCmmc(
   renderer: Renderer,
   stage: Stage,
-  { stands = false } = {},
+  { own = false } = {},
 ) {
   const words = block('cmmc', 'words', 0.42);
   const made = piece(renderer, 'cmmc', [words]);
@@ -455,13 +455,18 @@ export function createCmmc(
         Math.hypot(x - from.x, y - from.y) / (floor * 13);
     }
   }
+  /** Whoever the light hasn't found is up as well, one after the other. */
+  function rouse(apart = 0) {
+    calm = clock + 0.7;
+    guys.forEach((guy, i) => {
+      if (!guy.up) Object.assign(guy, { up: true, since: -i * apart });
+    });
+  }
   function* rounds(): Script {
     round.done = false;
     round.clock = -1;
     yield* build(round, 2);
-    calm = clock + 0.7;
-    for (const guy of guys)
-      if (!guy.up) Object.assign(guy, { up: true, since: 0 });
+    rouse();
   }
   function* another(): Script {
     const kinds = FIRST.map(([kind]) => kind).sort(() => Math.random() - 0.5);
@@ -585,16 +590,9 @@ export function createCmmc(
       guy.tilt = guy.lookX * 0.13;
     }
   }
-  function stand() {
-    show(laid);
-    show(round);
-    awake(beside());
-  }
-
   reach.hidden = false;
   appear(FIRST);
   return Object.assign(made, {
-    opens: stands ? beside : undefined,
     extent: () => extentOf([words.plan, laid.plan]),
     measure() {
       plain.measure();
@@ -633,17 +631,16 @@ export function createCmmc(
         width: `${painted.right - painted.left + around * 2}px`,
         height: `${painted.foot - painted.top + around}px`,
       });
-      if (stands && !laid.done) stand();
       // Without motion they look where the light rests, now that it's known where that is.
-      else if (stage.still.matches && laid.done) awake(beside());
+      if (stage.still.matches && laid.done) awake(beside());
       fill();
     },
     *script(): Script {
       yield* plain.script();
-      if (stands) return;
       light.vx = -1200;
       yield* build(laid);
-      yield* rounds();
+      if (own) rouse(0.11);
+      else yield* rounds();
     },
     rest: beside,
     lead(): Place | undefined {
@@ -674,12 +671,13 @@ export function createCmmc(
     },
     finish() {
       plain.finish();
-      stand();
+      show(laid);
+      show(round);
+      awake(beside());
       fill();
     },
     clear() {
       plain.clear();
-      if (stands) return;
       wipe(laid);
       wipe(round);
       appear(FIRST);
@@ -719,7 +717,7 @@ export function createCmmc(
       plain.draw(frame);
       const { made: built } = tower;
       if (!laid.plan || !built) return;
-      const shine = stands ? 1 : made.shine;
+      const { shine } = made;
       tower.draw(laid.plan, {
         clock: laid.clock,
         color: made.color,

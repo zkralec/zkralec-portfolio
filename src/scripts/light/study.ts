@@ -1,37 +1,17 @@
 /**
- * A project's own page. At its top is the project's piece from the home page, finished. What's below the light
- * builds as the visitor gets there: a few short texts, screenshots, the button to the full story and the way to
- * the projects before and after.
+ * A project's own page. Its text is there from the start. The light writes the title and builds what's at the
+ * top, and then every picture as the visitor gets there. In between it keeps them company.
  */
 import { direct, type Stage } from './director';
 import type { Place } from './rest';
-import { blockOf, colorOf, find, piece, type Piece } from './piece';
+import { find, reading, type Piece } from './piece';
 import type { Renderer } from './render';
 import { createShot } from './shot';
 import { view } from './view';
 
-/** A heading takes this long, and running text a little longer for every letter. */
-const secondsFor = ({ textContent }: HTMLElement) =>
-  0.2 + (textContent ?? '').length * 0.0011;
-
-/** Text in blocks, each in its own color: everything in the piece with `data-ink`. */
-function createText(renderer: Renderer, name: string): Piece {
-  const elements = document.querySelectorAll<HTMLElement>(
-    `[data-piece='${name}'] [data-ink]`,
-  );
-  return piece(
-    renderer,
-    name,
-    [...elements].map((element) => ({
-      ...blockOf(element, secondsFor(element)),
-      color: colorOf(element, '--ink'),
-    })),
-  );
-}
-
-/** The button to the full story. While someone reads that, the light keeps them company in the margin. */
+/** The button to the full story. While someone reads that, the light goes along in the margin. */
 function createStory(renderer: Renderer, name: string): Piece {
-  const made = createText(renderer, name);
+  const made = reading(renderer, name);
   const plain = { ...made };
   const details = find<HTMLDetailsElement>(`[data-piece='${name}'] details`);
   const told = find(`[data-piece='${name}'] [data-told]`);
@@ -57,9 +37,9 @@ function createStory(renderer: Renderer, name: string): Piece {
 
 /** The way on. The page ends with the light under the next project. */
 function createPager(renderer: Renderer, name: string): Piece {
-  const made = createText(renderer, name);
+  const made = reading(renderer, name);
   return Object.assign(made, {
-    under: () => made.blocks[0].letters?.ink.links.at(-1),
+    under: () => made.texts[0]?.links.at(-1),
   });
 }
 
@@ -75,7 +55,7 @@ export function directStudy(top: (renderer: Renderer, stage: Stage) => Piece) {
             return createShot(renderer, stage, name);
           if (element.matches('.story')) return createStory(renderer, name);
           if (element.matches('.pager')) return createPager(renderer, name);
-          return createText(renderer, name);
+          return reading(renderer, name);
         },
       ),
     { menu: find('.menu') },

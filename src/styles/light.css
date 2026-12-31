@@ -117,8 +117,9 @@ html:not(.lit) .menu a:hover {
   color: color-mix(in srgb, white 62%, var(--ink));
   background: none;
 }
-/* What the canvas draws. A full story is only ever plain text. */
-.lit .piece :is(h1, h2, h3, p, li, mark, a, output):not(.told *) {
+/* What the canvas draws. On a project's own page that's only its title. */
+.lit .piece :is(h1, h2, h3, p, li, mark, a, output):not(.study *),
+.lit .study h1 {
   color: transparent;
   text-decoration: none;
 }
@@ -156,9 +157,13 @@ html:not(.lit) .menu a:hover {
   text-underline-offset: 0.2em;
   cursor: pointer;
 }
-.lit .piece .act {
+.lit .piece .act:not(.study *) {
   color: transparent;
   text-decoration: none;
+}
+/* There the light takes the place of a link's own line. */
+.lit .study [data-lit] {
+  text-decoration-color: transparent;
 }
 .how,
 .more {
@@ -488,10 +493,9 @@ html:not(.lit) .menu a:hover {
   padding-block: var(--spacing-gutter);
 }
 /*
- * There it stands from the start, as a picture until the canvas has it. So that both are the same size, a floor
- * is a whole number of the light's rows high here too, all of it is 17.7 floors high, and it's just wide enough
- * for windows as far apart as the floors, or 1.32 times as far on a phone (cmmc/tower.ts). The picture has some
- * room around that, for the light (scripts/light/still.ts).
+ * There its room is no larger than it is: a floor is a whole number of the light's rows high, all of it is 17.7
+ * floors high, and it's just wide enough for windows as far apart as the floors, or 1.32 times as far on a phone
+ * (cmmc/tower.ts). The picture of it has some more around that, for the light (scripts/light/still.ts).
  */
 .stands {
   --row: 2.5px;
@@ -513,12 +517,6 @@ html:not(.lit) .menu a:hover {
   width: calc(var(--floor) * (var(--wide) + 3.6));
   max-width: none;
   height: auto;
-}
-.lit .stands .still {
-  display: block;
-}
-[data-light='on'].lit .stands .still {
-  visibility: hidden;
 }
 .stands .words {
   position: relative;
@@ -625,9 +623,6 @@ html:not(.lit) .frame:not(:hover)::after,
   fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
-}
-.lit .opens {
-  stroke: transparent;
 }
 .story details[open] .closed,
 .story details:not([open]) .open {
@@ -810,45 +805,6 @@ html:not(.lit) .frame:not(:hover)::after,
   .bay {
     grid-area: 1 / 2;
     height: calc(100svh - 2 * var(--spacing-gutter));
-  }
-}
-/*
- * Where Windows makes everything larger, 3 px isn't a whole number of dots. The rows are the next best thing. In a
- * narrow window that goes for 2.5 px too, and on screens that aren't sharp.
- */
-@media (max-width: 47.99rem) and (max-resolution: 1.15dppx) {
-  .stands {
-    --row: 2px;
-  }
-}
-@media (min-resolution: 1.2dppx) and (max-resolution: 1.3dppx) {
-  .stands {
-    --row: 2.4px;
-  }
-}
-@media (min-resolution: 1.45dppx) and (max-resolution: 1.55dppx) {
-  .stands {
-    --row: calc(8px / 3);
-  }
-}
-@media (min-resolution: 1.7dppx) and (max-resolution: 1.8dppx) {
-  .stands {
-    --row: calc(16px / 7);
-  }
-}
-@media (min-width: 48rem) and (min-resolution: 1.2dppx) and (max-resolution: 1.3dppx) {
-  .stands {
-    --row: 3.2px;
-  }
-}
-@media (min-width: 48rem) and (min-resolution: 1.45dppx) and (max-resolution: 1.55dppx) {
-  .stands {
-    --row: calc(10px / 3);
-  }
-}
-@media (min-width: 48rem) and (min-resolution: 1.7dppx) and (max-resolution: 1.8dppx) {
-  .stands {
-    --row: calc(20px / 7);
   }
 }
 @media (min-width: 48rem) and (max-width: 63.99rem) {

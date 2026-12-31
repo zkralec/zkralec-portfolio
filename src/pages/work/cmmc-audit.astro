@@ -37,22 +37,22 @@ if (!short) throw new Error('cmmc-audit.mdx has no "short"');
   <main id="main-content" class="light study study-cmmc" tabindex="-1">
     <article>
       <header class="piece piece-cmmc stands" data-piece="cmmc">
-        <Tower first />
-        <Words id="cmmc" heading="h1" title={title} line={line} proof={proof} />
+        <Tower />
+        <Words id="cmmc" title={title} line={line} proof={proof} own />
       </header>
 
       <div class="piece notes" data-piece="why">
         <section class="note" aria-labelledby="problem">
-          <h2 id="problem" data-ink>
+          <h2 id="problem" data-text>
             The problem
           </h2>
-          <p data-ink>{short.problem}</p>
+          <p data-text>{short.problem}</p>
         </section>
         <section class="note" aria-labelledby="built">
-          <h2 id="built" data-ink>
+          <h2 id="built" data-text>
             What I built
           </h2>
-          <p data-ink>{short.built}</p>
+          <p data-text>{short.built}</p>
         </section>
       </div>
 
@@ -74,16 +74,16 @@ if (!short) throw new Error('cmmc-audit.mdx has no "short"');
 
       <div class="piece notes" data-piece="how">
         <section class="note" aria-labelledby="decision">
-          <h2 id="decision" data-ink>
+          <h2 id="decision" data-text>
             One hard decision
           </h2>
-          <p data-ink>{short.decision}</p>
+          <p data-text>{short.decision}</p>
         </section>
         <section class="note" aria-labelledby="result">
-          <h2 id="result" data-ink>
+          <h2 id="result" data-text>
             The result
           </h2>
-          <p data-ink>{short.result}</p>
+          <p data-text>{short.result}</p>
         </section>
       </div>
 
@@ -97,7 +97,5 @@ if (!short) throw new Error('cmmc-audit.mdx has no "short"');
   import { createCmmc } from '../../scripts/light/cmmc/night';
   import { directStudy } from '../../scripts/light/study';
 
-  directStudy((renderer, stage) =>
-    createCmmc(renderer, stage, { stands: true }),
-  );
+  directStudy((renderer, stage) => createCmmc(renderer, stage, { own: true }));
 </script>

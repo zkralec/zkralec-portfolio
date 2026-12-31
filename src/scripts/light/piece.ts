@@ -1,5 +1,5 @@
 /** A piece of the page: its text, how the light builds it, and where the light rests after. */
-import { inkOf, rowsOf, type Anchor } from './ink';
+import { inkOf, layoutOf, rowsOf, type Anchor, type TextLayout } from './ink';
 import { build, light, type Build, type Script } from './light';
 import { plan, type Ends, type Plan } from './path';
 import type { Color, Letters, PrintLook, Renderer } from './render';
@@ -111,6 +111,12 @@ export function wipe(item: Build) {
 }
 export const endOf = (item: Block): Place => item.letters?.ink.end ?? light;
 
+/** Every bit of a piece's text that's on the page by now, whoever draws it. */
+export const writtenIn = ({ blocks, texts }: Piece): TextLayout[] => [
+  ...texts,
+  ...blocks.flatMap(({ done, letters }) => (done && letters?.ink) || []),
+];
+
 /** What's true of the whole page while a frame is drawn. */
 export interface Frame {
   /** Reduced motion: nothing moves. */
@@ -141,6 +147,8 @@ export interface Piece {
   /** How bright it is: 1, or less while it fades. */
   shine: number;
   blocks: Block[];
+  /** Text of it that the page shows by itself, from the start (`data-text`). The light keeps off it. */
+  texts: TextLayout[];
   /** What the light builds first. */
   first: () => Plan | undefined;
   /** The top and bottom of all it draws. */
@@ -194,6 +202,7 @@ export function piece(
   blocks: Block[],
 ): Piece {
   const element = find(`[data-piece='${name}']`);
+  const plain = [...element.querySelectorAll<HTMLElement>('[data-text]')];
   const made: Piece = {
     name,
     element,
@@ -203,10 +212,14 @@ export function piece(
     state: 'waiting',
     shine: 1,
     blocks,
-    first: () => blocks[0].plan,
+    texts: [],
+    first: () => blocks[0]?.plan,
     extent: () => extentOf(blocks.map((each) => each.plan)),
     ready: () => true,
-    measure: () => blocks.forEach((each) => measure(renderer, each)),
+    measure() {
+      for (const each of blocks) measure(renderer, each);
+      made.texts = plain.flatMap((each) => layoutOf(each) ?? []);
+    },
     *script() {
       for (const each of blocks) yield* build(each);
     },
@@ -221,6 +234,22 @@ export function piece(
     },
   };
   return made;
+}
+
+/** A piece that's there from the start, all of it the page's own text. The light only comes by. */
+export function reading(renderer: Renderer, name: string): Piece {
+  const made = piece(renderer, name, []);
+  made.state = made.element.dataset.state = 'built';
+  return Object.assign(made, {
+    extent(): [number, number] {
+      const lines = made.texts.flatMap((each) => each.lines);
+      return [
+        Math.min(...lines.map(({ top }) => top)),
+        Math.max(...lines.map(({ bottom }) => bottom)),
+      ];
+    },
+    rest: () => made.texts.at(-1)?.end ?? light,
+  });
 }
 
 export function drawBlock(

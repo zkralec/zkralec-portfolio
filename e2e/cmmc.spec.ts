@@ -4,11 +4,13 @@ import sharp from 'sharp';
 import {
   expectBuilt,
   expectText,
+  follow,
   home,
   jumpTo,
   menu,
   open,
   piece,
+  reads,
   scrolled,
   withoutWebGL,
 } from './light';
@@ -437,24 +439,36 @@ test('the whole page works by keyboard, and what has the focus is on the screen'
   await expectBuilt(page, 'pager');
 });
 
-test.describe('the tower', () => {
+test.describe('what the light builds', () => {
   test.use(wide);
 
-  test('stands from the start, and puts its computers to bed here too', async ({
+  test('is the title and the tower, and all other text is there right away', async ({
     page,
   }) => {
+    // Its script never arrives. Until the page gives up on it, this is what there is.
+    await page.route(/\/_astro\/.*\.js/, (route) => route.abort());
     await page.goto(path);
-    // Before the canvas has it, it's a picture in the same place.
-    const still = page.locator('[data-tower] img');
-    await expect(still).toHaveAttribute('fetchpriority', 'high');
-    await expect(still).toHaveAttribute('loading', 'eager');
-    await expect(page.locator('html')).toHaveAttribute('data-light', 'on');
-    await expect(still).toBeHidden();
-    await expect(page.locator('[data-tower]')).toHaveAttribute(
-      'data-does',
-      /^(watches ?){5}$/,
-    );
+    await expect(page.locator('html')).toHaveClass(/lit/);
+    const clear = await page
+      .locator(reads)
+      .evaluateAll((all) =>
+        all
+          .filter((each) => getComputedStyle(each).color === 'rgba(0, 0, 0, 0)')
+          .map((each) => each.textContent?.trim()),
+      );
+    expect(clear).toEqual(['CMMC audit program']);
+  });
+
+  test('the tower is finished once it’s built, and its computers go to bed here too', async ({
+    page,
+  }) => {
+    await open(page, path);
+    const tower = page.locator('[data-tower]');
+    const does = await follow(tower);
     await expectBuilt(page, 'cmmc');
+    await expect(tower).toHaveAttribute('data-does', /^(watches ?){5}$/);
+    // They come out by themselves, where the home page has the light go round and find them.
+    expect((await does()).length).toBeLessThan(8);
     await page
       .getByRole('button', { name: 'Put the next computer to bed' })
       .focus();
