@@ -587,6 +587,9 @@ html:not(.lit) .menu a:hover {
   display: grid;
   gap: var(--spacing-4);
 }
+.study .line .sentence {
+  display: inline-block;
+}
 .note p {
   --ink: var(--color-light-name);
   color: var(--ink);
@@ -790,6 +793,7 @@ html:not(.lit) .frame::after,
 }
 .pager li:last-child {
   justify-self: end;
+  text-align: right;
 }
 .pager .arrow {
   width: 0.6em;
@@ -821,7 +825,7 @@ html:not(.lit) .frame::after,
   .proof {
     max-width: 30em;
   }
-  .proof span {
+  .proof .sentence {
     display: inline-block;
   }
   .lily {

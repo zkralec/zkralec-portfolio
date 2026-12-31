@@ -25,3 +25,6 @@ export async function getProject(slug: Project) {
   const i = PROJECTS.indexOf(slug);
   return { entry: at(i), previous: at(i - 1), next: at(i + 1) };
 }
+
+/** A text's sentences. Where there's room each of them gets a line. */
+export const sentencesOf = (text: string) => text.split(/(?<=\.) /);

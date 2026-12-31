@@ -4,6 +4,7 @@
  * page the light writes all of that. On the project's own page it only writes the title, and the rest is there.
  */
 import Arrow from '../ui/Arrow.astro';
+import Sentences from './Sentences.astro';
 
 interface Props {
   /** The heading's id, which names the section. The sentence's is the same with "-line". */
@@ -20,8 +21,6 @@ const { id, title, line, proof, link, own = false } = Astro.props;
 const Heading = own ? 'h1' : 'h2';
 if (!line || !proof) throw new Error(`"${title}" needs a line and a proof`);
 const outside = link?.href.startsWith('https:');
-// Where there's room each sentence of it gets a line.
-const sentences = proof.split(/(?<=\.) /);
 ---
 
 <div class="words" data-ink={own ? undefined : 'words'}>
@@ -29,14 +28,10 @@ const sentences = proof.split(/(?<=\.) /);
     {title}
   </Heading>
   <p class="line" id={`${id}-line`} data-text={own || undefined}>
-    {line}
+    {own ? <Sentences text={line} /> : line}
   </p>
   <p class="proof" data-text={own || undefined}>
-    {sentences.map((each) => (
-      <>
-        <span>{each}</span>{' '}
-      </>
-    ))}
+    <Sentences text={proof} />
   </p>
   {link && (
     <p class="how">

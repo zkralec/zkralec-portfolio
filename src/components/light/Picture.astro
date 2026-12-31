@@ -5,6 +5,7 @@
  */
 import type { Picture } from '../../lib/content';
 import { nameOf, versionsOf } from '../../lib/shots';
+import Sentences from './Sentences.astro';
 
 interface Props {
   picture: Picture;
@@ -40,7 +41,11 @@ const hrefOf = (wide: number) => `/work/shots/${nameOf(src, wide)}.avif`;
     />
   </div>
   <figcaption data-text>
-    {caption && <p class="line">{caption}</p>}
+    {caption && (
+      <p class="line">
+        <Sentences text={caption} />
+      </p>
+    )}
     <p class="how">
       <a href={hrefOf(width)}>
         Open full size <span class="sr-only">({title})</span>
