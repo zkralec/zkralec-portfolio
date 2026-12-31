@@ -1,6 +1,6 @@
 /** /lab/light: the pieces the light builds, from the top of the page down. */
 import { createArtata } from './artata';
-import { createBay } from './bay';
+import { createBay } from './bay/chessie';
 import { createCmmc } from './cmmc/night';
 import { direct } from './director';
 import { build, light, wait, type Script } from './light';
@@ -31,7 +31,7 @@ void direct(
       createCmmc(renderer, stage),
       createSprint(renderer, stage),
       createTriage(renderer, stage),
-      createBay(renderer),
+      createBay(renderer, stage),
       piece(renderer, 'experience', [block('experience', 'all', 0.8)]),
       piece(renderer, 'more', [block('more', 'all', 0.7)]),
       contact,

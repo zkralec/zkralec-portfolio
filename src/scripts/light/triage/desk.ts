@@ -80,16 +80,16 @@ export function sceneOf(element: HTMLElement): Scene {
     known: false,
   };
 }
-/** Everything it can have on the page. */
+/** Everything it can have on the page. What stays comes last, since that's where its links are. */
 export const partsOf = ({ list, last, team, asks, who }: Scene): Block[] => [
   ...new Set(
     [
+      who?.words ?? [],
       list,
-      who?.large ?? [],
+      who?.large.filter((each) => !last.includes(each)) ?? [],
       last,
       team ?? [],
       asks ?? [],
-      who?.words ?? [],
     ].flat(),
   ),
 ];

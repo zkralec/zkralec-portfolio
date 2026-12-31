@@ -32,9 +32,10 @@ export function createTriage(renderer: Renderer, stage: Stage) {
   const scenes = [
     ...find('[data-tickets]').querySelectorAll<HTMLElement>('[data-scene]'),
   ].map(sceneOf);
-  const made = piece(renderer, 'triage', [words, more]);
-  const desk = createDesk(renderer, made);
   let scene = scenes[0];
+  const blocks = () => [words, more, ...partsOf(scene)];
+  const made = piece(renderer, 'triage', blocks());
+  const desk = createDesk(renderer, made);
 
   /** The next one: the same ticket with other opening words, or another ticket. */
   const numberOf = ({ element }: Scene) => element.dataset.scene;
@@ -59,7 +60,7 @@ export function createTriage(renderer: Renderer, stage: Stage) {
       each.element.toggleAttribute('data-on', each === scene);
     if (!scene.known) desk.learn(scene);
     desk.fresh(partsOf(scene));
-    made.blocks = [words, more, ...partsOf(scene)];
+    made.blocks = blocks();
     stage.learn(made);
   }
   const pairs = (from: Block[], to: Block[]) =>
@@ -125,14 +126,14 @@ export function createTriage(renderer: Renderer, stage: Stage) {
 
   function turnTo(next: Scene, swaps: boolean) {
     const before = scene;
-    const blocks = partsOf(before);
+    const old = partsOf(before);
     // The rest of the ticket, if it's there, makes room for what's new.
     const [stays] = swaps
       ? [before.last, before.who?.large ?? []].filter((some) =>
           some.slice(1).every(({ clock }) => clock >= 0),
         )
       : [];
-    desk.hold(blocks);
+    desk.hold(old);
     enter(next);
     say();
     if (stage.still.matches) {
@@ -141,7 +142,7 @@ export function createTriage(renderer: Renderer, stage: Stage) {
     }
     const rest = scene.who?.large.slice(1);
     if (stays && rest) desk.slide(pairs(stays.slice(1), rest));
-    desk.leave(blocks);
+    desk.leave(old);
     stage.perform(made, stays && rest ? again() : tell());
   }
   button.addEventListener('click', () => {

@@ -362,6 +362,11 @@ html:not(.lit) .menu a:hover {
 .lit .bay {
   visibility: hidden;
 }
+.check {
+  fill: none;
+  stroke: color-mix(in srgb, currentcolor 40%, white);
+  stroke-width: 6;
+}
 
 .plain {
   min-height: 0;

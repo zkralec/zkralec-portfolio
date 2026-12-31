@@ -10,7 +10,7 @@ import { tickets } from '../../lib/tickets';
 <div class="scenes" data-tickets>
   {tickets.map((ways, i) =>
     ways.map(({ who, says, decided, team, asks }, k) => (
-      <div class="scene" data-scene={i} data-on={i + k === 0}>
+      <div class="scene" data-scene={i} data-on={i + k === 0 || undefined}>
         <div class="case">
           <div class="said">
             {says.map((each, n) => {

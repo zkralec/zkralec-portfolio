@@ -6,12 +6,12 @@
  * All text here is ordinary HTML. When the canvas (src/scripts/light/main.ts) runs it draws the same
  * letters in the same places and the HTML turns transparent; without JavaScript or WebGL 2 the HTML shows.
  */
+import Bay from '../../components/light/Bay.astro';
 import Tickets from '../../components/light/Tickets.astro';
 import Tower from '../../components/light/Tower.astro';
 import Words from '../../components/light/Words.astro';
 import Arrow from '../../components/ui/Arrow.astro';
 import LightLayout from '../../layouts/LightLayout.astro';
-import { bay } from '../../lib/bay';
 import {
   getExperience,
   getOtherWork,
@@ -132,57 +132,7 @@ const more = [
     </section>
 
     <section class="piece piece-bay" data-piece="bay" aria-labelledby="bay">
-      <svg
-        class="bay"
-        data-bay
-        viewBox={`0 0 ${bay.width} ${bay.height}`}
-        aria-hidden="true"
-        focusable="false"
-      >
-        <defs>
-          <pattern
-            id="bay-rows"
-            width="24"
-            height="12"
-            patternUnits="userSpaceOnUse"
-          >
-            <rect
-              width="24"
-              height="7"
-              fill="currentColor"
-              opacity="0.44"
-            ></rect>
-          </pattern>
-          <radialGradient
-            id="bay-fade"
-            data-bay-ocean
-            gradientUnits="userSpaceOnUse"
-            cx={bay.ocean.x}
-            cy={bay.ocean.y}
-            r={bay.ocean.reach}
-          >
-            <stop offset="0.36" stop-color="white"></stop>
-            <stop offset="1" stop-color="white" stop-opacity="0"></stop>
-          </radialGradient>
-          <mask id="bay-ocean">
-            <path d={bay.ocean.path} fill="url(#bay-fade)"></path>
-          </mask>
-        </defs>
-        <path
-          data-water
-          d={bay.path}
-          fill="url(#bay-rows)"
-          fill-rule="evenodd"
-          stroke="currentColor"
-          stroke-width="4"
-        ></path>
-        <path
-          data-ocean
-          d={bay.ocean.path}
-          fill="url(#bay-rows)"
-          mask="url(#bay-ocean)"
-        ></path>
-      </svg>
+      <Bay />
       <Words id="bay" {...study('chesapeake-community-connect')} />
     </section>
 
