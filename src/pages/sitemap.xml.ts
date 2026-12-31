@@ -1,5 +1,4 @@
-// sitemap.xml, built from the pages that ship: home and every case study. /styleguide and /lab
-// stay out (both are noindex).
+// sitemap.xml, built from the pages anyone can find: home and every case study. /styleguide stays out (it's noindex).
 import type { APIRoute } from 'astro';
 import { getWork } from '../lib/content';
 

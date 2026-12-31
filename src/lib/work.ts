@@ -60,8 +60,3 @@ export function statsFor(
 /** A count as the site prints it: 1,234. */
 export const formatCount = (value: number) =>
   new Intl.NumberFormat('en-US').format(value);
-
-/** Where a project's repo lives on GitHub, for public names only. */
-export function repoUrl(ref: string): string | undefined {
-  return ref.includes('/') ? `https://github.com/${ref}` : undefined;
-}

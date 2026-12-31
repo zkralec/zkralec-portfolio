@@ -1,6 +1,5 @@
-// Builds src/data/commits.json, the dataset behind the particle scene: every commit I've shipped
-// is a star and every line it changed is a particle. .github/workflows/commit-dataset.yml runs it
-// every week.
+// Builds src/data/commits.json, every commit I've shipped and how many lines it changed. The project
+// pages take their counts and dates from it. .github/workflows/commit-dataset.yml runs it every week.
 //
 //   npm run commits                      reads every repo, writes the dataset
 //   npm run commits -- --reveal-private  also names private repos in the summary (never in CI)
