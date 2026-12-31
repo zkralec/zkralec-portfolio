@@ -9,6 +9,7 @@
  */
 import type { Stage } from '../director';
 import { build, goTo, light, type Build, type Script } from '../light';
+import { motion } from '../motion';
 import { passOver, plan } from '../path';
 import {
   block,
@@ -125,6 +126,8 @@ export function createCmmc(
   const woken = new Float32Array(COMPUTERS).fill(99);
   const thanks = new Float32Array(COMPUTERS).fill(99);
   let clock = 0;
+  /** The same for what they do by themselves, which the visitor can pause. */
+  let idles = 0;
   let peace = 0;
   /** Until then nobody ducks: the light has only just finished its round. */
   let calm = 0;
@@ -219,7 +222,7 @@ export function createCmmc(
     if (wants && guy.out > 0.98) guy.behind = false;
 
     // They watch the light. The proud one looks away when it's close, with a glance now and then.
-    const own = clock + guy.id;
+    const own = idles + guy.id;
     const away =
       kind === 'classic' && far < 2.6 * floor && (own * 0.42) % 1 > 0.3
         ? -1
@@ -243,7 +246,7 @@ export function createCmmc(
     const curious = kind === 'box' ? Math.sin(own * 1.3) * 0.07 : 0;
     guy.tilt += (guy.lookX * 0.13 + curious + nods * 0.1 - guy.tilt) * soft;
 
-    guy.blinks -= dt;
+    if (!motion.paused) guy.blinks -= dt;
     if (guy.blinks < -0.12)
       guy.blinks = 1.4 + ((own * 7.3) % 1) * (drowsy ? 1.2 : 3.2);
     const tired = drowsy
@@ -322,7 +325,7 @@ export function createCmmc(
       };
     }
     if (guy.kind === 'tiny') {
-      const sway = Math.sin(clock * 5 + guy.id) * 0.06;
+      const sway = Math.sin(idles * 5 + guy.id) * 0.06;
       pose.ears = [1 - sway, 1 + sway];
     }
     if (guy.slept >= 0) sleepily(guy.kind, guy.slept, pose);
@@ -695,6 +698,7 @@ export function createCmmc(
       if (round.done) round.clock += dt;
       if (laid.clock < 0 || stage.still.matches) return;
       clock += dt;
+      if (!motion.paused) idles += dt;
       stays -= dt;
       if (stays < 0) sent = null;
       const here = stage.here(made);
@@ -710,7 +714,8 @@ export function createCmmc(
         next = null;
       }
       const quiet = guys.every(gone) && made.state === 'built' && here;
-      peace = quiet && !stage.busy() ? peace + dt : 0;
+      if (!quiet || stage.busy()) peace = 0;
+      else if (!motion.paused) peace += dt;
       if (peace > PEACE) stage.perform(made, another());
     },
     draw(frame: Frame) {

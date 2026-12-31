@@ -172,6 +172,25 @@ html:not(.lit) .menu a:hover {
   font-size: clamp(1.125rem, 1.02rem + 0.42vw, 1.375rem);
 }
 
+/* At the very end of a page: it stops what keeps moving. */
+.pause {
+  position: absolute;
+  bottom: var(--spacing-2);
+  left: var(--spacing-gutter);
+  min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-light-quiet);
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+  transition: color var(--duration-quick) var(--ease-standard);
+}
+.pause:hover {
+  color: var(--color-light-name);
+}
+
 .piece-name {
   display: grid;
   align-content: center;

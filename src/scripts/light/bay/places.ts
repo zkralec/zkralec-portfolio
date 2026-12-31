@@ -1,13 +1,13 @@
 /**
- * Five places around the Bay, which the light checks one by one before anything else happens there, the way
- * the project's tests do. Each lights up as passed: it gets a tick that stays.
+ * Five places around the Bay. On the home page the light checks them one by one before anything else happens
+ * there, the way the project's tests do. Each lights up as passed: it gets a tick that stays.
  */
 import { goTo, light, wait, type Script } from '../light';
 import { clamp, mix } from '../outline';
 import type { Color, Renderer } from '../render';
 import type { Place } from '../rest';
 import { within } from '../view';
-import type { Water } from './water';
+import type { Chart } from './chart';
 
 /** A tick around its place: a little way down, then a long way up. */
 const TICK: [x: number, y: number][] = [
@@ -30,8 +30,16 @@ interface Check {
   clock: number;
 }
 
-export function createPlaces(renderer: Renderer, water: Water) {
+export function createPlaces(
+  renderer: Renderer,
+  { water, onPage, scale }: Chart,
+) {
+  /** Where they are in the drawing. */
+  const spots = [...document.querySelectorAll<SVGPathElement>('[data-check]')]
+    .map(({ dataset: { check = '' } }) => check.split(' ').map(Number))
+    .map(([x, y]) => ({ x, y }));
   let checks: Check[] = [];
+  /** How many px one of a tick's own units is. */
   let size = 1;
   /** All of them have passed already, even if it isn't known yet where they are. */
   let finished = false;
@@ -56,12 +64,12 @@ export function createPlaces(renderer: Renderer, water: Water) {
   }
 
   return {
-    /** Where they are now, and how many px one of a tick's own units is. */
-    fit(places: Place[], unit: number) {
-      size = unit;
-      checks = places.map((place, i) => ({
+    /** Finds where they are on the page now. */
+    fit() {
+      size = clamp(scale() * 5, 1.5, 2.3);
+      checks = spots.map(({ x, y }, i) => ({
         ...(checks[i] ?? { drawn: finished ? 1 : 0, clock: 60 }),
-        place,
+        place: onPage(x, y),
       }));
     },
     passed: () => checks.filter(({ drawn }) => drawn === 1).length,
@@ -85,9 +93,9 @@ export function createPlaces(renderer: Renderer, water: Water) {
       }
       yield* wait(0.12);
     },
-    /** What's left of them passes by itself, once the light has been called away. */
-    carryOn(dt: number) {
-      const next = checks.find(({ drawn }) => drawn < 1);
+    /** They pass by themselves, those that may, one after the other. */
+    carryOn(dt: number, may: (place: Place) => boolean = () => true) {
+      const next = checks.find(({ drawn, place }) => drawn < 1 && may(place));
       if (!next) return;
       next.drawn += dt / DRAWS;
       if (next.drawn >= 1) pass(next);

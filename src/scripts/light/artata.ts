@@ -2,6 +2,7 @@
 import lilyFile from '../../assets/lab/artata-lily.bin?url';
 import { unpackLily, type Lily } from '../../lib/lily';
 import { build, light, type Build } from './light';
+import { motion } from './motion';
 import { litAt, plan } from './path';
 import { block, extentOf, find, piece, show, wipe, type Frame } from './piece';
 import type { Renderer } from './render';
@@ -9,6 +10,8 @@ import { view } from './view';
 
 /** How far the lily turns each way, in radians: 35 degrees, so it's never seen from its edge. */
 const SWAY = (35 * Math.PI) / 180;
+/** How long it takes to lift off the page. */
+const LIFTS = 1.7;
 /** Its angle this many seconds after it lifted. It leaves slowly and is fastest facing forward. */
 const sway = (seconds: number) =>
   SWAY *
@@ -113,7 +116,7 @@ export function createArtata(renderer: Renderer) {
   function drawLily({ still, dt, pointer }: Frame) {
     if (lily.clock < 0) return;
     const s = lily.lifted;
-    const lift = s < 0 ? 0 : still ? 1 : Math.min(1, s / 1.7);
+    const lift = s < 0 ? 0 : still ? 1 : Math.min(1, s / LIFTS);
     renderer.drawLily({
       clock: lily.clock,
       color: made.color,
@@ -163,7 +166,8 @@ export function createArtata(renderer: Renderer) {
     tick(dt: number, now: number) {
       text.tick(dt, now);
       if (lily.done) lily.clock += dt;
-      if (lily.lifted >= 0) lily.lifted += dt;
+      if (lily.lifted >= 0 && (lily.lifted < LIFTS || !motion.paused))
+        lily.lifted += dt;
     },
     draw(frame: Frame) {
       drawLily(frame);

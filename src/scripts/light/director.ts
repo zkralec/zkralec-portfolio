@@ -12,6 +12,7 @@ import {
   type Script,
 } from './light';
 import { createLinks } from './links';
+import { motion, offerPause } from './motion';
 import { colorOf, writtenIn, type Frame, type Piece } from './piece';
 import { followPointer, pointer, watchPointer } from './pointer';
 import { createRenderer, type Color, type Renderer } from './render';
@@ -38,6 +39,7 @@ function unlight() {
   document.documentElement.classList.remove('lit');
   for (const spot of document.querySelectorAll<HTMLButtonElement>('.spot'))
     spot.disabled = true;
+  document.querySelector('[data-pause]')?.setAttribute('hidden', '');
 }
 
 interface Page {
@@ -329,9 +331,10 @@ async function start(
     const ready = !script && test?.ready();
     const want = links.underlining() || (ready ? 7.4 - 4 * tension : 4.6);
     light.wide += (want - light.wide) * eased(20);
-    const breath = look.still
-      ? 0
-      : Math.sin(clock * 2.6) * (ready ? 1.1 * (1 - tension) : 0.22);
+    const breath =
+      look.still || motion.paused
+        ? 0
+        : Math.sin(clock * 2.6) * (ready ? 1.1 * (1 - tension) : 0.22);
     const birth = look.still ? 1 : Math.min(1, clock / 0.16);
     const shake = look.still ? 0 : tension * 0.8;
     const wide = (light.wide + breath) * birth + flash * 74;
@@ -355,6 +358,7 @@ async function start(
   ]);
   layout();
   root.dataset.light = 'on';
+  offerPause(still);
   if (still.matches) pieces.forEach(finish);
   active = nearest();
   const first = active.first();

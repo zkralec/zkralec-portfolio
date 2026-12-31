@@ -1,6 +1,8 @@
 /** The Bay on the page: the light builds its shoreline in rows, and then the water in it has waves of its own. */
+import type { Stage } from '../director';
 import { picture } from '../ink';
-import { build, type Build, type Script } from '../light';
+import { build, light, type Build, type Script } from '../light';
+import { motion } from '../motion';
 import { plan } from '../path';
 import { block, extentOf, find, piece, show, wipe, type Frame } from '../piece';
 import { pointer } from '../pointer';
@@ -69,17 +71,19 @@ function paintBay(chart: SVGSVGElement) {
   return { painted, pitch, left, top, scale };
 }
 
-export function createChart(renderer: Renderer) {
+export type Chart = ReturnType<typeof createChart>;
+
+export function createChart(renderer: Renderer, stage: Stage) {
   const words = block('bay', 'words', 0.45);
   const made = piece(renderer, 'bay', [words]);
   const text = { ...made };
   const chart = find<SVGSVGElement>('[data-bay]');
-  /** The button over the water. */
-  const cover = find<HTMLButtonElement>('[data-sea]');
   const laid: Build = { clock: -1, done: false };
   const water = createWater();
   let print: Print | undefined;
+  /** For how long the water has been moving, and whether it's known to hold still. */
   let moving = 0;
+  let calm = false;
   let left = 0;
   let top = 0;
   let scale = 1;
@@ -116,13 +120,7 @@ export function createChart(renderer: Renderer) {
       laid.plan = plan(painted, 1.5);
       print = renderer.print(painted, laid.plan, pitch, null, print);
       water.fit(painted, onPage(OPEN.x, OPEN.y));
-      const own = made.element.getBoundingClientRect();
-      Object.assign(cover.style, {
-        left: `${left - scrollX - own.left}px`,
-        top: `${top - scrollY - own.top}px`,
-        width: `${width * scale}px`,
-        height: `${height * scale}px`,
-      });
+      calm = false;
     },
     *script(): Script {
       yield* build(laid);
@@ -142,7 +140,23 @@ export function createChart(renderer: Renderer) {
       text.tick(dt, now);
       if (!laid.done) return;
       laid.clock += dt;
-      moving += dt;
+      if (stage.still.matches) {
+        if (calm) return;
+        water.still();
+        water.flow(0, renderer);
+        calm = true;
+        return;
+      }
+      if (!motion.paused) moving += dt;
+      // The light leaves a wake.
+      if (stage.here(made) && !stage.busy() && water.wet(light.x, light.y))
+        water.push(
+          light.x,
+          light.y,
+          7,
+          -Math.min(500, Math.hypot(light.vx, light.vy)) * 0.24 * dt,
+        );
+      if (made.top < view.scroll + view.tall * 1.2) water.flow(dt, renderer);
     },
     draw(frame: Frame) {
       text.draw(frame);
@@ -165,12 +179,21 @@ export function createChart(renderer: Renderer) {
 
   return {
     made,
-    cover,
     laid,
     water,
     onPage,
     pointed,
     /** Page px to a unit of the drawing. */
     scale: () => scale,
+    /** Puts a button over all of it. */
+    cover(button: HTMLElement) {
+      const own = made.element.getBoundingClientRect();
+      Object.assign(button.style, {
+        left: `${box.left - scrollX - own.left}px`,
+        top: `${box.top - scrollY - own.top}px`,
+        width: `${box.right - box.left}px`,
+        height: `${box.bottom - box.top}px`,
+      });
+    },
   };
 }

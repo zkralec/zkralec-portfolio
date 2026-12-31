@@ -8,7 +8,8 @@
  */
 import type { Stage } from '../director';
 import { light, type Script } from '../light';
-import { does, type Frame } from '../piece';
+import { motion } from '../motion';
+import { does, find, type Frame } from '../piece';
 import { pointer } from '../pointer';
 import type { Color, Renderer } from '../render';
 import type { Place } from '../rest';
@@ -68,13 +69,14 @@ const PALE = 0.55;
 const PERCH = 2.4;
 
 export function createBay(renderer: Renderer, stage: Stage) {
-  const base = createChart(renderer);
-  const { made, cover, laid, water, onPage, pointed } = base;
+  const chart = createChart(renderer, stage);
+  const { made, laid, water, onPage, pointed } = chart;
   const plain = { ...made };
+  /** The button over the water. */
+  const cover = find<HTMLButtonElement>('[data-sea]');
   const serpent = createSerpent(renderer);
   const splash = createSplash(renderer);
-  const places = createPlaces(renderer, water);
-  const checks = [...document.querySelectorAll<SVGPathElement>('[data-check]')];
+  const places = createPlaces(renderer, chart);
   const voice = createVoice('[data-sighting]', stage);
 
   let size = 1;
@@ -167,7 +169,10 @@ export function createBay(renderer: Renderer, stage: Stage) {
       yield* surface(tempted() ? near(62) : haven(HOME));
       greets = false;
       let until = clock + STAYS;
-      for (let idle = 0; clock < until || (toy() && idle < WAITS);) {
+      for (
+        let idle = 0;
+        (clock < until && !motion.paused) || (toy() && idle < WAITS);
+      ) {
         if (tempted()) {
           yield* play();
           idle = 0;
@@ -741,7 +746,7 @@ export function createBay(renderer: Renderer, stage: Stage) {
     goal = undefined;
     has = false;
     sent = done = undefined;
-    greets = true;
+    greets = !motion.paused;
     again = false;
     was = false;
     splash.clear();
@@ -749,7 +754,6 @@ export function createBay(renderer: Renderer, stage: Stage) {
     life = lives();
   }
   /** Without motion it's just there, with the light on its nose. Calling it finds it somewhere else. */
-  let posed = false;
   function pose() {
     const spots = [HOME, ...CALLS.slice(0, 2)];
     lie(haven(spots[calls % spots.length]));
@@ -760,7 +764,6 @@ export function createBay(renderer: Renderer, stage: Stage) {
     roll = 0.3;
     clock = 0;
     look = perch();
-    posed = false;
   }
   const begin = () => (stage.still.matches ? pose() : settle());
   cover.hidden = false;
@@ -768,8 +771,7 @@ export function createBay(renderer: Renderer, stage: Stage) {
   return Object.assign(made, {
     measure() {
       plain.measure();
-      const scale = base.scale();
-      size = 2.57 * Math.min(1.2, Math.max(0.72, scale * 2.55));
+      size = 2.57 * clamp(chart.scale() * 2.55, 0.72, 1.2);
       const start = onPage(0, 0);
       const end = onPage(963, 2000);
       jumps = findJumps(
@@ -778,13 +780,8 @@ export function createBay(renderer: Renderer, stage: Stage) {
         size,
       );
       last = undefined;
-      places.fit(
-        checks.map(({ dataset }) => {
-          const [x, y] = (dataset.check ?? '').split(' ').map(Number);
-          return onPage(x, y);
-        }),
-        Math.min(2.3, Math.max(1.5, scale * 5)),
-      );
+      places.fit();
+      chart.cover(cover);
       begin();
     },
     finish() {
@@ -809,14 +806,7 @@ export function createBay(renderer: Renderer, stage: Stage) {
     tick(dt: number, time: number) {
       plain.tick(dt, time);
       voice.tick(dt);
-      if (!laid.done) return;
-      if (stage.still.matches) {
-        if (posed) return;
-        water.still();
-        water.flow(0, renderer);
-        posed = true;
-        return;
-      }
+      if (!laid.done || stage.still.matches) return;
       const here = stage.here(made);
       if (made.state === 'built' && !places.done()) {
         if (checking) {
@@ -829,7 +819,7 @@ export function createBay(renderer: Renderer, stage: Stage) {
       places.tick(dt);
       if (made.state === 'built') {
         // Someone who comes back gets to see it as well.
-        if (here && !was && now.up < 0.1) greets = true;
+        if (here && !was && now.up < 0.1) greets = !motion.paused;
         was = here;
         if (!stage.busy()) has = false;
         const calm = here && Math.hypot(light.vx, light.vy) < CALM;
@@ -852,15 +842,6 @@ export function createBay(renderer: Renderer, stage: Stage) {
       }
       does(made.element, places.done() ? doing() : `${places.passed()} passed`);
       splash.tick(dt);
-      // The light leaves a wake as well.
-      if (here && !stage.busy() && water.wet(light.x, light.y))
-        water.push(
-          light.x,
-          light.y,
-          7,
-          -Math.min(500, Math.hypot(light.vx, light.vy)) * 0.24 * dt,
-        );
-      if (made.top < view.scroll + view.tall * 1.2) water.flow(dt, renderer);
     },
     draw(frame: Frame) {
       plain.draw(frame);
