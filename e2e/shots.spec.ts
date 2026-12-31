@@ -6,6 +6,7 @@ import {
   jumpTo,
   lightOf,
   open,
+  pass,
   phone,
   scrolled,
   wide,
@@ -150,7 +151,7 @@ for (const [path, shots] of Object.entries(pages))
           await expectCurrent(parts, 0);
           // Once nobody needs it dim, all of it is there: dark, whatever the screen was, and in one color.
           await does(parts.frame, 'rests at 1');
-          await page.waitForTimeout(900);
+          await pass(page, 900);
           const whole = await lightOf(page, parts.frame);
           expect(whole.sum / 3).toBeLessThan(110);
           const [red, , blue] = whole.color;
@@ -190,13 +191,13 @@ for (const [path, shots] of Object.entries(pages))
           await aside(page);
           await does(parts.frame, 'rests at 2');
 
-          const diary = await follow(parts.frame);
+          const { read } = await follow(parts.frame);
           // A mouse that's only passing over one doesn't count.
           const by = await middleOf(parts.marks.nth(0));
           await page.mouse.move(by.x, by.y);
           await aside(page);
-          await page.waitForTimeout(3000);
-          expect((await diary()).map(({ does }) => does)).toEqual([
+          await pass(page, 3000);
+          expect((await read()).map(({ does }) => does)).toEqual([
             'rests at 2',
           ]);
         });
@@ -284,7 +285,7 @@ for (const [path, shots] of Object.entries(pages))
         await open(page, path);
         const { frame, marks } = await show(page, shots[0]);
         await does(frame, 'rests at 1');
-        const diary = await follow(frame);
+        const { read } = await follow(frame);
         const { x, y } = await middleOf(marks.nth(1));
         const cdp = await page.context().newCDPSession(page);
         const at = await scrolled(page);
@@ -296,7 +297,7 @@ for (const [path, shots] of Object.entries(pages))
           speed: 1600,
         });
         await expect.poll(() => scrolled(page)).toBeGreaterThan(at + 80);
-        expect((await diary()).map(({ does }) => does)).toEqual(['rests at 1']);
+        expect((await read()).map(({ does }) => does)).toEqual(['rests at 1']);
 
         await cdp.send('Input.synthesizePinchGesture', {
           x: 195,
@@ -345,11 +346,11 @@ for (const [path, shots] of Object.entries(pages))
           // Away from where the last one was, which can be on this one once the page has scrolled.
           await aside(page);
           await parts.frame.scrollIntoViewIfNeeded();
-          const diary = await follow(parts.frame);
+          const { read } = await follow(parts.frame);
           await parts.captions.nth(1).click();
           await does(parts.frame, 'points at 2');
           // It never draws, it's just there.
-          expect((await diary()).map(({ does }) => does)).toEqual([
+          expect((await read()).map(({ does }) => does)).toEqual([
             'rests at 1',
             'points at 2',
           ]);
@@ -386,7 +387,7 @@ for (const [path, shots] of Object.entries(pages))
           ).stats();
           return Math.max(...channels.map(({ max }) => max));
         };
-        await page.waitForTimeout(300);
+        await pass(page, 300);
         expect(await line()).toBeLessThan(60);
         arrive();
         await expect.poll(line).toBeGreaterThan(150);

@@ -360,6 +360,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
     antialias: false,
     depth: false,
     powerPreference: 'high-performance',
+    // Without a graphics card it would only crawl along. Then the page is its HTML.
+    failIfMajorPerformanceCaveat: true,
   });
   if (!context) return null;
   const gl = context;

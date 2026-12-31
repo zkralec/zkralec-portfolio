@@ -1,15 +1,16 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import {
+  type Entry,
   expectBuilt,
   follow,
   home,
   jumpTo,
   open,
+  pass,
   phone,
   piece,
   wide,
-  type Entry,
 } from './light';
 
 // The three pieces of the home page with something to play with: the CMMC audit program's tower, Ticket Triage's
@@ -110,8 +111,8 @@ test.describe('the CMMC audit program’s tower', () => {
       const box = (await button(page).boundingBox())!;
       const middle = box.y + box.height / 2;
       await page.mouse.move(box.x + box.width + 30, middle);
-      await page.waitForTimeout(1200);
-      const read = await follow(tower(page));
+      await pass(page, 1200);
+      const { read } = await follow(tower(page));
       // Right across the tower at once: the light has to hurry after it.
       await page.mouse.move(box.x + 60, middle);
       await expect(tower(page)).toHaveAttribute('data-does', /hides/);
@@ -129,7 +130,7 @@ test.describe('the CMMC audit program’s tower', () => {
         const down = own.findIndex(({ does }) => does === 'hides');
         const next = own.slice(down).find(({ does }) => does !== 'hides')!;
         expect(next.does).toBe('peeks');
-        // A little more than half a second, for a slow machine.
+        // A little more than half a second: by the clock, a frame or two late.
         expect(next.at - own[down].at).toBeLessThan(650);
       }
     });
@@ -140,15 +141,15 @@ test.describe('the CMMC audit program’s tower', () => {
       const box = (await button(page).boundingBox())!;
       const middle = box.y + box.height / 2;
       await page.mouse.move(box.x + box.width + 30, middle);
-      await page.waitForTimeout(1200);
-      const read = await follow(tower(page));
+      await pass(page, 1200);
+      const { read } = await follow(tower(page));
       const steps = 90;
       for (let i = 0; i <= steps; i++) {
         await page.mouse.move(
           box.x + box.width + 30 - (i / steps) * (box.width - 30),
           middle,
         );
-        await page.waitForTimeout(18);
+        await pass(page, 18);
       }
       expect(didOf(await read()).filter((each) => /hides/.test(each))).toEqual(
         [],
@@ -413,7 +414,7 @@ test.describe('Chessie', () => {
       page,
     }) => {
       await open(page);
-      const read = await follow(bay(page));
+      const { read, now } = await follow(bay(page));
       await jumpTo(page, 'bay');
       await expectBuilt(page, 'bay');
       await expectDoes(page, 'up');
@@ -432,8 +433,7 @@ test.describe('Chessie', () => {
         entries.find((entry) => entry.does === does)!.at;
       expect(at('under') - at('0 passed')).toBeLessThan(3000);
       // And it stays up for at least five seconds.
-      const now = await page.evaluate(() => performance.now());
-      await page.waitForTimeout(5000 - (now - at('up')));
+      await pass(page, at('up') + 5000 - (await now()));
       expect(await bay(page).getAttribute('data-does')).toBe('up');
     });
   });
@@ -447,7 +447,7 @@ test.describe('Chessie', () => {
       test.slow();
       await openAt(page, 'bay');
       await expectDoes(page, 'up');
-      const read = await follow(bay(page));
+      const { read } = await follow(bay(page));
       await water(page).focus();
       await page.keyboard.press('Enter');
       await expect(said(page)).toHaveText('Here comes Chessie');
@@ -480,7 +480,7 @@ test.describe('Chessie', () => {
           x + Math.cos(i / 9) * 26,
           y + Math.sin(i / 9) * 60,
         );
-        await page.waitForTimeout(16);
+        await pass(page, 16);
       }
       await expectDoes(page, 'leaps');
       await page.mouse.move(x, y);
@@ -532,10 +532,10 @@ test.describe('Chessie', () => {
               }),
             );
           };
-          await page.waitForTimeout(2500);
+          await pass(page, 2500);
           const up = await pale();
           await expectDoes(page, 'under');
-          await page.waitForTimeout(700);
+          await pass(page, 700);
           const gone = await pale();
           const rows = [...up.keys()].filter(
             (y) => up[y].filter((is, x) => is && !gone[y][x]).length > 3,
@@ -580,10 +580,10 @@ test.describe('with reduced motion', () => {
     await jumpTo(page, 'bay');
     const before = await page.screenshot();
     await press('bay', 'Call Chessie');
-    await page.waitForTimeout(200);
+    await pass(page, 200);
     const after = await page.screenshot();
     expect(before.equals(after), 'Chessie is somewhere else').toBe(false);
-    await page.waitForTimeout(300);
+    await pass(page, 300);
     expect(after.equals(await page.screenshot()), 'and holds still').toBe(true);
   });
 });

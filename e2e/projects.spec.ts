@@ -16,6 +16,7 @@ import {
   loseCanvas,
   menu,
   open,
+  pass,
   piece,
   wide,
   withoutWebGL,
@@ -448,14 +449,14 @@ for (const project of projects) {
                 ),
               )
               .toBe(true);
-          await page.waitForTimeout(300);
+          await pass(page, 300);
           const before = await page.screenshot();
           const { channels } = await sharp(before).stats();
           expect(
             Math.max(...channels.map(({ mean }) => mean)),
             `${name} is drawn`,
           ).toBeGreaterThan(9);
-          await page.waitForTimeout(400);
+          await pass(page, 400);
           expect(
             before.equals(await page.screenshot()),
             `${name} holds still`,
@@ -550,7 +551,7 @@ test.describe('Artata’s pictures', () => {
       );
       await expectBuilt(page, name);
       // Its last rows are still cooling.
-      await page.waitForTimeout(900);
+      await pass(page, 900);
       const { color } = await lightOf(page, frame);
       const { channels } = await sharp(
         await sharp(`public/images/${file}.webp`)
@@ -573,12 +574,12 @@ test.describe('the map of the Bay', () => {
   test('is finished once it’s built, without Chessie', async ({ page }) => {
     await open(page, '/work/chesapeake-community-connect/');
     const map = piece(page, 'bay');
-    const does = await follow(map);
+    const { read } = await follow(map);
     await expectBuilt(page, 'bay');
     // On the home page it comes up about now.
-    await page.waitForTimeout(3000);
+    await pass(page, 3000);
     await expect(map).toHaveAttribute('data-does', '5 passed');
-    for (const { does: did } of await does())
+    for (const { does: did } of await read())
       expect(did).toMatch(/^(\d passed)?$/);
     await expect(map.getByRole('button')).toHaveCount(0);
     expect(await page.locator('main').textContent()).not.toContain('Chessie');
@@ -622,11 +623,11 @@ test.describe('CMMC’s tower', () => {
   }) => {
     await open(page, '/work/cmmc-audit/');
     const tower = page.locator('[data-tower]');
-    const does = await follow(tower);
+    const { read } = await follow(tower);
     await expectBuilt(page, 'cmmc');
     await expect(tower).toHaveAttribute('data-does', /^(watches ?){5}$/);
     // They come out by themselves, where the home page has the light go round and find them.
-    expect((await does()).length).toBeLessThan(8);
+    expect((await read()).length).toBeLessThan(8);
     await page
       .getByRole('button', { name: 'Put the next computer to bed' })
       .focus();

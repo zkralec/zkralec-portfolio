@@ -27,6 +27,24 @@ export async function open(page: Page, path = home) {
   await expect(page.locator('html')).toHaveAttribute('data-light', 'on');
 }
 export const scrolled = (page: Page) => page.evaluate(() => scrollY);
+/**
+ * Waits for this long by the page's own clock, in ms. A frame that's late counts as 50 ms at most, there (director.ts)
+ * and here, so a slow computer sees the same.
+ */
+export const pass = (page: Page, ms: number) =>
+  page.evaluate(
+    (ms) =>
+      new Promise<void>((done) => {
+        let last = performance.now();
+        requestAnimationFrame(function tick(now) {
+          ms -= Math.min(50, Math.max(0, now - last));
+          last = now;
+          if (ms > 0) requestAnimationFrame(tick);
+          else done();
+        });
+      }),
+    ms,
+  );
 /** Puts a spot in the page at the top of the screen, at once. The light knows a frame later, so it waits for that. */
 export const jump = (page: Page, to: number) =>
   page.evaluate(
@@ -101,27 +119,35 @@ export async function expectNoDeadButtons(page: Page) {
     await expect(button).toBeHidden();
 }
 
-/** One thing a drawing was up to, and when it began, in ms. */
+/** One thing a drawing was up to, and when it began, in ms by the page's own clock (`pass`). */
 export interface Entry {
   does: string;
   at: number;
 }
-/** Writes down what a drawing is up to from now on. Read it with the function that this gives back. */
+/**
+ * Writes down what a drawing is up to from now on. `read` gives back the entries, and `now` tells the time they go by.
+ */
 export async function follow(drawing: Locator) {
   const diary = await drawing.evaluateHandle((element: HTMLElement) => {
-    const entries: { does: string; at: number }[] = [];
+    const diary = { entries: [] as { does: string; at: number }[], now: 0 };
+    let last = performance.now();
+    requestAnimationFrame(function tick(now) {
+      diary.now += Math.min(50, Math.max(0, now - last));
+      last = now;
+      requestAnimationFrame(tick);
+    });
     const note = () =>
-      entries.push({
-        does: element.dataset.does ?? '',
-        at: performance.now(),
-      });
+      diary.entries.push({ does: element.dataset.does ?? '', at: diary.now });
     note();
     new MutationObserver(note).observe(element, {
       attributeFilter: ['data-does'],
     });
-    return entries;
+    return diary;
   });
-  return (): Promise<Entry[]> => diary.jsonValue();
+  return {
+    read: async (): Promise<Entry[]> => (await diary.jsonValue()).entries,
+    now: async () => (await diary.jsonValue()).now,
+  };
 }
 
 /** How bright a part of the screen is on average, and its color as [red, green, blue]. */
@@ -136,7 +162,7 @@ export async function lightOf(page: Page, element: Locator) {
 /** How much of the screen is clearly different from one moment to the next, in px times three colors. */
 export async function changes(page: Page) {
   const before = await page.screenshot();
-  await page.waitForTimeout(400);
+  await pass(page, 400);
   const pixels = await sharp(before)
     .composite([{ input: await page.screenshot(), blend: 'difference' }])
     .removeAlpha()

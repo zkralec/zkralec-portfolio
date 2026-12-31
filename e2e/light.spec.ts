@@ -14,6 +14,7 @@ import {
   loseCanvas,
   menu,
   open,
+  pass,
   phone,
   piece,
   scrolled,
@@ -481,7 +482,7 @@ test.describe('reduced motion', () => {
       await expect(piece(page, name)).toHaveAttribute('data-state', 'built');
     for (const name of ['name', 'artata', 'triage', 'cmmc', 'bay', 'contact']) {
       await jumpTo(page, name);
-      await page.waitForTimeout(150);
+      await pass(page, 150);
       const before = await page.screenshot();
       // It's there: the canvas has more on it than the light.
       const { channels } = await sharp(before).stats();
@@ -489,7 +490,7 @@ test.describe('reduced motion', () => {
         Math.max(...channels.map(({ mean }) => mean)),
         `${name} is drawn`,
       ).toBeGreaterThan(8);
-      await page.waitForTimeout(400);
+      await pass(page, 400);
       expect(
         before.equals(await page.screenshot()),
         `${name} holds still`,
@@ -599,7 +600,7 @@ test.describe('building', () => {
     const top = await topOf(piece(page, 'artata'));
     // Less than half of it.
     await jump(page, top - 540);
-    await page.waitForTimeout(800);
+    await pass(page, 800);
     await expect(piece(page, 'artata')).not.toHaveAttribute('data-state');
 
     await jump(page, top);
@@ -609,9 +610,9 @@ test.describe('building', () => {
     );
     await expectBuilt(page, 'artata');
     await jump(page, 0);
-    await page.waitForTimeout(300);
+    await pass(page, 300);
     await jump(page, top);
-    await page.waitForTimeout(300);
+    await pass(page, 300);
     await expect(piece(page, 'artata')).toHaveAttribute('data-state', 'built');
   });
 
@@ -622,7 +623,7 @@ test.describe('building', () => {
     await expectBuilt(page, 'name');
     await jumpTo(page, 'bay');
     await expect(piece(page, 'bay')).toHaveAttribute('data-state', 'building');
-    await page.waitForTimeout(500);
+    await pass(page, 500);
     await jumpTo(page, 'triage');
     await expect(piece(page, 'bay')).toHaveAttribute('data-state', 'waiting');
     await expectBuilt(page, 'triage');
@@ -642,8 +643,7 @@ test.describe('on a slow connection', () => {
     await page.goto(path, { waitUntil: 'commit' });
     const title = page.getByRole('heading', { level: 1 });
     await expect(page.locator('html')).toHaveClass(/early/);
-    const waited = await page.evaluate(() => performance.now());
-    expect(waited).toBeLessThan(2000);
+    expect(await page.evaluate(() => performance.now())).toBeLessThan(2000);
     await expect(page.locator('html')).not.toHaveAttribute('data-light');
     await expect(title).not.toHaveCSS('color', 'rgba(0, 0, 0, 0)');
     await expect(piece(page, 'name').locator('.line')).not.toHaveCSS(
@@ -709,6 +709,22 @@ test.describe('the page is its HTML', () => {
     await withoutWebGL(page);
     await page.goto(path);
     await expectText(page);
+  });
+
+  // The processor would draw it, a few frames a second.
+  test('on a computer without a graphics card', async ({
+    playwright,
+    baseURL,
+  }) => {
+    const browser = await playwright.chromium.launch({
+      channel: 'chromium',
+      args: ['--disable-gpu'],
+    });
+    const page = await browser.newPage({ baseURL });
+    await page.goto(path);
+    await expectText(page);
+    await expectNoDeadButtons(page);
+    await browser.close();
   });
 
   test('when the canvas is lost', async ({ page }) => {
