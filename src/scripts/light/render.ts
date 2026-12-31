@@ -450,6 +450,26 @@ export function createRenderer(canvas: HTMLCanvasElement) {
       gl.bindVertexArray(empty);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
+    /** Draws nothing outside a box on the page until it's given none. */
+    keepTo(box?: Box) {
+      if (!box) {
+        gl.disable(gl.SCISSOR_TEST);
+        return;
+      }
+      const [left, right, top, bottom] = [
+        box.left,
+        box.right,
+        box.top - scroll,
+        box.bottom - scroll,
+      ].map((value) => Math.round(value * density));
+      gl.enable(gl.SCISSOR_TEST);
+      gl.scissor(
+        left,
+        canvas.height - bottom,
+        Math.max(0, right - left),
+        Math.max(0, bottom - top),
+      );
+    },
     /** Where the light is, and how strong. */
     lightAt: (): [number, number, number] => [lightX, lightY, lightPower],
     hot,

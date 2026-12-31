@@ -241,24 +241,17 @@ html:not(.lit) .menu a:hover {
   align-content: center;
   gap: var(--spacing-7);
 }
-/* A row for each of a hundred computers. Four need attention: they stay lit. */
-.fleet {
-  --row: clamp(3px, 0.5svh, 6px);
-  --lit: linear-gradient(var(--ink), var(--ink)) no-repeat;
-  max-width: 30rem;
-  height: calc(100 * var(--row));
-  background:
-    var(--lit) 0 calc(11 * var(--row)) / 100% calc(var(--row) / 2),
-    var(--lit) 0 calc(37 * var(--row)) / 100% calc(var(--row) / 2),
-    var(--lit) 0 calc(58 * var(--row)) / 100% calc(var(--row) / 2),
-    var(--lit) 0 calc(86 * var(--row)) / 100% calc(var(--row) / 2),
-    repeating-linear-gradient(
-      color-mix(in srgb, var(--ink) 30%, transparent) 0 calc(var(--row) / 2),
-      transparent 0 var(--row)
-    );
+/* What the words leave of a phone's screen. */
+.tower {
+  height: min(54svh, 100svh - 24rem);
+  min-height: 19rem;
 }
-.lit .fleet {
+/* A button over a whole drawing. The script gives it its place. */
+.reach {
+  position: absolute;
+  border: 0;
   background: none;
+  touch-action: pan-y;
 }
 
 .piece-bay {
@@ -396,8 +389,8 @@ html:not(.lit) .menu a:hover {
     align-items: center;
     gap: clamp(3rem, 6.6vw, 8rem);
   }
-  .fleet {
-    --row: clamp(3px, 0.68svh, 8px);
+  .tower {
+    height: calc(100svh - 2 * var(--spacing-gutter));
   }
   .piece-bay {
     grid-template: 1fr / minmax(0, 11fr) minmax(0, 14fr);
