@@ -18,6 +18,7 @@
     "test:scripts": "node --test \"scripts/**/*.test.ts\" \"src/**/*.test.ts\"",
     "commits": "node --env-file-if-exists=.env scripts/commits/build.ts",
     "poster": "node scripts/poster/build.ts",
+    "still": "node scripts/light/still.ts",
     "astro": "astro"
   },
   "dependencies": {

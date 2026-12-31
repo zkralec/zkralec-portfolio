@@ -339,6 +339,16 @@ html:not(.lit) .menu a:hover {
   height: min(54svh, 100svh - 24rem);
   min-height: 19rem;
 }
+/* A picture of it, for when there's no canvas. */
+.still {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: left bottom;
+}
+.lit .still {
+  display: none;
+}
 /* A button over a whole drawing. The script gives it its place. */
 .reach {
   position: absolute;
