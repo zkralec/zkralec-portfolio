@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import { formatYearMonth } from '../src/lib/dates';
 import {
   expectBuilt,
+  expectFocusOnScreen,
   expectText,
   follow,
   home,
@@ -394,6 +395,15 @@ for (const project of projects) {
         else await expect(focused).toHaveAccessibleName(stop);
         await expect(focused).toBeInViewport();
       }
+    });
+
+    test.describe('where the page is tighter', () => {
+      test.use({ reducedMotion: 'reduce' });
+
+      test('all of what has the focus is on the screen', async ({ page }) => {
+        test.slow();
+        await expectFocusOnScreen(page, path);
+      });
     });
 
     test('the light builds the title and the pictures, and all other text is there right away', async ({

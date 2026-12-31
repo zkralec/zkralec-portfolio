@@ -5,6 +5,22 @@ import type { Piece } from './piece';
 import type { Place } from './rest';
 import { view } from './view';
 
+/** This far from the edge of the screen is a link that someone tabs to, in px, and so is its focus ring. */
+const EDGE = 12;
+/**
+ * What comes on screen with a link that someone tabs to: all of its piece, or as much of it as fits. That's its
+ * lower end, if the link is in there.
+ */
+function roomOf(piece: Element, link: DOMRect): [from: number, to: number] {
+  const { top, bottom } = piece.getBoundingClientRect();
+  if (bottom - top <= innerHeight) return [top, bottom];
+  const below = parseFloat(getComputedStyle(piece).paddingBottom);
+  const end = bottom - Math.max(0, below - EDGE);
+  const from = Math.max(top, Math.min(link.top - EDGE, end - innerHeight));
+  // A little less than the screen, or the browser takes it for something that can't be brought there.
+  return [from + 1, from + innerHeight - 1];
+}
+
 export function createLinks(
   menu: HTMLElement | undefined,
   cast: () => Piece[],
@@ -85,23 +101,23 @@ export function createLinks(
       tail.out && there && link
         ? Math.min(1.9, Math.max(1.2, link.size * 0.055))
         : 0,
-    /** Finds the menu's links, and gives every other one the room of its whole piece. */
+    /** Finds the menu's links, and gives every other one the room of its piece. */
     measure() {
       places.clear();
       for (const anchor of (menu && layoutOf(menu)?.links) ?? [])
         places.set(anchor.element, { anchor, plain: true });
-      const rooms = cast().flatMap(({ element }) => {
-        const { top, bottom } = element.getBoundingClientRect();
-        // One that goes on for longer than the screen can't be brought there whole.
-        if (bottom - top > innerHeight * 1.5) return [];
+      const rooms = cast().flatMap(({ element, tall }) => {
+        // In one that goes on for longer than the screen it's enough that the link itself is there.
+        if (tall > innerHeight * 1.5) return [];
         return [...element.querySelectorAll<HTMLElement>(stops)].map((link) => {
           const own = link.getBoundingClientRect();
-          return { link, above: own.top - top, below: bottom - own.bottom };
+          const [from, to] = roomOf(element, own);
+          return { link, above: own.top - from, below: to - own.bottom };
         });
       });
       for (const link of document.querySelectorAll<HTMLElement>(stops))
         link.style.scrollMarginBlock = '';
-      // So tabbing to one brings all of its piece on screen, and the light can build it.
+      // So tabbing to one brings its piece on screen too, and the light can build it.
       for (const { link, above, below } of rooms)
         link.style.scrollMarginBlock = `${above}px ${below}px`;
     },

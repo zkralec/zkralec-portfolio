@@ -3,6 +3,7 @@ import sharp from 'sharp';
 import {
   changes,
   expectBuilt,
+  expectFocusOnScreen,
   expectText,
   home as path,
   jump,
@@ -249,6 +250,15 @@ test.describe('links', () => {
       expect(Math.abs(top), `${name}'s top`).toBeLessThan(80);
       expect(Math.abs(bottom), `${name}'s bottom`).toBeLessThan(80);
     }
+  });
+
+  test.describe('where a piece doesn’t fit on the screen', () => {
+    test.use({ reducedMotion: 'reduce' });
+
+    test('what has the focus still does', async ({ page }) => {
+      test.slow();
+      await expectFocusOnScreen(page, path);
+    });
   });
 });
 
