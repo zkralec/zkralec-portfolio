@@ -1,0 +1,62 @@
+---
+/**
+ * A screenshot on a project's page: the part of it that matters, one line about it and a link to the original.
+ * The light draws it in the project's color and shows the original where it goes over it
+ * (src/scripts/light/shot.ts). Without the canvas LitFilter.astro colors it, and the pointer shows the original.
+ * What's passed in goes under the line, in small.
+ */
+import type { Work } from '../../lib/content';
+import { levelsOf, nameOf } from '../../lib/shots';
+
+interface Props {
+  /** The piece's name: "shot-1". */
+  name: string;
+  shot: NonNullable<Work['data']['short']>['shots'][number];
+  /** All of the project's screenshots, which have the alt texts. */
+  screenshots: Work['data']['screenshots'];
+}
+
+const { name, shot, screenshots } = Astro.props;
+const { src, caption, crop, small } = shot;
+const original = screenshots.find((each) => each.src === src);
+if (!original) throw new Error(`${src} isn't one of the screenshots`);
+const { light, low, high } = await levelsOf(src, crop);
+---
+
+<figure
+  class="piece shot"
+  data-piece={name}
+  style={`--shape: ${(crop[2] / crop[3]).toFixed(4)}`}
+>
+  <div
+    class="frame"
+    data-shot={light ? 'light' : 'dark'}
+    data-levels={`${low.toFixed(3)} ${high.toFixed(3)}`}
+  >
+    <picture>
+      <source
+        media="(max-width: 63.99rem)"
+        srcset={`/work/shots/${nameOf(src, true)}.avif`}
+        width={small[2]}
+        height={small[3]}
+      />
+      <img
+        src={`/work/shots/${nameOf(src)}.avif`}
+        width={crop[2]}
+        height={crop[3]}
+        alt={original.alt}
+        loading="lazy"
+        decoding="async"
+      />
+    </picture>
+  </div>
+  <figcaption data-ink="words">
+    <p class="line">{caption}</p>
+    <slot />
+    <p class="how">
+      <a href={src}>
+        Open full size<span class="sr-only">: {caption}</span>
+      </a>
+    </p>
+  </figcaption>
+</figure>
