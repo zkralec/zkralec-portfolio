@@ -112,10 +112,10 @@ export function createTriage(renderer: Renderer, stage: Stage) {
     for (const each of [scene.team, scene.asks]) if (each) show(each);
   }
 
+  const textOf = (each?: Element) =>
+    each?.textContent?.replace(/\s+/g, ' ').trim();
   function say() {
     const { element, team, asks } = scene;
-    const textOf = (each?: Element) =>
-      each?.textContent?.replace(', swap', '').replace(/\s+/g, ' ').trim();
     const says = [...element.querySelectorAll('[data-says]')]
       .map(textOf)
       .join(' ');
@@ -155,6 +155,7 @@ export function createTriage(renderer: Renderer, stage: Stage) {
   for (const { who } of scenes) {
     if (!who) continue;
     who.button.disabled = false;
+    who.button.setAttribute('aria-label', `${textOf(who.button)}, swap`);
     who.button.addEventListener('click', ({ detail }) => {
       voice.after(detail === 0);
       if (ready()) turnTo(nextWay(), true);

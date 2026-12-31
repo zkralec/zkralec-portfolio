@@ -268,9 +268,6 @@ html:not(.lit) .menu a:hover {
   position: absolute;
   inset: calc(50% - var(--target-min) / 2) -0.5rem;
 }
-.who .sr-only {
-  position: absolute;
-}
 .scene:not([data-list]) .decided .who,
 .scene[data-large] .who {
   display: flex;
