@@ -132,7 +132,7 @@ const roles = [
 const lights = [
   ['--color-light-void', 'The page'],
   ['--color-light-name', 'The name and plain text'],
-  ['--color-light-quiet', 'Labels in a full story, “Pause motion”'],
+  ['--color-light-quiet', 'Labels and notes, “Pause motion”'],
   ['--color-light-rule', 'Lines in a full story and at a caption'],
   ['--color-light-artata', 'Artata'],
   ['--color-light-triage', 'Ticket Triage'],
@@ -230,6 +230,22 @@ const scaleRoles: Record<string, { use: string; class: string }> = {
   '--text-h2': { use: 'h2 in the display face', class: 'sg-sample-display' },
   '--text-h1': { use: 'h1 in the display face', class: 'sg-sample-display' },
   '--text-display': { use: 'The hero line', class: 'sg-sample-display' },
+  '--text-light-note': {
+    use: 'The light: short texts on a project’s page, and links',
+    class: 'sg-sample-body',
+  },
+  '--text-light-line': {
+    use: 'The light: the one sentence about a project',
+    class: 'sg-sample-body',
+  },
+  '--text-light-next': {
+    use: 'The light: the next and the previous project',
+    class: 'sg-sample-display',
+  },
+  '--text-light-title': {
+    use: 'The light: a project’s name',
+    class: 'sg-sample-display',
+  },
 };
 const scale = declared('--text-').map((token) => ({
   ...token,

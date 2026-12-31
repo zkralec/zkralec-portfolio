@@ -74,7 +74,7 @@
      and the rows cool to the piece's own color. One at a time, on near-black. */
   --color-light-void: #060709; /* The page. */
   --color-light-name: #cfc4b0; /* The name, and the plain text after the work. */
-  --color-light-quiet: #9b9385; /* Labels in a project's full story, and "Pause motion". */
+  --color-light-quiet: #9b9385; /* Labels in a full story, a note under a picture, "Pause motion". */
   --color-light-rule: #36332f; /* Lines there, and beside a picture's captions. */
   --color-light-artata: var(--color-ramp-0);
   --color-light-triage: #4c97ff;
@@ -115,11 +115,18 @@
   --text-h1--line-height: var(--leading-title);
   --text-display: clamp(3.25rem, 2.23rem + 4.19vw, 6rem); /* 52 → 96 */
   --text-display--line-height: var(--leading-display);
+  /* The light's pages say little, with a lot of room around it. */
+  --text-light-note: clamp(1.125rem, 1.02rem + 0.42vw, 1.375rem); /* 18 → 22 */
+  --text-light-line: clamp(1.25rem, 1.05rem + 0.85vw, 1.875rem); /* 20 → 29 */
+  --text-light-next: clamp(1.75rem, 1.55rem + 0.75vw, 2.25rem); /* 28 → 36 */
+  --text-light-title: clamp(2.5rem, 1.9rem + 2.4vw, 4rem); /* 40 → 64 */
 
   --leading-*: initial;
   --leading-label: 1.4;
   --leading-body: 1.6;
   --leading-lead: 1.45;
+  --leading-light: 1.5; /* The light's pages: bright text on black needs more. */
+  --leading-line: 1.35; /* The one sentence about a project there. */
   --leading-heading: 1.2; /* h3, h4 */
   --leading-title: 1.06; /* h1, h2 */
   --leading-display: 0.96;
