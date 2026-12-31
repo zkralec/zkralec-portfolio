@@ -505,37 +505,46 @@ test.describe('Chessie', () => {
       await expect(said(page)).toHaveText('and flips it back to you');
     });
 
-    test('most of the Bay shows while it’s up', async ({ page }) => {
-      await openAt(page, 'bay');
-      await expectDoes(page, 'up');
-      const clip = (await bay(page).locator('[data-bay]').boundingBox())!;
-      /** What's nearly white: Chessie, and the check marks, which stay. The Bay is purple. */
-      const pale = async () => {
-        const { data, info } = await sharp(await page.screenshot({ clip }))
-          .removeAlpha()
-          .raw()
-          .toBuffer({ resolveWithObject: true });
-        return Array.from({ length: info.height }, (_, y) =>
-          Array.from({ length: info.width }, (_, x) => {
-            const from = 3 * (y * info.width + x);
-            const color = [...data.subarray(from, from + 3)];
-            const most = Math.max(...color);
-            return most > 130 && most - Math.min(...color) < 0.2 * most;
-          }),
-        );
-      };
-      await page.waitForTimeout(2500);
-      const up = await pale();
-      await expectDoes(page, 'under');
-      await page.waitForTimeout(700);
-      const gone = await pale();
-      const rows = [...up.keys()].filter(
-        (y) => up[y].filter((is, x) => is && !gone[y][x]).length > 3,
-      );
-      const share = (rows[rows.length - 1] - rows[0]) / up.length;
-      expect(share).toBeGreaterThan(0.12);
-      expect(share).toBeLessThan(0.33);
-    });
+    // Held sideways the Bay is less high, and Chessie is just as large.
+    for (const { held, viewport, most } of [
+      { held: 'upright', viewport: phone.viewport, most: 0.33 },
+      { held: 'sideways', viewport: { width: 844, height: 390 }, most: 0.45 },
+    ])
+      test.describe(`held ${held}`, () => {
+        test.use({ viewport });
+
+        test('most of the Bay shows while it’s up', async ({ page }) => {
+          await openAt(page, 'bay');
+          await expectDoes(page, 'up');
+          const clip = (await bay(page).locator('[data-bay]').boundingBox())!;
+          /** What's nearly white: Chessie, and the check marks, which stay. The Bay is purple. */
+          const pale = async () => {
+            const { data, info } = await sharp(await page.screenshot({ clip }))
+              .removeAlpha()
+              .raw()
+              .toBuffer({ resolveWithObject: true });
+            return Array.from({ length: info.height }, (_, y) =>
+              Array.from({ length: info.width }, (_, x) => {
+                const from = 3 * (y * info.width + x);
+                const color = [...data.subarray(from, from + 3)];
+                const [low, high] = [Math.min(...color), Math.max(...color)];
+                return high > 130 && high - low < 0.2 * high;
+              }),
+            );
+          };
+          await page.waitForTimeout(2500);
+          const up = await pale();
+          await expectDoes(page, 'under');
+          await page.waitForTimeout(700);
+          const gone = await pale();
+          const rows = [...up.keys()].filter(
+            (y) => up[y].filter((is, x) => is && !gone[y][x]).length > 3,
+          );
+          const share = (rows[rows.length - 1] - rows[0]) / up.length;
+          expect(share).toBeGreaterThan(0.12);
+          expect(share).toBeLessThan(most);
+        });
+      });
   });
 
   test.describe('without JavaScript', () => {
