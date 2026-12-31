@@ -586,8 +586,7 @@ html:not(.lit) .frame:not(:hover)::after,
   pointer-events: none;
 }
 .shot figcaption,
-.shot .line,
-.shot .proof {
+.shot .line {
   max-width: none;
 }
 @media (hover: hover) {
