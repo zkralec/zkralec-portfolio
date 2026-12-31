@@ -1,4 +1,4 @@
-/* /lab/light and the takes on its pieces: the canvas the light draws on, and the text it draws. */
+/* The light's pages, /lab/light and the projects' own: the canvas it draws on, and the text it draws. */
 html,
 body {
   background: var(--color-light-void);
@@ -65,6 +65,23 @@ html:not(.lit) .menu a:hover {
   }
 }
 
+/* On a project's own page it's there from the start. Its first link leads home, on a phone in a line of its own. */
+.lit .menu.away {
+  animation: none;
+}
+@media (max-width: 47.99rem) {
+  .menu.away {
+    left: var(--spacing-gutter);
+  }
+  .menu.away ul {
+    justify-content: flex-start;
+    column-gap: clamp(var(--spacing-2), 32.5vw - 6rem, var(--spacing-5));
+  }
+  .menu.away li:first-child {
+    flex-basis: 100%;
+  }
+}
+
 .light {
   position: relative;
 }
@@ -93,7 +110,8 @@ html:not(.lit) .menu a:hover {
   color: color-mix(in srgb, white 62%, var(--ink));
   background: none;
 }
-.lit .piece :is(h1, h2, h3, p, li, mark, a, output) {
+/* What the canvas draws. A full story is only ever plain text. */
+.lit .piece :is(h1, h2, h3, p, li, mark, a, output):not(.told *) {
   color: transparent;
   text-decoration: none;
 }
@@ -336,6 +354,7 @@ html:not(.lit) .menu a:hover {
 }
 /* What the words leave of a phone's screen. */
 .tower {
+  position: relative;
   height: min(54svh, 100svh - 24rem);
   min-height: 19rem;
 }
@@ -440,7 +459,263 @@ html:not(.lit) .menu a:hover {
   font-size: var(--text-lead);
 }
 
+/* ------------------------------------------------------------------------------- A project's own page */
+.study {
+  --project: var(--color-light-name);
+  /* The drawing at its top and the words beside that are columns all the way down. */
+  --side: clamp(16rem, 31vw, 32rem);
+  --between: clamp(3rem, 6.6vw, 8rem);
+}
+.study-cmmc {
+  --project: var(--color-light-cmmc);
+}
+.study .piece {
+  --ink: var(--project);
+  min-height: 0;
+  padding-block: clamp(3.5rem, 9svh, 6.5rem);
+}
+.study .piece h1 {
+  font-size: clamp(2.5rem, 1.9rem + 2.4vw, 4rem);
+}
+.study .piece h2 {
+  font-size: var(--text-h2);
+}
+.study .piece-cmmc {
+  min-height: 100svh;
+  padding-block: var(--spacing-gutter);
+}
+/*
+ * There it stands from the start, as a picture until the canvas has it. So that both are the same size, a floor
+ * is a whole number of the light's rows high here too, all of it is 17.7 floors high, and it's just wide enough
+ * for windows as far apart as the floors, or 1.32 times as far on a phone (cmmc/tower.ts). The picture has some
+ * room around that, for the light (scripts/light/still.ts).
+ */
+.stands {
+  --row: 2.5px;
+  --high: min(54svh, 100svh - 26rem);
+  --wide: 12.21;
+}
+.stands .tower {
+  --floor: calc(max(19rem, var(--high)) / 17.7);
+  --floor: round(down, max(19rem, var(--high)) / 17.7, var(--row));
+  width: calc(var(--floor) * var(--wide));
+  height: calc(var(--floor) * 17.7 + 0.5px);
+  min-height: 0;
+}
+.stands .still {
+  position: absolute;
+  left: calc(var(--floor) * -0.4);
+  bottom: calc(var(--floor) * -0.4);
+  width: calc(var(--floor) * (var(--wide) + 3.6));
+  max-width: none;
+  height: auto;
+}
+.lit .stands .still {
+  display: block;
+}
+[data-light='on'].lit .stands .still {
+  visibility: hidden;
+}
+.stands .words {
+  position: relative;
+}
+@media (max-width: 47.99rem) {
+  .study .piece-cmmc {
+    padding-top: calc(var(--spacing-3) + 2 * var(--target-min));
+  }
+}
+
+.notes {
+  display: grid;
+  gap: var(--spacing-8);
+}
+.note {
+  display: grid;
+  gap: var(--spacing-4);
+}
+.note p {
+  --ink: var(--color-light-name);
+  color: var(--ink);
+  font-size: clamp(1.125rem, 1.02rem + 0.42vw, 1.375rem);
+  line-height: 1.5;
+}
+
+/* A screenshot goes from edge to edge of a phone, so its text is as large as it gets. */
+.shot {
+  display: grid;
+  gap: var(--spacing-5);
+}
+.frame {
+  position: relative;
+  width: 100vw;
+  max-width: 40rem;
+  margin-inline: calc(-1 * var(--spacing-gutter));
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.frame img {
+  width: 100%;
+  pointer-events: none;
+}
+.lit .frame:not([data-missing]) img {
+  opacity: 0;
+}
+/* The light is the pointer. */
+.lit [data-state='built'] .frame {
+  cursor: none;
+}
+/* Without the canvas they're the same color, with the same rows, until the pointer comes. */
+.lit-filter {
+  position: absolute;
+}
+html:not(.lit) .frame:not(:hover) img,
+.told .work-shot-link:not(:hover, :focus-visible) img {
+  filter: url('#lit');
+}
+html:not(.lit) .frame:not(:hover)::after,
+.told .work-shot-link:not(:hover, :focus-visible)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    color-mix(in srgb, var(--color-light-void) 35%, transparent) 0 1px,
+    transparent 1px 3px
+  );
+  pointer-events: none;
+}
+.shot figcaption,
+.shot .line,
+.shot .proof {
+  max-width: none;
+}
+@media (hover: hover) {
+  .shot .by-touch {
+    display: none;
+  }
+}
+@media (hover: none) {
+  .shot .by-mouse {
+    display: none;
+  }
+}
+
+.story {
+  --ink: var(--project);
+}
+.study .story summary {
+  gap: 0.4em;
+  width: fit-content;
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: var(--text-h2);
+  line-height: 1.3;
+  letter-spacing: var(--tracking-display);
+  list-style: none;
+}
+.story summary::-webkit-details-marker {
+  display: none;
+}
+.opens {
+  width: 0.5em;
+  height: 0.5em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.lit .opens {
+  stroke: transparent;
+}
+.story details[open] .closed,
+.story details:not([open]) .open {
+  display: none;
+}
+/* The long version is quiet: the page's plain text, with the headings in the project's color. */
+.told {
+  --color-canvas: var(--color-light-void);
+  --color-graphite-2: transparent;
+  --color-text: var(--color-light-name);
+  --color-text-2: var(--color-light-name);
+  --color-text-3: var(--color-light-quiet);
+  --color-rule: var(--color-light-rule);
+  --color-rule-strong: var(--color-light-quiet);
+  --color-link-underline: var(--project);
+  --color-link-underline-hover: var(--project);
+  margin-top: var(--spacing-7);
+  color: var(--color-text);
+}
+.told a {
+  color: inherit;
+}
+.study .told h2 {
+  margin-top: var(--spacing-8);
+  color: var(--project);
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: var(--text-h3);
+  letter-spacing: var(--tracking-display);
+}
+.told .outcome {
+  max-width: var(--container-measure);
+  font-size: var(--text-lead);
+  line-height: var(--leading-lead);
+}
+.told .facts {
+  margin-top: var(--spacing-6);
+}
+/* The stack is words in a row, without a box around each. */
+.told .tag-list {
+  gap: var(--spacing-1) var(--spacing-5);
+}
+.told .tag-list > li {
+  padding: 0;
+  border: 0;
+  font-size: inherit;
+  line-height: inherit;
+}
+.told .work-shot-link {
+  position: relative;
+}
+@media (max-width: 47.99rem) {
+  /* The light goes along the edge. */
+  .told {
+    padding-right: var(--spacing-3);
+  }
+}
+
+.pager ul {
+  display: grid;
+  gap: var(--spacing-5);
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: var(--text-h2);
+  line-height: 1.2;
+  letter-spacing: var(--tracking-display);
+}
+/* High enough that the light comes down to it at the end of the page. */
+.study .pager {
+  --ink: var(--color-light-name);
+  display: grid;
+  align-content: center;
+  min-height: 46svh;
+}
+.pager li:last-child {
+  justify-self: end;
+}
+.pager .arrow {
+  width: 0.6em;
+  height: 0.6em;
+}
+/* The arrow comes after the words in the HTML, as the light draws it after them. */
+.pager .to-previous {
+  flex-direction: row-reverse;
+}
+
 @media (min-width: 48rem) {
+  .stands {
+    --row: 3px;
+  }
   .piece-name h1 {
     font-size: 16.3vw;
     white-space: nowrap;
@@ -519,6 +794,13 @@ html:not(.lit) .menu a:hover {
   .tower {
     height: calc(100svh - 2 * var(--spacing-gutter));
   }
+  .stands {
+    --high: min(
+      100svh - 2 * var(--spacing-gutter),
+      (var(--side) + var(--spacing-4)) * 17.7 / 9.97
+    );
+    --wide: 9.97;
+  }
   .piece-bay {
     grid-template: 1fr / minmax(0, 11fr) minmax(0, 14fr);
     align-items: center;
@@ -526,6 +808,84 @@ html:not(.lit) .menu a:hover {
   .bay {
     grid-area: 1 / 2;
     height: calc(100svh - 2 * var(--spacing-gutter));
+  }
+}
+/* Where Windows makes everything larger, 3 px isn't a whole number of dots. The rows are the next best thing. */
+@media (min-width: 48rem) and (min-resolution: 1.2dppx) and (max-resolution: 1.3dppx) {
+  .stands {
+    --row: 3.2px;
+  }
+}
+@media (min-width: 48rem) and (min-resolution: 1.45dppx) and (max-resolution: 1.55dppx) {
+  .stands {
+    --row: calc(10px / 3);
+  }
+}
+@media (min-width: 48rem) and (min-resolution: 1.7dppx) and (max-resolution: 1.8dppx) {
+  .stands {
+    --row: calc(20px / 7);
+  }
+}
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .frame {
+    width: 100%;
+    margin-inline: 0;
+  }
+}
+/* Headings on the left, what they're about on the right, under the words beside the drawing. */
+@media (min-width: 64rem) {
+  .note {
+    grid-template-columns: var(--side) minmax(0, 1fr);
+    column-gap: var(--between);
+    align-items: baseline;
+  }
+  /* As large as fits on the screen together with its words. */
+  .shot {
+    --as-large: min(100%, (100svh - 12.5rem) * var(--shape));
+  }
+  .frame {
+    width: var(--as-large);
+    max-width: none;
+    margin-inline: 0;
+  }
+  .shot figcaption {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--between);
+    align-items: baseline;
+    width: var(--as-large);
+  }
+  .shot :is(.line, .how) {
+    margin-top: 0;
+  }
+  .shot .how {
+    grid-area: 1 / 2;
+  }
+  .shot .proof {
+    grid-column: 1 / -1;
+    margin-top: var(--spacing-1);
+  }
+  .told {
+    display: grid;
+    grid-template-columns: var(--side) minmax(0, 1fr);
+    column-gap: var(--between);
+    align-items: baseline;
+  }
+  .told .prose {
+    display: contents;
+  }
+  .told > *,
+  .told .prose > * {
+    grid-column: 2;
+  }
+  .told .prose > h2 {
+    grid-column: 1;
+  }
+  .told .prose > h2 + * {
+    margin-top: var(--spacing-8);
+  }
+  .pager ul {
+    grid-template-columns: 1fr 1fr;
   }
 }
 @media (min-width: 64rem) {

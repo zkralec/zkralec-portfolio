@@ -15,7 +15,7 @@ const { resume } = await getProfile();
 const sections = ['Work', 'Experience', 'Contact'];
 ---
 
-<header class="menu">
+<header class:list={['menu', { away: home }]}>
   <nav aria-label="Primary">
     <ul>
       {home && (

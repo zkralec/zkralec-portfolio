@@ -1,0 +1,31 @@
+---
+/** The projects before and after this one, at the end of its page. The light comes to rest under the next. */
+import type { Work } from '../../lib/content';
+import Arrow from '../ui/Arrow.astro';
+
+interface Props {
+  previous: Work;
+  next: Work;
+}
+
+const { previous, next } = Astro.props;
+---
+
+<nav class="piece pager" data-piece="pager" aria-label="Projects">
+  <ul data-ink="all">
+    <li>
+      <a class="to-previous" href={`/work/${previous.id}/`}>
+        <span class="sr-only">Previous: </span>
+        {previous.data.title}
+        <Arrow direction="left" />
+      </a>
+    </li>
+    <li>
+      <a href={`/work/${next.id}/`}>
+        <span class="sr-only">Next: </span>
+        {next.data.title}
+        <Arrow direction="right" />
+      </a>
+    </li>
+  </ul>
+</nav>

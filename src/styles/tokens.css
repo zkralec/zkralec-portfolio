@@ -74,6 +74,8 @@
      the piece's own color. One at a time, on near-black. */
   --color-light-void: #060709; /* The page. */
   --color-light-name: #cfc4b0; /* The name, and the plain text after the work. */
+  --color-light-quiet: #9b9385; /* Captions and labels in a project's full story. */
+  --color-light-rule: #36332f; /* And the lines there. */
   --color-light-artata: var(--color-ramp-0);
   --color-light-triage: #4c97ff;
   --color-light-sprint: #34d980;

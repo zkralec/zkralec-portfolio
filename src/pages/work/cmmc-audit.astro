@@ -1,0 +1,103 @@
+---
+/**
+ * /work/cmmc-audit/ in the light's style: the finished tower, then what matters about the project in about 300
+ * words, and the whole write-up behind "Full story". The words are in src/content/work/cmmc-audit.mdx: `line`,
+ * `proof` and `short`, and the body.
+ *
+ * As on the home page it's all ordinary HTML, which the canvas draws again (src/scripts/light/study.ts).
+ */
+import LitFilter from '../../components/light/LitFilter.astro';
+import Pager from '../../components/light/Pager.astro';
+import Shot from '../../components/light/Shot.astro';
+import Story from '../../components/light/Story.astro';
+import Tower from '../../components/light/Tower.astro';
+import Words from '../../components/light/Words.astro';
+import LightLayout from '../../layouts/LightLayout.astro';
+import { getWork } from '../../lib/content';
+import { LIGHT_HOME } from '../../lib/light';
+
+const work = await getWork();
+const project = (slug: string) => {
+  const entry = work.find(({ id }) => id === slug);
+  if (!entry) throw new Error(`src/content/work has no "${slug}"`);
+  return entry;
+};
+const entry = project('cmmc-audit');
+const { title, line, proof, outcome, short, screenshots } = entry.data;
+if (!short) throw new Error('cmmc-audit.mdx has no "short"');
+---
+
+<LightLayout
+  title={`${title} | Zachary Kralec`}
+  description={outcome}
+  home={LIGHT_HOME}
+  dark
+>
+  <LitFilter token="--color-light-cmmc" />
+  <main id="main-content" class="light study study-cmmc" tabindex="-1">
+    <article>
+      <header class="piece piece-cmmc stands" data-piece="cmmc">
+        <Tower first />
+        <Words id="cmmc" heading="h1" title={title} line={line} proof={proof} />
+      </header>
+
+      <div class="piece notes" data-piece="why">
+        <section class="note" aria-labelledby="problem">
+          <h2 id="problem" data-ink>
+            The problem
+          </h2>
+          <p data-ink>{short.problem}</p>
+        </section>
+        <section class="note" aria-labelledby="built">
+          <h2 id="built" data-ink>
+            What I built
+          </h2>
+          <p data-ink>{short.built}</p>
+        </section>
+      </div>
+
+      {short.shots.map((shot, i) => (
+        <Shot name={`shot-${i + 1}`} shot={shot} screenshots={screenshots}>
+          {i === 0 && (
+            <p class="proof">
+              Names, dates and ticket numbers are covered.{' '}
+              <span class="by-mouse">
+                Move over it to see it in its own colors.
+              </span>
+              <span class="by-touch">
+                Press and hold to see it in its own colors.
+              </span>
+            </p>
+          )}
+        </Shot>
+      ))}
+
+      <div class="piece notes" data-piece="how">
+        <section class="note" aria-labelledby="decision">
+          <h2 id="decision" data-ink>
+            One hard decision
+          </h2>
+          <p data-ink>{short.decision}</p>
+        </section>
+        <section class="note" aria-labelledby="result">
+          <h2 id="result" data-ink>
+            The result
+          </h2>
+          <p data-ink>{short.result}</p>
+        </section>
+      </div>
+
+      <Story entry={entry} />
+    </article>
+    <Pager previous={project('artata')} next={project('ticket-triage')} />
+  </main>
+</LightLayout>
+
+<script>
+  import { createCmmc } from '../../scripts/light/cmmc/night';
+  import { directStudy } from '../../scripts/light/study';
+
+  directStudy((renderer, stage) =>
+    createCmmc(renderer, stage, { stands: true }),
+  );
+</script>

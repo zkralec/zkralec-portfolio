@@ -1,6 +1,7 @@
 ---
 /**
- * /work/<slug>/: one case study per entry in src/content/work. The page renders the poster
+ * /work/<slug>/: a case study in src/content/work, unless it has a page of its own in the light's style, as
+ * the CMMC audit program does (cmmc-audit.astro). The page renders the poster
  * slot, title, outcome, facts and links from the entry's data; its MDX body holds the sections
  * between them. Plain HTML: no framework JavaScript.
  */
@@ -19,10 +20,15 @@ import { statsFor } from '../../lib/work';
 
 export async function getStaticPaths() {
   const work = await getWork();
-  return work.map((entry, i) => ({
-    params: { slug: entry.id },
-    props: { entry, previous: work[i - 1], next: work[i + 1] },
-  }));
+  return (
+    work
+      .map((entry, i) => ({
+        params: { slug: entry.id },
+        props: { entry, previous: work[i - 1], next: work[i + 1] },
+      }))
+      // One with a short version has a page of its own, next to this file.
+      .filter(({ props }) => !props.entry.data.short)
+  );
 }
 
 interface Props {
