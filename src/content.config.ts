@@ -12,32 +12,11 @@ const link = z.object({ label: text, href: z.string() });
 const profile = defineCollection({
   loader: file('src/content/profile.yaml'),
   schema: z.object({
-    nav: z.array(link),
     contactLinks: z.array(link.extend({ value: text })),
-    resume: z.object({
-      // Leave href empty to swap the download button for a mailto request.
-      href: z.string().nullish(),
-      publicPath: z.string(),
-      requestHref: z.string(),
-    }),
-    hero: z.object({
-      title: text,
-      specialization: text,
-      description: text,
-      primaryCta: link,
-    }),
-    heroNotes: z.array(z.object({ label: text, value: text })),
-    education: z.object({
-      school: text,
-      degree: text,
-      minor: text,
-      gpa: text,
-      graduated: yearMonth,
-    }),
-    certification: z.object({
-      name: text,
-      date: yearMonth,
-    }),
+    /** The address of the PDF. */
+    resume: z.string(),
+    education: z.object({ degree: text, school: text, graduated: yearMonth }),
+    certification: z.object({ name: text, date: yearMonth }),
   }),
 });
 
@@ -48,19 +27,8 @@ const experience = defineCollection({
     company: text,
     role: text,
     start: yearMonth,
-    /** null while the role is current. */
+    /** null while the role is current, or still to come. */
     end: yearMonth.nullable(),
-    location: text.optional(),
-    details: z.array(text),
-  }),
-});
-
-const techStack = defineCollection({
-  loader: file('src/content/tech-stack.yaml'),
-  schema: z.object({
-    order: z.number().int(),
-    category: text,
-    items: z.array(text),
   }),
 });
 
@@ -195,9 +163,9 @@ const work = defineCollection({
   schema: z.object({
     order: z.number().int(),
     title: text,
-    /** A designation for the card and the page header, such as where or for what it was built. */
+    /** Where or for what it was built. */
     context: text,
-    /** One sentence: what came out of it. The page's lead and the home card's text. */
+    /** What came out of it, in a sentence or two. The full story begins with it, and search results show it. */
     outcome: text,
     /** What the home page and its own say about it, in one sentence, and one plain line of proof under that. */
     line: text,
@@ -209,7 +177,8 @@ const work = defineCollection({
     period: period.optional(),
     repos,
     stack: z.array(text),
-    links: z.array(link),
+    /** They're at the end of the full story. One with a `short` name is at the top of the page too. */
+    links: z.array(link.extend({ short: text.optional() })),
     /** Shown under the links, or alone when there are none (a private repo, say). */
     linksNote: text.optional(),
     architecture,
@@ -228,30 +197,17 @@ const work = defineCollection({
   }),
 });
 
-/** The compact list under the case studies on the home page. */
+/** What the home page shows that has no page of its own. */
 const otherWork = defineCollection({
   loader: file('src/content/other-work.yaml'),
   schema: z.object({
     order: z.number().int(),
     title: text,
-    /** A short status or setting, such as "Production workflow" or "Released on the App Store". */
-    status: text,
-    /** One plain sentence. */
-    description: text,
-    /** The same two lines as a case study's, for a project /lab/light shows. */
+    /** The same two lines as a project's, for one that's a piece of the page. */
     line: text.optional(),
     proof: text.optional(),
-    tech: z.array(text),
-    period: period.optional(),
-    repos,
-    links: z.array(link).default([]),
+    link: link.optional(),
   }),
 });
 
-export const collections = {
-  profile,
-  experience,
-  techStack,
-  work,
-  otherWork,
-};
+export const collections = { profile, experience, work, otherWork };

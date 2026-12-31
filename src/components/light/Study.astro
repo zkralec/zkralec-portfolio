@@ -7,7 +7,7 @@
  * (src/scripts/light/study.ts). The one at the top goes in the slot "top", and the others in the middle.
  */
 import LightLayout from '../../layouts/LightLayout.astro';
-import { getProject, LIGHT_HOME, type Project } from '../../lib/light';
+import { getProject } from '../../lib/light';
 import { levelsOf } from '../../lib/shots';
 import LitFilter from './LitFilter.astro';
 import Notes from './Notes.astro';
@@ -17,7 +17,7 @@ import Story from './Story.astro';
 import Words from './Words.astro';
 
 interface Props {
-  slug: Project;
+  slug: string;
   /** What it's called on the home page, where it has the same color. */
   piece: 'artata' | 'cmmc' | 'triage' | 'bay';
   /** What's at the top keeps moving. */
@@ -28,6 +28,10 @@ const { slug, piece, moves = false } = Astro.props;
 const { entry, previous, next } = await getProject(slug);
 const { title, line, proof, outcome, short } = entry.data;
 const { problem, team, built, decision, result } = short;
+/** Those of its links that don't wait for the full story. */
+const links = entry.data.links.flatMap(({ short: label, href }) =>
+  label ? { label, href } : [],
+);
 const token = `--color-light-${piece}`;
 
 const before = [
@@ -45,12 +49,7 @@ const [screen] = short.shots;
 const levels = screen && (await levelsOf(screen.src, screen.crop));
 ---
 
-<LightLayout
-  title={`${title} | Zachary Kralec`}
-  description={outcome}
-  home={LIGHT_HOME}
-  dark
->
+<LightLayout title={`${title} | Zack Kralec`} description={outcome} away dark>
   {levels && <LitFilter token={token} dark={!levels.light} />}
   <main
     id="main-content"
@@ -60,7 +59,14 @@ const levels = screen && (await levelsOf(screen.src, screen.crop));
   >
     <article>
       <header class={`piece top top-${piece}`} data-piece={piece}>
-        <Words id={piece} title={title} line={line} proof={proof} own />
+        <Words
+          id={piece}
+          title={title}
+          line={line}
+          proof={proof}
+          links={links}
+          own
+        />
         <slot name="top" />
       </header>
       {middle ? (

@@ -306,13 +306,12 @@ const described = nodes.map((node) => {
   }
 
   .diagram-node rect {
-    fill: var(--color-graphite-2);
-    stroke: var(--color-rule-strong);
+    fill: none;
+    stroke: var(--color-text-quiet);
     stroke-width: var(--border-width);
     rx: var(--radius-hair);
   }
   .diagram-node.is-external rect {
-    fill: var(--color-canvas);
     stroke-dasharray: var(--spacing-1);
   }
   .diagram-node.is-mine rect {
@@ -326,22 +325,22 @@ const described = nodes.map((node) => {
     font-weight: 600;
   }
   .diagram-note {
-    fill: var(--color-text-2);
+    fill: var(--color-text);
     font-family: var(--font-body);
     font-size: var(--text-label);
   }
   .diagram-edge {
     fill: none;
-    stroke: var(--color-text-3);
+    stroke: var(--color-text-quiet);
     stroke-width: var(--border-width);
   }
   .diagram-arrowhead {
-    fill: var(--color-text-3);
+    fill: var(--color-text-quiet);
   }
 
   figcaption {
     margin-top: var(--spacing-4);
-    color: var(--color-text-3);
+    color: var(--color-text-quiet);
     font-size: var(--text-small);
   }
   .diagram-key {
@@ -365,7 +364,7 @@ const described = nodes.map((node) => {
     stroke-width: var(--border-width);
   }
   .key-external {
-    stroke: var(--color-rule-strong);
+    stroke: var(--color-text-quiet);
     stroke-dasharray: var(--spacing-1) var(--spacing-1);
   }
   .key-mine {

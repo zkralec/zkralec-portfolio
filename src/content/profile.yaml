@@ -1,17 +1,4 @@
 - id: main
-  nav:
-    - label: Introduction
-      href: '#top'
-    - label: Work
-      href: '#work'
-    - label: Other work
-      href: '#other-work'
-    - label: Experience
-      href: '#experience'
-    - label: Skills
-      href: '#skills'
-    - label: Contact
-      href: '#contact'
   contactLinks:
     - label: Email
       value: zkralec@icloud.com
@@ -22,31 +9,13 @@
     - label: LinkedIn
       value: Zachary Kralec
       href: https://www.linkedin.com/in/zachary-kralec-8b5a7a263/
-  # The M365 resume with the preferred RMC titles is served at the original public resume URL.
-  resume:
-    href: /Zachary-Kralec-Resume.pdf
-    publicPath: /Zachary-Kralec-Resume.pdf
-    requestHref: mailto:zkralec@icloud.com?subject=Resume%20request
-  hero:
-    title: Systems & Automation Analyst
-    specialization: Infrastructure, Microsoft 365, Security & Workflow Automation
-    description: I build automation and internal systems that make enterprise IT operations faster, more reliable, and easier to audit. My work spans endpoint management, Microsoft 365, infrastructure troubleshooting, security remediation, compliance workflows, and software development.
-    primaryCta:
-      label: View selected work
-      href: '#work'
-  heroNotes:
-    - label: Systems
-      value: Windows, endpoints & Microsoft 365
-    - label: Automation
-      value: Python, PowerShell & Power Platform
-    - label: Security
-      value: Remediation, evidence & audit readiness
+  # Links from elsewhere lead to this address, so a new résumé takes the old one's place.
+  resume: /Zachary-Kralec-Resume.pdf
+  # The two quiet rows under the jobs.
   education:
+    degree: B.S. in Computer Science, minor in Business
     school: St. Mary's College of Maryland
-    degree: B.S. in Computer Science
-    minor: Minor in Business
-    gpa: 3.6 / 4.0
     graduated: 2026-05
   certification:
-    name: CompTIA Security+ CE
+    name: CompTIA Security+
     date: 2026-08

@@ -1,5 +1,5 @@
 /**
- * Artata's lily as a file: src/assets/lab/artata-lily.bin, written by scripts/lily/export.ts and
+ * Artata's lily as a file: src/assets/light/artata-lily.bin, written by scripts/lily/export.ts and
  * unpacked by the ribbon's worker. Particles are in an order that puts neighbors next to each other
  * and stored as steps from one to the next, one column of bytes at a time, which gzip likes.
  *

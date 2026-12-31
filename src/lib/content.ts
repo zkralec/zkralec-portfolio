@@ -2,7 +2,6 @@ import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
 
 export type Profile = CollectionEntry<'profile'>['data'];
 export type Role = CollectionEntry<'experience'>['data'];
-export type SkillGroup = CollectionEntry<'techStack'>['data'];
 
 export type Work = CollectionEntry<'work'>;
 /** What a project's page says before its full story, and a screenshot in that. */
@@ -24,7 +23,7 @@ export async function getProfile(): Promise<Profile> {
   return entry.data;
 }
 
-/** The case studies, in their home-page order. */
+/** The projects with a page of their own, in the order that sitemap.xml has them. */
 export async function getWork(): Promise<Work[]> {
   return (await getCollection('work')).sort(byOrder);
 }
@@ -37,12 +36,6 @@ export async function getOtherWork(): Promise<OtherWork[]> {
 
 export async function getExperience(): Promise<Role[]> {
   return (await getCollection('experience'))
-    .sort(byOrder)
-    .map((entry) => entry.data);
-}
-
-export async function getTechStack(): Promise<SkillGroup[]> {
-  return (await getCollection('techStack'))
     .sort(byOrder)
     .map((entry) => entry.data);
 }

@@ -1,35 +1,35 @@
 ---
 import { Font } from 'astro:assets';
+import { readTokens } from '../lib/color';
 import '../styles/global.css';
+import tokensCss from '../styles/tokens.css?raw';
 
 interface Props {
-  title?: string;
-  description?: string;
-  /** Keeps a page out of search results, such as /styleguide. */
+  title: string;
+  description: string;
+  /** Keeps a page out of search results: /styleguide, and the one for an address without a page. */
   noindex?: boolean;
-  /** The color of a phone browser's own bars: the page's background. */
-  themeColor?: string;
 }
 
-const {
-  title = 'Zachary Kralec | Systems, Infrastructure & Automation',
-  description = 'Portfolio of Zachary Kralec, a systems and automation analyst building enterprise IT, Microsoft 365, infrastructure, security, and compliance workflows.',
-  noindex = false,
-  themeColor = '#15181c',
-} = Astro.props;
-const twitterDescription =
-  'Enterprise IT, Microsoft 365, infrastructure, security, and compliance workflows. Explore Zachary Kralec’s professional systems and automation work.';
-const imageAlt =
-  'Zachary Kralec — Systems & Automation Analyst. Infrastructure, Microsoft 365, Security & Workflow Automation.';
+const { title, description, noindex = false } = Astro.props;
 
+const home = new URL('/', Astro.site).href;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
-const socialImage = new URL('/images/social-preview.png', Astro.site).href;
+/** What a link to the site looks like where it's shared (`npm run share`). */
+const picture = {
+  url: new URL('/images/social-preview.png', Astro.site).href,
+  width: 1200,
+  height: 630,
+  alt: 'Zack Kralec, in large letters made of rows of light, beside a lily of glowing orange particles. Under the name: I make useful software that’s fun to use.',
+};
 
 const person = {
   '@context': 'https://schema.org',
   '@type': 'Person',
-  name: 'Zachary Kralec',
-  url: canonical,
+  name: 'Zack Kralec',
+  alternateName: 'Zachary Kralec',
+  jobTitle: 'Software developer',
+  url: home,
   sameAs: [
     'https://github.com/zkralec',
     'https://www.linkedin.com/in/zachary-kralec-8b5a7a263/',
@@ -46,25 +46,30 @@ const person = {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content={themeColor} />
+    <title>{title}</title>
     <meta name="description" content={description} />
-    {noindex && <meta name="robots" content="noindex" />}
-    <link rel="canonical" href={canonical} />
+    {noindex ? (
+      <meta name="robots" content="noindex" />
+    ) : (
+      <link rel="canonical" href={canonical} />
+    )}
+    {/* The color of a phone browser's own bars: the page's background. */}
+    <meta
+      name="theme-color"
+      content={readTokens(tokensCss)['--color-light-void']}
+    />
     <meta property="og:type" content="website" />
     <meta property="og:url" content={canonical} />
-    <meta property="og:site_name" content="Zachary Kralec" />
+    <meta property="og:site_name" content="Zack Kralec" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:image" content={socialImage} />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content={imageAlt} />
+    <meta property="og:image" content={picture.url} />
+    <meta property="og:image:width" content={`${picture.width}`} />
+    <meta property="og:image:height" content={`${picture.height}`} />
+    <meta property="og:image:alt" content={picture.alt} />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={title} />
-    <meta name="twitter:description" content={twitterDescription} />
-    <meta name="twitter:image" content={socialImage} />
-    <meta name="twitter:image:alt" content={imageAlt} />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
     <link rel="icon" href="/images/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/images/logo.png" />
     <link rel="manifest" href="/manifest.json" />
@@ -73,7 +78,6 @@ const person = {
     <Font cssVariable="--font-general-sans" />
     <Font cssVariable="--font-plex-mono" />
     <slot name="head" />
-    <title>{title}</title>
     <script type="application/ld+json" set:html={JSON.stringify(person)} />
   </head>
   <body>
@@ -82,8 +86,5 @@ const person = {
       Skip to content
     </a>
     <slot />
-    <script>
-      import '../scripts/reveal';
-    </script>
   </body>
 </html>

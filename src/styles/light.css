@@ -1,12 +1,4 @@
-/* The light's pages, /lab/light and the projects' own: the canvas it draws on, and the text it draws. */
-html,
-body {
-  background: var(--color-light-void);
-}
-/* Pieces fill the screen, so a jump to one starts at its very top. */
-html {
-  scroll-padding-top: 0;
-}
+/* The pages: the canvas the light draws on, and the text it draws. */
 .light-canvas {
   position: fixed;
   inset: 0;
@@ -23,7 +15,7 @@ html {
 .menu {
   --ink: var(--color-light-name);
   position: absolute;
-  z-index: var(--layer-header);
+  z-index: var(--layer-menu);
   top: var(--spacing-3);
   right: var(--spacing-gutter);
 }
@@ -114,6 +106,13 @@ html:not(.lit) .menu a:hover {
   text-decoration-thickness: 1.5px;
   text-underline-offset: 0.2em;
 }
+/*
+ * What someone tabs to isn't right at the edge of the screen, and nor is its ring. If its piece fits on there, the
+ * script brings in all of that (links.ts).
+ */
+.piece :is(a, button, summary) {
+  scroll-margin-block: var(--spacing-3);
+}
 /* The color the light leaves on it, so the sentence stands out without the canvas too. */
 .piece mark {
   color: color-mix(in srgb, white 62%, var(--ink));
@@ -178,6 +177,11 @@ html:not(.lit) .menu a:hover {
   max-width: none;
   margin-top: var(--spacing-2);
   font-size: var(--text-light-note);
+}
+.how:has(a + a) {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--spacing-5);
 }
 /* At the very end of a page: it stops what keeps moving. */
 .pause {
@@ -437,8 +441,9 @@ html:not(.lit) .menu a:hover {
   font-size: var(--text-h2);
 }
 .rows {
+  --word: clamp(1.0625rem, 0.3rem + 1.33vw, 1.5rem);
   margin-top: var(--spacing-6);
-  font-size: clamp(1.0625rem, 0.3rem + 1.33vw, 1.5rem);
+  font-size: var(--word);
   line-height: 1.4;
 }
 .rows li {
@@ -468,6 +473,21 @@ html:not(.lit) .menu a:hover {
 }
 .jobs .years {
   grid-area: 1 / 2;
+}
+/* What comes under the jobs is quieter than they are. */
+.quiet {
+  --ink: var(--color-light-quiet);
+  margin-top: var(--spacing-7);
+  color: var(--ink);
+  font-size: var(--text-body);
+}
+.quiet h3 {
+  font-weight: 500;
+}
+/* A place that older links lead to (index.astro). */
+.alias {
+  position: absolute;
+  top: 0;
 }
 .contact {
   display: grid;
@@ -723,15 +743,6 @@ html:not(.lit) .frame::after,
 }
 /* The long version is quiet: the page's plain text, with the headings in the project's color. */
 .told {
-  --color-canvas: var(--color-light-void);
-  --color-graphite-2: transparent;
-  --color-text: var(--color-light-name);
-  --color-text-2: var(--color-light-name);
-  --color-text-3: var(--color-light-quiet);
-  --color-rule: var(--color-light-rule);
-  --color-rule-strong: var(--color-light-quiet);
-  --color-link-underline: var(--project);
-  --color-link-underline-hover: var(--project);
   margin-top: var(--spacing-7);
   color: var(--color-text);
 }
@@ -753,16 +764,6 @@ html:not(.lit) .frame::after,
 }
 .told .facts {
   margin-top: var(--spacing-6);
-}
-/* The stack is words in a row, without a box around each. */
-.told .tag-list {
-  gap: var(--spacing-1) var(--spacing-5);
-}
-.told .tag-list > li {
-  padding: 0;
-  border: 0;
-  font-size: inherit;
-  line-height: inherit;
 }
 .told .work-shot-link {
   position: relative;
@@ -1124,12 +1125,18 @@ html:not(.lit) .frame::after,
 }
 @media (min-width: 64rem) {
   .jobs li {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr) 5.5em;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) calc(9 * var(--word));
     align-items: center;
     margin-top: 0;
     min-height: var(--spacing-7);
   }
-  .jobs :is(p, .years) {
-    grid-area: auto;
+  .jobs p {
+    grid-column: 2;
+  }
+  .jobs .years {
+    grid-area: 1 / 3;
+  }
+  .quiet li {
+    min-height: calc(var(--spacing-6) + var(--spacing-1));
   }
 }

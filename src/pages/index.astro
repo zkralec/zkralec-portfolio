@@ -1,48 +1,258 @@
 ---
-import MotionGate from '../components/hero/MotionGate.astro';
-import Contact from '../components/sections/Contact.astro';
-import Education from '../components/sections/Education.astro';
-import Experience from '../components/sections/Experience.astro';
-import Footer from '../components/sections/Footer.astro';
-import Hero from '../components/sections/Hero.astro';
-import OtherWork from '../components/sections/OtherWork.astro';
-import TechStack from '../components/sections/TechStack.astro';
-import WorkCards from '../components/sections/WorkCards.astro';
-import SiteNav from '../components/ui/SiteNav.astro';
-import BaseLayout from '../layouts/BaseLayout.astro';
+/**
+ * The home page. One point of light builds all of it, row by row from the bottom up, like a 3D print.
+ *
+ * All text here is ordinary HTML. When the canvas (src/scripts/light/main.ts) runs it draws the same
+ * letters in the same places and the HTML turns transparent; without JavaScript or WebGL 2 the HTML shows.
+ *
+ * An empty `.alias` is a name that links to the site before this one still use, such as "/#selected-work".
+ */
+import Bay from '../components/light/Bay.astro';
+import Pause from '../components/light/Pause.astro';
+import Tickets from '../components/light/Tickets.astro';
+import Tower from '../components/light/Tower.astro';
+import Words from '../components/light/Words.astro';
+import Arrow from '../components/ui/Arrow.astro';
+import DateText from '../components/ui/DateText.astro';
+import LightLayout from '../layouts/LightLayout.astro';
 import {
   getExperience,
   getOtherWork,
   getProfile,
-  getTechStack,
   getWork,
 } from '../lib/content';
 
-const profile = await getProfile();
-const work = await getWork();
-const otherWork = await getOtherWork();
-const experience = await getExperience();
-const techStack = await getTechStack();
+const { contactLinks, resume, education, certification } = await getProfile();
+const contact = (label: string) => {
+  const link = contactLinks.find((each) => each.label === label);
+  if (!link) throw new Error(`profile.yaml has no contact link "${label}"`);
+  return link;
+};
+const email = contact('Email');
+const elsewhere = [contact('GitHub'), contact('LinkedIn')];
+
+/** One row per job. Roles held one after the other at the same place share a row. */
+const jobs: {
+  company: string;
+  roles: string[];
+  from: string;
+  to: string | null;
+}[] = [];
+for (const { company, role, start, end } of await getExperience()) {
+  const name = company.replace(/ Inc\.$/, '');
+  const last = jobs.at(-1);
+  if (last?.company === name) {
+    last.roles.unshift(role);
+    last.from = start;
+  } else jobs.push({ company: name, roles: [role], from: start, to: end });
+}
+const yearOf = (month: string) => month.slice(0, 4);
+/** What's under them, more quietly: what, where and when. */
+const learned = [
+  {
+    id: 'education',
+    what: education.degree,
+    where: education.school,
+    year: yearOf(education.graduated),
+  },
+  { id: 'skills', what: certification.name, year: yearOf(certification.date) },
+];
+
+const studies = await getWork();
+/** What a project with a page of its own says here. */
+const study = (slug: string) => {
+  const entry = studies.find(({ id }) => id === slug);
+  if (!entry) throw new Error(`src/content/work has no "${slug}"`);
+  const { title, line, proof } = entry.data;
+  const links = [{ label: 'How it works', href: `/work/${slug}/` }];
+  return { title, line, proof, links };
+};
+const [sprint, ...more] = await getOtherWork();
 ---
 
-<BaseLayout>
-  <MotionGate slot="head" />
-  <div class="app-shell">
-    <SiteNav items={profile.nav} />
-    <main id="main-content" tabindex="-1">
-      <Hero
-        hero={profile.hero}
-        notes={profile.heroNotes}
-        links={profile.contactLinks}
-        resume={profile.resume}
+<LightLayout
+  title="Zack Kralec, software developer"
+  description="I make useful software that’s fun to use. Spreadsheets as glowing particles, an audit of 100+ computers, an iPhone app for sprinters and a Jira app."
+  dark
+>
+  <main id="main-content" class="light" tabindex="-1">
+    <section class="piece piece-name" data-piece="name">
+      <h1 data-ink="title">
+        <span>Zack</span> <span>Kralec</span>
+      </h1>
+      <p class="line" data-ink="line">
+        I make useful software that’s fun to use.
+      </p>
+    </section>
+
+    <section
+      class="piece piece-artata"
+      id="work"
+      data-piece="artata"
+      aria-labelledby="artata"
+      tabindex="-1"
+    >
+      <span class="alias" id="selected-work"></span>
+      <div class="lily" data-lily aria-hidden="true"></div>
+      <Words id="artata" {...study('artata')} />
+    </section>
+
+    <section
+      class="piece piece-cmmc"
+      id="cmmc-audit"
+      data-piece="cmmc"
+      aria-labelledby="cmmc"
+      tabindex="-1"
+    >
+      <Tower />
+      <Words id="cmmc" {...study('cmmc-audit')} />
+    </section>
+
+    <section
+      class="piece piece-sprint"
+      id="sprint-start-pro"
+      data-piece="sprint"
+      aria-labelledby="sprint"
+      tabindex="-1"
+    >
+      <Words
+        id="sprint"
+        title={sprint.title}
+        line={sprint.line}
+        proof={sprint.proof}
+        links={sprint.link && [sprint.link]}
       />
-      <WorkCards work={work} />
-      <OtherWork items={otherWork} />
-      <Experience roles={experience} />
-      <Education education={profile.education} />
-      <TechStack categories={techStack} certification={profile.certification} />
-      <Contact links={profile.contactLinks} resume={profile.resume} />
-    </main>
-    <Footer />
-  </div>
-</BaseLayout>
+      <button
+        type="button"
+        class="track"
+        id="sprint-track"
+        data-track
+        aria-label="Reaction test"
+        aria-describedby="sprint-line"
+      ></button>
+      <output class="time" data-ink="time" for="sprint-track"></output>
+    </section>
+
+    <section
+      class="piece piece-triage"
+      data-piece="triage"
+      aria-labelledby="triage"
+    >
+      <Words id="triage" {...study('ticket-triage')} />
+      <Tickets />
+    </section>
+
+    <section class="piece piece-bay" data-piece="bay" aria-labelledby="bay">
+      <Bay />
+      <Words id="bay" {...study('chesapeake-community-connect')} />
+    </section>
+
+    <section
+      class="piece plain"
+      id="experience"
+      data-piece="experience"
+      aria-labelledby="experience-title"
+      tabindex="-1"
+    >
+      <div data-ink="all">
+        <h2 id="experience-title">Experience</h2>
+        <ul class="rows jobs">
+          {jobs.map((job) => (
+            <li>
+              <h3>{job.company}</h3>
+              <p>{job.roles.join(', then ')}</p>
+              <p class="years">
+                {job.to ? (
+                  [...new Set([job.from, job.to].map(yearOf))].join('–')
+                ) : (
+                  <>
+                    From <DateText value={job.from} />
+                  </>
+                )}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <ul class="rows jobs quiet" data-ink="quiet">
+        {learned.map(({ id, what, where, year }) => (
+          <li id={id}>
+            <h3>{what}</h3>
+            {where && <p>{where}</p>}
+            <p class="years">{year}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section
+      class="piece plain"
+      id="other-work"
+      data-piece="more"
+      aria-labelledby="more-title"
+      tabindex="-1"
+    >
+      <span class="alias" id="professional-systems"></span>
+      <span class="alias" id="mission-control"></span>
+      <div data-ink="all">
+        <h2 id="more-title">More work</h2>
+        <ul class="rows">
+          {more.map(({ title, link }) => (
+            <li>
+              {link ? (
+                <a href={link.href} target="_blank" rel="noreferrer">
+                  {title}
+                  <Arrow direction="up-right" />
+                </a>
+              ) : (
+                title
+              )}
+            </li>
+          ))}
+          <li>
+            <a href={contact('GitHub').href} target="_blank" rel="noreferrer">
+              Everything else on GitHub
+              <Arrow direction="up-right" />
+            </a>
+          </li>
+        </ul>
+      </div>
+    </section>
+
+    <section
+      class="piece plain contact"
+      id="contact"
+      data-piece="contact"
+      aria-labelledby="contact-title"
+      tabindex="-1"
+    >
+      <div data-ink="all">
+        <h2 id="contact-title">Contact</h2>
+        <p class="email">
+          <a href={email.href}>{email.value}</a>
+        </p>
+        <ul class="ways">
+          {elsewhere.map(({ label, href }) => (
+            <li>
+              <a href={href} target="_blank" rel="noreferrer">
+                {label}
+                <Arrow direction="up-right" />
+              </a>
+            </li>
+          ))}
+          <li>
+            <a href={resume} download>
+              Résumé
+              <Arrow direction="down" />
+            </a>
+          </li>
+        </ul>
+      </div>
+    </section>
+    <Pause />
+  </main>
+</LightLayout>
+
+<script>
+  import '../scripts/light/main';
+</script>

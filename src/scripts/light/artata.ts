@@ -1,5 +1,5 @@
 /** Artata: the light lays down its lily row by row, then the lily lifts off the page and sways in depth. */
-import lilyFile from '../../assets/lab/artata-lily.bin?url';
+import lilyFile from '../../assets/light/artata-lily.bin?url';
 import { unpackLily, type Lily } from '../../lib/lily';
 import { build, light, type Build } from './light';
 import { motion } from './motion';

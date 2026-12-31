@@ -2,7 +2,7 @@
  * The Chesapeake Bay's real shoreline as one SVG path, made when the page is built. The data is the US
  * Census Bureau's cartographic boundary file at 1:500,000 (public domain), cut to the Bay.
  */
-import shore from '../assets/lab/chesapeake.json' with { type: 'json' };
+import shore from '../assets/light/chesapeake.json' with { type: 'json' };
 
 type Point = [x: number, y: number];
 

@@ -1,10 +1,10 @@
-/** /lab/light: the pieces the light builds, from the top of the page down. */
+/** The home page: the pieces the light builds, from the top down. */
 import { createArtata } from './artata';
 import { createBay } from './bay/chessie';
 import { createCmmc } from './cmmc/night';
 import { direct } from './director';
 import { build, light, wait, type Script } from './light';
-import { block, find, piece } from './piece';
+import { block, colorOf, find, piece } from './piece';
 import { createSprint } from './sprint';
 import { createTriage } from './triage/tickets';
 
@@ -20,6 +20,8 @@ void direct(
         yield* build(line);
       },
     });
+    const learned = block('experience', 'quiet', 0.36);
+    learned.color = colorOf(learned.element, '--ink');
     const ways = block('contact', 'all', 0.7);
     const contact = Object.assign(piece(renderer, 'contact', [ways]), {
       // The page ends with the light under the email.
@@ -32,7 +34,7 @@ void direct(
       createSprint(renderer, stage),
       createTriage(renderer, stage),
       createBay(renderer, stage),
-      piece(renderer, 'experience', [block('experience', 'all', 0.8)]),
+      piece(renderer, 'experience', [block('experience', 'all', 0.8), learned]),
       piece(renderer, 'more', [block('more', 'all', 0.7)]),
       contact,
     ];
