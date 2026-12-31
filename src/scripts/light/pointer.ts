@@ -36,6 +36,14 @@ export function watchPointer() {
   addEventListener('pointerup', (event) => {
     if (event.pointerType !== 'mouse') leave();
   });
+  // Two fingers have zoomed in, or back out (light.css).
+  const { visualViewport: seenPart } = window;
+  seenPart?.addEventListener('resize', () => {
+    document.documentElement.toggleAttribute(
+      'data-zoomed',
+      seenPart.scale > 1.01,
+    );
+  });
 }
 
 /** Follows it for a frame. Returns how far the rows under it are plucked sideways. */

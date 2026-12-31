@@ -85,6 +85,13 @@ html:not(.lit) .menu a:hover {
 .light {
   position: relative;
 }
+/* What a finger plays with. It still scrolls the page, two zoom in, and then one moves it sideways too. */
+:is(.lily, .track, .reach, .frame) {
+  touch-action: pan-y pinch-zoom;
+}
+[data-zoomed] :is(.lily, .track, .reach, .frame) {
+  touch-action: auto;
+}
 .piece {
   --ink: var(--color-light-name);
   position: relative;
@@ -187,7 +194,6 @@ html:not(.lit) .menu a:hover {
   flex: 1;
   min-height: 0;
   margin: 0 calc(-1 * var(--spacing-gutter));
-  touch-action: pan-y;
 }
 
 .piece-triage {
@@ -322,7 +328,6 @@ html:not(.lit) .menu a:hover {
   width: 100%;
   border: 0;
   background: none;
-  touch-action: pan-y;
 }
 .track:focus-visible {
   outline-offset: calc(-1 * var(--spacing-3));
@@ -370,7 +375,6 @@ html:not(.lit) .menu a:hover {
   position: absolute;
   border: 0;
   background: none;
-  touch-action: pan-y;
 }
 
 .piece-bay {
@@ -550,7 +554,6 @@ html:not(.lit) .menu a:hover {
   width: calc(100% + 2 * var(--spacing-gutter));
   max-width: 40rem;
   margin-inline: calc(-1 * var(--spacing-gutter));
-  touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
