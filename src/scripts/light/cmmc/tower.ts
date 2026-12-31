@@ -6,7 +6,7 @@
  * There's a computer in every window. Its face is drawn here while it's inside.
  */
 import type { Plan, Shape } from '../path';
-import { UNEASE, type Color, type Renderer } from '../render';
+import { BOX_VERTEX, flat, UNEASE, type Color, type Renderer } from '../render';
 import type { Box, Place } from '../rest';
 
 export const COLUMNS = 7;
@@ -20,19 +20,6 @@ const FRONT = 0.917;
 const ALOFT = 1.35;
 /** What a step of the depth channel is, in floors. */
 const DEPTH = 1 / 64;
-
-const VERTEX = `#version 300 es
-uniform vec4 uBox;
-uniform vec3 uView;
-uniform float uDensity;
-out vec2 vAt;
-void main() {
-  vec2 corner = vec2(gl_VertexID & 1, gl_VertexID >> 1);
-  vAt = uBox.xy + corner * uBox.zw;
-  vec2 origin = floor((uBox.xy - vec2(0., uView.z)) * uDensity + .5) / uDensity;
-  vec2 screen = (origin + corner * uBox.zw) / uView.xy;
-  gl_Position = vec4(screen.x * 2. - 1., 1. - screen.y * 2., 0., 1.);
-}`;
 
 const FRAGMENT = `#version 300 es
 precision highp float;
@@ -473,7 +460,7 @@ export function createTower(renderer: Renderer) {
     middle,
     draw(plan: Plan, look: TowerLook) {
       if (!made || look.clock < 0) return;
-      shader ??= renderer.program(VERTEX, FRAGMENT);
+      shader ??= renderer.program(BOX_VERTEX, FRAGMENT);
       shader.use();
       const { at } = shader;
       gl.activeTexture(gl.TEXTURE1);
@@ -503,11 +490,7 @@ export function createTower(renderer: Renderer) {
       gl.uniform1f(at('uPitch'), made.pitch);
       gl.uniform1f(at('uReach'), plan.reach);
       gl.uniform1i(at('uCount'), plan.passes.length);
-      const passes = new Float32Array(64 * 4);
-      plan.passes.slice(0, 64).forEach((pass, i) => {
-        passes.set([pass.at, pass.lasts, pass.from, pass.to], i * 4);
-      });
-      gl.uniform4fv(at('uPass'), passes);
+      gl.uniform4fv(at('uPass'), flat(plan.passes, 64));
       gl.uniform1f(at('uClock'), look.clock);
       gl.uniform1f(at('uShine'), look.shine);
       gl.uniform1f(at('uFloor'), made.floor);

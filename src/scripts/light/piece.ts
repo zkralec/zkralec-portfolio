@@ -8,7 +8,7 @@ import { view } from './view';
 
 export function find<T extends Element = HTMLElement>(selector: string) {
   const element = document.querySelector<T>(selector);
-  if (!element) throw new Error(`/lab/light has no ${selector}`);
+  if (!element) throw new Error(`${location.pathname} has no ${selector}`);
   return element;
 }
 
@@ -27,6 +27,8 @@ export interface Block extends Build {
   ends: Ends;
   /** Large type, whose edges are cut into rows. */
   big: boolean;
+  /** Its own color, if it isn't its piece's. */
+  color?: Color;
   /** 0 to 1: its rows going dark. */
   out: number;
 }
@@ -145,6 +147,10 @@ export interface Piece {
   under?: () => Anchor | undefined;
   /** Where the visitor has the light go once it's built, if anywhere. */
   lead?: () => Place | undefined;
+  /** Someone points at it. The light comes, even from another piece. */
+  asks?: () => boolean;
+  /** Where the light is when the page opens on it, if not at its first row. */
+  opens?: () => Place;
   /** Shows it finished: for reduced motion, and when the page's layout changes. */
   finish: () => void;
   /** Takes it back to nothing. */
@@ -221,7 +227,7 @@ export function drawBlock(
   const { size } = letters.ink;
   renderer.drawPrint(letters, {
     clock: item.clock,
-    color,
+    color: item.color ?? color,
     big,
     shine,
     out: item.out,

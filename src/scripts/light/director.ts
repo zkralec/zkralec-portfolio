@@ -132,6 +132,7 @@ async function start(
   /** It sets off for a piece once a good third of it shows. */
   const LEAVES = 0.62;
   const nearest = () =>
+    pieces.find((item) => item.state === 'built' && item.asks?.()) ??
     pieces.findLast((item) => item.top <= view.scroll + view.tall * LEAVES) ??
     pieces[0];
 
@@ -144,8 +145,12 @@ async function start(
       Math.min(view.tall, bottom - top + 16)
     );
   }
-  /** How fast the page is scrolling, in px a second. */
+  /** How fast the page is scrolling, in px a second, and for how long it has held still. */
   let pace = 0;
+  let rests = 0;
+  /** Nothing that's on screen has been built. */
+  const dark = () =>
+    known().every((item) => item.state === 'waiting' || inView(item) < 0.05);
   /**
    * A piece starts once all of it shows, or most of it does and the page is coming to a stop. Not
    * while it's only flying by: then it's built when the visitor comes back.
@@ -157,7 +162,12 @@ async function start(
     const asked = item.element.contains(document.activeElement);
     return (
       (share > 0.995 && pace < 1300) ||
-      (share > (asked ? 0.3 : 0.66) && pace < 260)
+      (share > (asked ? 0.3 : 0.66) && pace < 260) ||
+      // Someone who flew past it and stopped right after would look at nothing but black.
+      (rests > 0.5 &&
+        share > 0.25 &&
+        item.extent()[1] < view.scroll + view.tall &&
+        dark())
     );
   }
   function turn(item: Piece, state: Piece['state']) {
@@ -219,6 +229,7 @@ async function start(
   function direct(dt: number) {
     const at = scrollY;
     pace += (Math.abs(at - view.scroll) / dt - pace) * (1 - Math.exp(-dt * 10));
+    rests = at === view.scroll ? rests + dt : 0;
     view.scroll = at;
     view.tall = innerHeight;
     active = nearest();
@@ -339,14 +350,19 @@ async function start(
   root.dataset.light = 'on';
   if (still.matches) pieces.forEach(finish);
   active = nearest();
-  Object.assign(light, within(entry(active.first()), 14, 26));
+  Object.assign(
+    light,
+    within(active.opens?.() ?? entry(active.first()), 14, 26),
+  );
   gatherTrail();
   last = performance.now();
   requestAnimationFrame(frame);
 
   let size = '';
-  new ResizeObserver(() => {
-    const now = `${canvas.clientWidth} ${canvas.clientHeight} ${devicePixelRatio}`;
+  const main = document.querySelector('main');
+  const watch = new ResizeObserver(() => {
+    // The page gets longer when something on it opens, and what's below that moves.
+    const now = `${canvas.clientWidth} ${canvas.clientHeight} ${devicePixelRatio} ${main?.offsetHeight}`;
     if (!size) size = now;
     if (now === size) return;
     size = now;
@@ -355,7 +371,9 @@ async function start(
       script = null;
     }
     layout();
-  }).observe(canvas);
+  });
+  watch.observe(canvas);
+  if (main) watch.observe(main);
   still.addEventListener('change', () => {
     script = null;
     pieces.forEach(finish);

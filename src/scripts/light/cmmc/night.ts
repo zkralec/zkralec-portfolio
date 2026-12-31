@@ -94,7 +94,12 @@ interface Guy {
   blinks: number;
 }
 
-export function createCmmc(renderer: Renderer, stage: Stage) {
+/** `stands`: it's there from the start, as at the top of its own page, and the light only writes the words. */
+export function createCmmc(
+  renderer: Renderer,
+  stage: Stage,
+  { stands = false } = {},
+) {
   const words = block('cmmc', 'words', 0.42);
   const made = piece(renderer, 'cmmc', [words]);
   const plain = { ...made };
@@ -544,9 +549,37 @@ export function createCmmc(renderer: Renderer, stage: Stage) {
     };
   };
 
+  /** All of them are up and look at a spot: there's no light that goes round to wake them. */
+  function awake(at: Place) {
+    for (const guy of waiting())
+      Object.assign(guy, {
+        up: true,
+        since: 9,
+        out: 1,
+        open: guy.kind === 'wide' ? 0.55 : 1,
+        speed: 0,
+        behind: false,
+      });
+    for (const guy of guys) {
+      const { x, y } = tower.middle(guy.id);
+      const far = Math.max(60, Math.hypot(at.x - x, at.y - y));
+      guy.lookX = (at.x - x) / far;
+      guy.lookY = (at.y - y) / far;
+      guy.leanX = guy.lookX * LEANS[guy.kind];
+      guy.leanY = guy.lookY * LEANS[guy.kind] * 0.7;
+      guy.tilt = guy.lookX * 0.13;
+    }
+  }
+  function stand() {
+    show(laid);
+    show(round);
+    awake(beside());
+  }
+
   reach.hidden = false;
   appear(FIRST);
   return Object.assign(made, {
+    opens: stands ? beside : undefined,
     extent: () => extentOf([words.plan, laid.plan]),
     measure() {
       plain.measure();
@@ -585,10 +618,14 @@ export function createCmmc(renderer: Renderer, stage: Stage) {
         width: `${painted.right - painted.left + around * 2}px`,
         height: `${painted.foot - painted.top + around}px`,
       });
+      if (stands && !laid.done) stand();
+      // Without motion they look where the light rests, now that it's known where that is.
+      else if (stage.still.matches && laid.done) awake(beside());
       fill();
     },
     *script(): Script {
       yield* plain.script();
+      if (stands) return;
       light.vx = -1200;
       yield* build(laid);
       yield* rounds();
@@ -622,34 +659,12 @@ export function createCmmc(renderer: Renderer, stage: Stage) {
     },
     finish() {
       plain.finish();
-      show(laid);
-      show(round);
-      for (const guy of waiting())
-        Object.assign(guy, {
-          up: true,
-          since: 9,
-          out: 1,
-          open: 1,
-          speed: 0,
-          behind: false,
-        });
-      if (!stage.still.matches) return;
-      // Without motion they've all seen the light already.
-      const at = beside();
-      for (const guy of guys) {
-        const { x, y } = tower.middle(guy.id);
-        const far = Math.max(60, Math.hypot(at.x - x, at.y - y));
-        guy.lookX = (at.x - x) / far;
-        guy.lookY = (at.y - y) / far;
-        guy.leanX = guy.lookX * LEANS[guy.kind];
-        guy.leanY = guy.lookY * LEANS[guy.kind] * 0.7;
-        guy.tilt = guy.lookX * 0.13;
-        if (guy.kind === 'wide') guy.open = 0.55;
-      }
+      stand();
       fill();
     },
     clear() {
       plain.clear();
+      if (stands) return;
       wipe(laid);
       wipe(round);
       appear(FIRST);
@@ -688,10 +703,11 @@ export function createCmmc(renderer: Renderer, stage: Stage) {
       plain.draw(frame);
       const { made: built } = tower;
       if (!laid.plan || !built) return;
+      const shine = stands ? 1 : made.shine;
       tower.draw(laid.plan, {
         clock: laid.clock,
         color: made.color,
-        shine: made.shine,
+        shine,
         rooms,
         open: guys.map((guy) => ({
           id: guy.id,
@@ -706,7 +722,7 @@ export function createCmmc(renderer: Renderer, stage: Stage) {
       drawGuys(
         renderer,
         made.color,
-        made.shine,
+        shine,
         light,
         guys
           .filter(

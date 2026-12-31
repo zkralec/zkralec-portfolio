@@ -12,11 +12,12 @@ export function createLinks(
   const places = new Map<Element, { anchor: Anchor; piece?: Piece }>();
   let pointed: Element | null = null;
   let focused: Element | null = null;
-  for (const element of document.querySelectorAll(
+  const linked = document.querySelectorAll<HTMLElement>(
     '.menu a, .piece :is(a, .act)',
-  )) {
-    element.addEventListener('pointerenter', (event) => {
-      if ((event as PointerEvent).pointerType !== 'touch') pointed = element;
+  );
+  for (const element of linked) {
+    element.addEventListener('pointerenter', ({ pointerType }) => {
+      if (pointerType !== 'touch') pointed = element;
     });
     element.addEventListener('pointerleave', () => {
       pointed = null;
@@ -74,6 +75,8 @@ export function createLinks(
         places.set(anchor.element, { anchor });
       const rooms = cast().flatMap(({ element }) => {
         const { top, bottom } = element.getBoundingClientRect();
+        // One that goes on for longer than the screen can't be brought there whole.
+        if (bottom - top > innerHeight * 1.5) return [];
         return [...element.querySelectorAll<HTMLElement>('a, .act')].map(
           (link) => {
             const own = link.getBoundingClientRect();
@@ -81,6 +84,7 @@ export function createLinks(
           },
         );
       });
+      for (const link of linked) link.style.scrollMarginBlock = '';
       // So tabbing to one brings all of its piece on screen, and the light can build it.
       for (const { link, above, below } of rooms)
         link.style.scrollMarginBlock = `${above}px ${below}px`;

@@ -24,6 +24,21 @@ float since(vec4 pass, float clock, float x) {
   return clock - pass.x - pass.y * unease((x - pass.z) / (pass.w - pass.z));
 }`;
 
+/** For drawings of one box on the page, on whole pixels: `uBox` is where, and `quad` draws it. */
+export const BOX_VERTEX = `#version 300 es
+uniform vec4 uBox;
+uniform vec3 uView;
+uniform float uDensity;
+out vec2 vAt; // on the page
+out vec2 vUv; // in the box
+void main() {
+  vUv = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  vAt = uBox.xy + vUv * uBox.zw;
+  vec2 origin = floor((uBox.xy - vec2(0., uView.z)) * uDensity + .5) / uDensity;
+  vec2 screen = (origin + vUv * uBox.zw) / uView.xy;
+  gl_Position = vec4(screen.x * 2. - 1., 1. - screen.y * 2., 0., 1.);
+}`;
+
 const LETTERS_VERTEX = `#version 300 es
 uniform vec4 uBox;  // where the picture belongs on the page
 uniform vec4 uPart; // the part of it to draw, from its corner
@@ -469,6 +484,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
         Math.max(0, bottom - top),
       );
     },
+    /** The page's own color. */
+    ground: () => ground,
     /** Where the light is, and how strong. */
     lightAt: (): [number, number, number] => [lightX, lightY, lightPower],
     hot,
@@ -799,7 +816,8 @@ export function createRenderer(canvas: HTMLCanvasElement) {
 
 export type Renderer = NonNullable<ReturnType<typeof createRenderer>>;
 
-function flat(passes: Pass[], room: number) {
+/** Crossings as the shaders take them. */
+export function flat(passes: Pass[], room: number) {
   const out = new Float32Array(room * 4);
   passes.slice(0, room).forEach(({ at, lasts, from, to }, i) => {
     out.set([at, lasts, from, to], i * 4);
