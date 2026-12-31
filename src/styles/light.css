@@ -465,6 +465,8 @@ html:not(.lit) .menu a:hover {
   /* The drawing at its top and the words beside that are columns all the way down. */
   --side: clamp(16rem, 31vw, 32rem);
   --between: clamp(3rem, 6.6vw, 8rem);
+  /* The room around the picture of the tower can be more than a narrow page has. */
+  overflow-x: clip;
 }
 .study-cmmc {
   --project: var(--color-light-cmmc);
@@ -492,7 +494,8 @@ html:not(.lit) .menu a:hover {
  */
 .stands {
   --row: 2.5px;
-  --high: min(54svh, 100svh - 26rem);
+  /* No wider than the page either, with room for the light beside it. */
+  --high: min(54svh, 100svh - 26rem, (100vw - 4rem) * 1.45);
   --wide: 12.21;
 }
 .stands .tower {
@@ -547,7 +550,7 @@ html:not(.lit) .menu a:hover {
 }
 .frame {
   position: relative;
-  width: 100vw;
+  width: calc(100% + 2 * var(--spacing-gutter));
   max-width: 40rem;
   margin-inline: calc(-1 * var(--spacing-gutter));
   touch-action: pan-y;
@@ -810,7 +813,30 @@ html:not(.lit) .frame:not(:hover)::after,
     height: calc(100svh - 2 * var(--spacing-gutter));
   }
 }
-/* Where Windows makes everything larger, 3 px isn't a whole number of dots. The rows are the next best thing. */
+/*
+ * Where Windows makes everything larger, 3 px isn't a whole number of dots. The rows are the next best thing. In a
+ * narrow window that goes for 2.5 px too, and on screens that aren't sharp.
+ */
+@media (max-width: 47.99rem) and (max-resolution: 1.15dppx) {
+  .stands {
+    --row: 2px;
+  }
+}
+@media (min-resolution: 1.2dppx) and (max-resolution: 1.3dppx) {
+  .stands {
+    --row: 2.4px;
+  }
+}
+@media (min-resolution: 1.45dppx) and (max-resolution: 1.55dppx) {
+  .stands {
+    --row: calc(8px / 3);
+  }
+}
+@media (min-resolution: 1.7dppx) and (max-resolution: 1.8dppx) {
+  .stands {
+    --row: calc(16px / 7);
+  }
+}
 @media (min-width: 48rem) and (min-resolution: 1.2dppx) and (max-resolution: 1.3dppx) {
   .stands {
     --row: 3.2px;
