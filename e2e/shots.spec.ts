@@ -123,8 +123,14 @@ const aside = async (page: Page) => {
 /** Expects one of the captions to be the current one, for the eye and for assistive technology. */
 async function expectCurrent({ captions }: Parts, i: number) {
   for (const [k, caption] of (await captions.all()).entries())
-    if (k === i) await expect(caption).toHaveAttribute('aria-current', 'true');
-    else await expect(caption).not.toHaveAttribute('aria-current');
+    if (k === i) {
+      await expect(caption).toHaveAttribute('aria-current', 'true');
+      await expect(caption).toHaveCSS('text-decoration-line', 'none');
+    } else {
+      await expect(caption).not.toHaveAttribute('aria-current');
+      // It's one that can be used, and looks like it.
+      await expect(caption).toHaveCSS('text-decoration-line', 'underline');
+    }
 }
 
 for (const [path, shots] of Object.entries(pages))

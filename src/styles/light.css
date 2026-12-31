@@ -644,17 +644,29 @@ html:not(.lit) .mark {
     color var(--duration-quick) var(--ease-standard),
     border-color var(--duration-quick) var(--ease-standard);
 }
+/* The others have a line under them, like everything else here that does something. */
+.spot:not([aria-current], :disabled) {
+  text-decoration: underline;
+  text-decoration-color: var(--color-light-quiet);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+}
 .spot:hover {
   border-color: var(--color-light-quiet);
 }
 .spot[aria-current] {
   border-color: var(--ink);
-  color: color-mix(in srgb, white 45%, var(--ink));
+  color: var(--ink);
 }
 /* Without the script they're only text. */
 .spot:disabled {
   color: var(--color-light-name);
   cursor: inherit;
+}
+/* What else there is to know about a screenshot isn't one of them. */
+.shot .proof {
+  --ink: var(--color-light-quiet);
+  color: var(--ink);
 }
 /* Without the canvas they're the same color, with the same rows. */
 .lit-filter {
@@ -1075,7 +1087,7 @@ html:not(.lit) .frame::after,
   }
   .shot .proof {
     grid-column: 1 / -1;
-    margin-top: var(--spacing-1);
+    margin-top: var(--spacing-5);
   }
   .told {
     display: grid;
