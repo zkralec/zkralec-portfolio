@@ -59,7 +59,8 @@ void main() {
     c = real.rgb;
     value = min(1., max(c.r, max(c.g, c.b)) * 1.5);
   } else {
-    value = dot(real.rgb, vec3(${GRAY.join(', ')}));
+    // Between two parts of a picture it's clear. The edge there is half clear, and not half dark.
+    value = dot(real.rgb / max(real.a, .004), vec3(${GRAY.join(', ')}));
     value = mix(value, 1. - value, uLight);
     value = clamp((value - uLevels.x) / (uLevels.y - uLevels.x), 0., 1.);
     value = (${FLOOR} + ${1 - FLOOR} * pow(value, ${CURVE})) * real.a;
