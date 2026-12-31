@@ -13,13 +13,35 @@ short:
   built: Every weekday, a small Python launcher checks the latest inventory and hands it to Power Automate, which compares it with a catalog of past decisions. Anything already in the catalog keeps its decision. Only what’s new waits for a person, who approves or rejects it in a Power App. Every decision is logged with its reason, ready for the auditors.
   shots:
     - src: /images/cmmc-findings-detail.png
-      caption: Pick a device to see what’s on it, who approved it and why.
+      title: Findings screen
       crop: [36, 22, 1636, 862]
-      small: [86, 340, 588, 412]
+      small:
+        width: 640
+        parts:
+          - [876, 32, 640, 372]
+          - [86, 350, 640, 404]
+      spots:
+        - caption: 342 programs and services on one computer
+          at: [897, 44, 226, 26]
+        - caption: Why each one is allowed
+          at: [109, 362, 550, 262]
+        - caption: An exception for just this computer
+          at: [102, 694, 375, 46]
     - src: /images/cmmc-bulk-review.png
-      caption: One decision can cover a whole set of related items.
+      title: Bulk review screen
       crop: [50, 34, 1606, 860]
-      small: [896, 46, 724, 586]
+      small:
+        width: 640
+        parts:
+          - [900, 206, 640, 312]
+          - [100, 206, 640, 574]
+      spots:
+        - caption: Windows services waiting for a decision, Xbox included
+          at: [923, 218, 680, 398]
+        - caption: Filter to find the ones that match
+          at: [114, 212, 750, 278]
+        - caption: One decision covers them all
+          at: [114, 512, 750, 265]
   decision: A failed import never retries on its own. Every run first checks that the files arrived whole, and nothing changes until someone confirms it. That costs an extra step every day. In return, an incomplete file is caught before it touches good records.
   result: Every run covers 100+ computers and takes about 10 minutes of hands-on work a day, plus time to review anything new. It replaced 20+ hours of manual review, and the next one never starts from scratch.
 role: Designer and developer

@@ -3,6 +3,14 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 export const home = '/lab/light/';
 
+/** The two screens that everything is tried on. */
+export const wide = { viewport: { width: 1440, height: 900 } };
+export const phone = {
+  viewport: { width: 390, height: 844 },
+  isMobile: true,
+  hasTouch: true,
+};
+
 /**
  * A piece of a page. Its `data-state` says how far the light is with it: "building", "built", or nothing at
  * first. What's drawn in it can't be asked, so it says what it's up to in `data-does`.

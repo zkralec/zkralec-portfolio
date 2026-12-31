@@ -19,6 +19,8 @@ export function createLinks(
   const linked = document.querySelectorAll<HTMLElement>(
     '.menu a, .piece :is(a, .act)',
   );
+  /** What someone with a keyboard gets to in a piece, but for buttons as big as that. */
+  const stops = '.piece :is(a, .act, .spot)';
   for (const element of linked) {
     element.addEventListener('pointerenter', ({ pointerType }) => {
       if (pointerType !== 'touch') pointed = element;
@@ -84,14 +86,13 @@ export function createLinks(
         const { top, bottom } = element.getBoundingClientRect();
         // One that goes on for longer than the screen can't be brought there whole.
         if (bottom - top > innerHeight * 1.5) return [];
-        return [...element.querySelectorAll<HTMLElement>('a, .act')].map(
-          (link) => {
-            const own = link.getBoundingClientRect();
-            return { link, above: own.top - top, below: bottom - own.bottom };
-          },
-        );
+        return [...element.querySelectorAll<HTMLElement>(stops)].map((link) => {
+          const own = link.getBoundingClientRect();
+          return { link, above: own.top - top, below: bottom - own.bottom };
+        });
       });
-      for (const link of linked) link.style.scrollMarginBlock = '';
+      for (const link of document.querySelectorAll<HTMLElement>(stops))
+        link.style.scrollMarginBlock = '';
       // So tabbing to one brings all of its piece on screen, and the light can build it.
       for (const { link, above, below } of rooms)
         link.style.scrollMarginBlock = `${above}px ${below}px`;

@@ -1,30 +1,45 @@
 ---
 /**
- * A screenshot on a project's page: the part of it that matters, one line about it and a link to the original.
- * The light draws it in the project's color and shows the original where it goes over it
- * (src/scripts/light/shot.ts). Without the canvas LitFilter.astro colors it, and the pointer shows the original.
- * What's passed in goes under the line, in small.
+ * A screenshot on a project's page: the part of it that matters, two or three captions and a link to the
+ * original. The light draws it in the project's color and then points out what the captions say, one at a time
+ * (src/scripts/light/spots.ts). A caption is a button, for whoever can't point at the picture.
+ *
+ * Without the canvas LitFilter.astro colors it, everything the captions are about has a line around it, and the
+ * captions are only text. What's passed in goes under them, in small.
  */
-import type { Work } from '../../lib/content';
-import { levelsOf, nameOf } from '../../lib/shots';
+import type { Shot, Work } from '../../lib/content';
+import {
+  insetInSmall,
+  insetOf,
+  levelsOf,
+  nameOf,
+  sizeOf,
+} from '../../lib/shots';
 
 interface Props {
-  /** The piece's name: "shot-1". */
-  name: string;
-  shot: NonNullable<Work['data']['short']>['shots'][number];
+  shot: Shot;
   /** All of the project's screenshots, which have the alt texts. */
   screenshots: Work['data']['screenshots'];
+  /** Its name as a piece of the page: "shot-1". The one at the top belongs to the title's piece. */
+  name?: string;
 }
 
-const { name, shot, screenshots } = Astro.props;
-const { src, caption, crop, small } = shot;
+const { shot, screenshots, name } = Astro.props;
+const { src, title, crop, small, spots } = shot;
 const original = screenshots.find((each) => each.src === src);
 if (!original) throw new Error(`${src} isn't one of the screenshots`);
 const { light, low, high } = await levelsOf(src, crop);
+const phone = await sizeOf(src, small);
+const marks = await Promise.all(
+  spots.map(
+    async ({ at }) =>
+      `--wide: ${insetOf(at, crop)}; --small: ${await insetInSmall(at, src, small)}`,
+  ),
+);
 ---
 
 <figure
-  class="piece shot"
+  class:list={['shot', { piece: name }]}
   data-piece={name}
   style={`--shape: ${(crop[2] / crop[3]).toFixed(4)}`}
 >
@@ -37,25 +52,36 @@ const { light, low, high } = await levelsOf(src, crop);
       <source
         media="(max-width: 63.99rem)"
         srcset={`/work/shots/${nameOf(src, true)}.avif`}
-        width={small[2]}
-        height={small[3]}
+        width={phone.width}
+        height={phone.height}
       />
       <img
         src={`/work/shots/${nameOf(src)}.avif`}
         width={crop[2]}
         height={crop[3]}
         alt={original.alt}
-        loading="lazy"
+        loading={name ? 'lazy' : 'eager'}
         decoding="async"
       />
     </picture>
+    {marks.map((style) => (
+      <span class="mark" style={style}></span>
+    ))}
   </div>
   <figcaption data-text>
-    <p class="line">{caption}</p>
+    <ul class="spots">
+      {spots.map(({ caption }) => (
+        <li>
+          <button type="button" class="spot" disabled>
+            {caption}
+          </button>
+        </li>
+      ))}
+    </ul>
     <slot />
     <p class="how">
       <a href={src}>
-        Open full size <span class="sr-only">({caption})</span>
+        Open full size <span class="sr-only">({title})</span>
       </a>
     </p>
   </figcaption>

@@ -86,10 +86,10 @@ html:not(.lit) .menu a:hover {
   position: relative;
 }
 /* What a finger plays with. It still scrolls the page, two zoom in, and then one moves it sideways too. */
-:is(.lily, .track, .reach, .frame) {
+:is(.lily, .track, .reach) {
   touch-action: pan-y pinch-zoom;
 }
-[data-zoomed] :is(.lily, .track, .reach, .frame) {
+[data-zoomed] :is(.lily, .track, .reach) {
   touch-action: auto;
 }
 .piece {
@@ -552,31 +552,68 @@ html:not(.lit) .menu a:hover {
   width: calc(100% + 2 * var(--spacing-gutter));
   max-width: 40rem;
   margin-inline: calc(-1 * var(--spacing-gutter));
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
 }
 .frame img {
   width: 100%;
-  pointer-events: none;
 }
 .lit .frame:not([data-missing]) img {
   opacity: 0;
 }
-/* The light is the pointer. */
-.lit [data-state='built'] .frame {
-  cursor: none;
+/* What a caption is about. The light draws a line around one of them, and without the canvas they all have one. */
+.mark {
+  position: absolute;
+  inset: var(--small);
+  cursor: pointer;
 }
-/* Without the canvas they're the same color, with the same rows, until the pointer comes. */
+html:not(.lit) .mark {
+  outline: 1.5px solid var(--ink);
+  outline-offset: var(--spacing-2);
+}
+/* The captions. The light is at the one that's lit. */
+.spots {
+  display: grid;
+  font-size: var(--text-body);
+  line-height: 1.4;
+}
+.spot {
+  display: block;
+  width: 100%;
+  min-height: var(--target-min);
+  padding: var(--spacing-2) 0 var(--spacing-2) var(--spacing-4);
+  border: 0 solid var(--color-light-rule);
+  border-left-width: 2px;
+  background: none;
+  color: var(--color-light-name);
+  font: inherit;
+  text-align: left;
+  text-wrap: balance;
+  cursor: pointer;
+  transition:
+    color var(--duration-quick) var(--ease-standard),
+    border-color var(--duration-quick) var(--ease-standard);
+}
+.spot:hover {
+  border-color: var(--color-light-quiet);
+}
+.spot[aria-current] {
+  border-color: var(--ink);
+  color: color-mix(in srgb, white 45%, var(--ink));
+}
+/* Without the script they're only text. */
+.spot:disabled {
+  color: var(--color-light-name);
+  cursor: inherit;
+}
+/* Without the canvas they're the same color, with the same rows. */
 .lit-filter {
   position: absolute;
 }
-html:not(.lit) .frame:not(:hover) img,
-.told .work-shot-link:not(:hover, :focus-visible) img {
+html:not(.lit) .frame img,
+.told .work-shot-link img {
   filter: url('#lit');
 }
-html:not(.lit) .frame:not(:hover)::after,
-.told .work-shot-link:not(:hover, :focus-visible)::after {
+html:not(.lit) .frame picture::after,
+.told .work-shot-link::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -586,19 +623,8 @@ html:not(.lit) .frame:not(:hover)::after,
   );
   pointer-events: none;
 }
-.shot figcaption,
-.shot .line {
+.shot figcaption {
   max-width: none;
-}
-@media (hover: hover) {
-  .shot .by-touch {
-    display: none;
-  }
-}
-@media (hover: none) {
-  .shot .by-mouse {
-    display: none;
-  }
 }
 
 .story {
@@ -836,11 +862,24 @@ html:not(.lit) .frame:not(:hover)::after,
     align-items: baseline;
     width: var(--as-large);
   }
-  .shot :is(.line, .how) {
-    margin-top: 0;
+  .mark {
+    inset: var(--wide);
+  }
+  .spots {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    column-gap: var(--spacing-6);
+  }
+  .spot {
+    display: grid;
+    align-content: start;
+    height: 100%;
+    padding: var(--spacing-3) 0 0;
+    border-width: 2px 0 0;
   }
   .shot .how {
     grid-area: 1 / 2;
+    margin-top: 0;
   }
   .shot .proof {
     grid-column: 1 / -1;

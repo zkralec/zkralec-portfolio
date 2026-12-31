@@ -24,6 +24,8 @@ export interface Stage {
   /** Whether the light is at a piece, and whether it has something to do. */
   here: (piece: Piece) => boolean;
   busy: () => boolean;
+  /** What it has to do is at this piece. */
+  doing: (piece: Piece) => boolean;
   /** Has the light do something more there, instead of what it was doing. */
   perform: (piece: Piece, script: Script) => void;
   /** A piece has other letters now, so its links are elsewhere. */
@@ -31,8 +33,12 @@ export interface Stage {
 }
 export type Cast = (renderer: Renderer, stage: Stage) => Piece[];
 
-/** Without its canvas the page is its HTML again. */
-const unlight = () => document.documentElement.classList.remove('lit');
+/** Without its canvas the page is its HTML again, and there's no light to send anywhere. */
+function unlight() {
+  document.documentElement.classList.remove('lit');
+  for (const spot of document.querySelectorAll<HTMLButtonElement>('.spot'))
+    spot.disabled = true;
+}
 
 interface Page {
   /** The page's own links, which the light underlines too. */
@@ -82,6 +88,7 @@ async function start(
     still,
     here: (item) => item === active,
     busy: () => script !== null,
+    doing: (item) => script !== null && item === running,
     perform(item, next) {
       running = item;
       script = next;

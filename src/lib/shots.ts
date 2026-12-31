@@ -1,35 +1,228 @@
 /**
- * A project's screenshots, as its page shows them: cut to the part that matters, once for wide screens and once
- * for phones, and compressed. The originals stay in public/images as they are. This runs while the site is
- * built, never in a browser.
+ * A project's screenshots, as its page shows them: cut to the part that matters and compressed. For phones it's
+ * several parts, one under the other, so that their text can be read. The originals stay in public/images as
+ * they are. This runs while the site is built, never in a browser.
  */
 import { statSync } from 'node:fs';
 import path from 'node:path';
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 import { GRAY } from './lit';
 
 /** A part of a picture, in its own pixels: from its left, from its top, how wide and how tall. */
 export type Crop = [left: number, top: number, width: number, height: number];
+/** What a phone shows: parts of it, and how wide the picture is that they make. */
+export interface Small {
+  width: number;
+  parts: Crop[];
+}
+
+/** One stretch of the original, and where it goes. */
+interface Strip {
+  from: Crop;
+  left: number;
+  top: number;
+}
+/** A picture that's put together from strips. What's between them is empty. */
+interface Sheet {
+  width: number;
+  height: number;
+  strips: Strip[];
+  /** What's behind the strips: the ground of the part that each comes from. */
+  bands: { top: number; height: number; ground: string }[];
+}
 
 const fileOf = (src: string) => path.join(process.cwd(), 'public', src);
 const cut = (src: string, [left, top, width, height]: Crop) =>
   sharp(fileOf(src)).extract({ left, top, width, height }).removeAlpha();
 
-/** Where src/pages/work/shots puts the part of a screenshot that's for wide screens, or for phones. */
+/** Where src/pages/work/shots puts a screenshot for wide screens, or for phones. */
 export const nameOf = (src: string, small = false) =>
   path.parse(src).name + (small ? '-small' : '');
 
-/** That takes a second each. The dev server is asked for the same few again and again. */
-const compressed = new Map<string, Promise<Buffer>>();
-export function compress(src: string, crop: Crop) {
-  const key = `${src} ${crop} ${statSync(fileOf(src)).mtimeMs}`;
-  const known = compressed.get(key);
-  if (known) return known;
-  const made = cut(src, crop)
+/** Compressing takes a second each. The dev server is asked for the same few again and again. */
+const known = new Map<string, unknown>();
+function once<T>(what: string, src: string, of: unknown, make: () => T): T {
+  const key = `${what} ${src} ${JSON.stringify(of)} ${statSync(fileOf(src)).mtimeMs}`;
+  if (!known.has(key)) known.set(key, make());
+  return known.get(key) as T;
+}
+
+/** Two parts that aren't next to each other in the original have this much between them. */
+const APART = 16;
+/** At least this wide is a space between words. */
+const SPACE = 7;
+/** Darker or lighter than the ground by this much is part of a letter. */
+const INK = 14;
+
+/** A part's ground, which is what most of it is, and the words in it, as [from, to] across the original. */
+async function look(src: string, part: Crop) {
+  const [left, , width, height] = part;
+  const pixels = await cut(src, part).raw().toBuffer();
+  const grays = Uint8Array.from({ length: width * height }, (_, i) =>
+    Math.round(
+      GRAY.reduce((sum, share, k) => sum + share * pixels[i * 3 + k], 0),
+    ),
+  );
+  const count = new Uint32Array(256);
+  for (const gray of grays) count[gray]++;
+  const plain = count.indexOf(Math.max(...count));
+  const at = grays.indexOf(plain) * 3;
+  const words: [from: number, to: number][] = [];
+  for (let x = 0; x < width; x++) {
+    let inked = false;
+    for (let y = 0; y < height && !inked; y++)
+      inked = Math.abs(grays[y * width + x] - plain) > INK;
+    if (!inked) continue;
+    const last = words.at(-1);
+    if (last && left + x - last[1] < SPACE) last[1] = left + x;
+    else words.push([left + x, left + x]);
+  }
+  return {
+    ground: `rgb(${pixels[at]}, ${pixels[at + 1]}, ${pixels[at + 2]})`,
+    words,
+  };
+}
+
+/** Lays out what a phone shows. A line of text that's too long wraps, as it would in a narrow window. */
+const sheetOf = (src: string, small: Small) =>
+  once('sheet', src, small, async (): Promise<Sheet> => {
+    const { width, parts } = small;
+    const strips: Strip[] = [];
+    const bands: Sheet['bands'] = [];
+    let height = 0;
+    for (const [i, part] of parts.entries()) {
+      const [left, top, wide, tall] = part;
+      const before = parts[i - 1];
+      if (before && (before[0] !== left || before[1] + before[3] !== top))
+        height += APART;
+      const { ground, words } = await look(src, part);
+      const start = height;
+      if (wide <= width) {
+        strips.push({ from: part, left: 0, top: height });
+        height += tall;
+      } else {
+        const margin = words[0][0] - left;
+        for (let first = 0; first < words.length;) {
+          const [from] = words[first];
+          const room = from + width - 2 * margin;
+          let last = first;
+          while (last + 1 < words.length && words[last + 1][1] <= room) last++;
+          // A little around it: its letters have soft edges.
+          strips.push({
+            from: [from - 3, top, words[last][1] - from + 7, tall],
+            left: margin - 3,
+            top: height,
+          });
+          height += tall;
+          first = last + 1;
+        }
+      }
+      bands.push({ top: start, height: height - start, ground });
+    }
+    return { width, height, strips, bands };
+  });
+
+const encoded = (picture: Sharp) =>
+  picture
     .avif({ quality: 62, effort: 5, chromaSubsampling: '4:4:4' })
     .toBuffer();
-  compressed.set(key, made);
-  return made;
+
+/** The part of a screenshot that a wide screen shows. */
+export const compress = (src: string, crop: Crop) =>
+  once('wide', src, crop, () => encoded(cut(src, crop)));
+
+/** What a phone shows of it. */
+export const compressSmall = (src: string, small: Small) =>
+  once('small', src, small, async () => {
+    const { width, height, strips, bands } = await sheetOf(src, small);
+    const layers = [
+      ...bands.map(({ top, height: tall, ground }) => ({
+        input: {
+          create: {
+            width,
+            height: tall,
+            channels: 3 as const,
+            background: ground,
+          },
+        },
+        left: 0,
+        top,
+      })),
+      ...(await Promise.all(
+        strips.map(async ({ from, left, top }) => ({
+          input: await cut(src, from).png().toBuffer(),
+          left,
+          top,
+        })),
+      )),
+    ];
+    const empty = { r: 0, g: 0, b: 0, alpha: 0 };
+    return encoded(
+      sharp({ create: { width, height, channels: 4, background: empty } })
+        .composite(layers)
+        // In one go they'd be compressed first.
+        .png(),
+    );
+  });
+
+export const sizeOf = async (src: string, small: Small) => {
+  const { width, height } = await sheetOf(src, small);
+  return { width, height };
+};
+
+const percent = (part: number, whole: number) =>
+  `${+((100 * part) / whole).toFixed(2)}%`;
+/** Where a spot is in what's shown, as a CSS `inset`. */
+const insetIn = (
+  [left, top, right, bottom]: number[],
+  width: number,
+  height: number,
+) =>
+  [
+    percent(top, height),
+    percent(width - right, width),
+    percent(height - bottom, height),
+    percent(left, width),
+  ].join(' ');
+
+/** A spot of the original, on a wide screen. */
+export function insetOf([x, y, wide, tall]: Crop, crop: Crop) {
+  const [left, top, width, height] = crop;
+  return insetIn(
+    [x - left, y - top, x - left + wide, y - top + tall],
+    width,
+    height,
+  );
+}
+/** And on a phone: around every strip that has some of it. */
+export async function insetInSmall(spot: Crop, src: string, small: Small) {
+  const { width, height, strips } = await sheetOf(src, small);
+  const [x, y, wide, tall] = spot;
+  const parts = strips.flatMap(({ from, left, top }) => {
+    const [fromLeft, fromTop, fromWide, fromTall] = from;
+    const box = [
+      Math.max(x, fromLeft) - fromLeft + left,
+      Math.max(y, fromTop) - fromTop + top,
+      Math.min(x + wide, fromLeft + fromWide) - fromLeft + left,
+      Math.min(y + tall, fromTop + fromTall) - fromTop + top,
+    ];
+    return box[2] - box[0] > 1 && box[3] - box[1] > 1 ? [box] : [];
+  });
+  if (!parts.length)
+    throw new Error(`${src}: a phone doesn't show the spot at ${spot}`);
+  const [lefts, tops, rights, bottoms] = [0, 1, 2, 3].map((k) =>
+    parts.map((box) => box[k]),
+  );
+  return insetIn(
+    [
+      Math.min(...lefts),
+      Math.min(...tops),
+      Math.max(...rights),
+      Math.max(...bottoms),
+    ],
+    width,
+    height,
+  );
 }
 
 /** A plain ground isn't quite plain in a compressed picture. This much more of it goes to black. */

@@ -146,23 +146,30 @@ const crop = z.tuple([
   z.number().int().positive(),
   z.number().int().positive(),
 ]);
+/** A screenshot on a project's page, and the parts of it that the light points out. */
+const shot = z.object({
+  /** One of `screenshots` below, which has its alt text. */
+  src: z.string(),
+  /** What it's called where it can't be seen. */
+  title: text,
+  /** What shows of it on a wide screen. */
+  crop,
+  /**
+   * What shows on a phone: parts of it one under the other, in a picture this wide, which is little enough that
+   * its text can be read there. A part that's wider has to be one line of text, and that wraps.
+   */
+  small: z.object({ width: z.number().int().positive(), parts: z.array(crop) }),
+  /** Each has a caption under the picture. `at` is just what it's about, in the original's pixels. */
+  spots: z
+    .array(z.object({ caption: text, at: crop }))
+    .min(2)
+    .max(3),
+});
 /** What a project's page says before its full story: about 300 words, the title and the lines included. */
 const short = z.object({
   problem: text,
   built: text,
-  shots: z
-    .array(
-      z.object({
-        /** One of `screenshots` below, which has its alt text. */
-        src: z.string(),
-        caption: text,
-        /** What shows of it, and the part for phones: small enough that its text can be read there. */
-        crop,
-        small: crop,
-      }),
-    )
-    .min(2)
-    .max(3),
+  shots: z.array(shot).max(3).default([]),
   decision: text,
   result: text,
 });
