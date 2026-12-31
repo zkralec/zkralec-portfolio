@@ -82,6 +82,8 @@ They're all in `public/images/`. To replace one, save the new picture over it un
 | CMMC             | `cmmc-*.png`, below                                                                     |
 | Sprint Start Pro | `sprint-start-*.png`                                                                    |
 
+A project's page can open with a short version: `short` in its file in `src/content/work/`. That has two or three of the project's screenshots, with a line about each and the part to show, as `[left, top, width, height]` in the original's own pixels. `crop` is for wide screens. `small` is for phones, where small text is only readable if there's little else in the picture. The build cuts them out, and the light gives them their color.
+
 ## CMMC screenshots
 
 RMC cleared the case study's screenshots for publishing in December 2026. This repo is public and keeps its history, so cover an image before it goes anywhere near a commit:

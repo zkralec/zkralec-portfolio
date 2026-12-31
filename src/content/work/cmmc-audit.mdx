@@ -8,6 +8,20 @@ context: Resource Management Concepts
 outcome: An audit pipeline that turns endpoint inventory exports into reviewable evidence, covering 100+ endpoints with about 10 minutes of hands-on work a day and replacing 20+ hours of manual software and service review.
 line: It checks 100+ computers in about 10 minutes of work a day.
 proof: Built it alone with Python, Power Apps and Power Automate. Replaced 20+ hours of manual review.
+short:
+  problem: CMMC is the security standard for US defense contractors. To meet it, a company has to show that it has reviewed all the software and every Windows service on its computers. That used to mean going through exported inventories by hand, and the next review started from scratch.
+  built: Every weekday, a small Python launcher checks the latest inventory and hands it to Power Automate, which compares it with a catalog of past decisions. Anything already in the catalog keeps its decision. Only what’s new waits for a person, who approves or rejects it in a Power App. Every decision is logged with its reason, ready for the auditors.
+  shots:
+    - src: /images/cmmc-findings-detail.png
+      caption: Pick a device to see what’s on it, who approved it and why.
+      crop: [36, 22, 1636, 862]
+      small: [86, 340, 588, 412]
+    - src: /images/cmmc-bulk-review.png
+      caption: One decision can cover a whole set of related items.
+      crop: [50, 34, 1606, 860]
+      small: [896, 46, 724, 586]
+  decision: A failed import never retries on its own. Every run first checks that the files arrived whole, and nothing changes until someone confirms it. That costs an extra step every day. In return, an incomplete file is caught before it touches good records.
+  result: Every run covers 100+ computers and takes about 10 minutes of hands-on work a day, plus time to review anything new. It replaced 20+ hours of manual review, and the next one never starts from scratch.
 role: Designer and developer
 # Set by hand: the code isn't in the commit dataset, so the page can't take its dates from there.
 period:

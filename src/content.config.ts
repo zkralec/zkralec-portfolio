@@ -139,6 +139,34 @@ const architecture = z
     }
   });
 
+/** A part of a picture, in its own pixels: from its left, from its top, how wide and how tall. */
+const crop = z.tuple([
+  z.number().int().min(0),
+  z.number().int().min(0),
+  z.number().int().positive(),
+  z.number().int().positive(),
+]);
+/** What a project's page says before its full story: about 300 words, the title and the lines included. */
+const short = z.object({
+  problem: text,
+  built: text,
+  shots: z
+    .array(
+      z.object({
+        /** One of `screenshots` below, which has its alt text. */
+        src: z.string(),
+        caption: text,
+        /** What shows of it, and the part for phones: small enough that its text can be read there. */
+        crop,
+        small: crop,
+      }),
+    )
+    .min(2)
+    .max(3),
+  decision: text,
+  result: text,
+});
+
 /**
  * A case study at /work/<id>/. Its MDX body holds the sections between the lead and the links,
  * in order: Problem and constraints, My role, Architecture, Key decisions and tradeoffs,
@@ -156,6 +184,8 @@ const work = defineCollection({
     /** What /lab/light says about it, in one sentence, and one plain line of proof under that. */
     line: text,
     proof: text,
+    /** With this, the page is in the light's style and the body waits behind "Full story". */
+    short: short.optional(),
     /** A few words for the facts list; the body's "My role" section says the rest. */
     role: text,
     /** For work without repos in the dataset. Repo-backed work takes its dates from commits. */
