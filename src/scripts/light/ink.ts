@@ -24,6 +24,8 @@ export interface Anchor {
   right: number;
   y: number;
   size: number;
+  /** All of the link is on this line. */
+  whole: boolean;
 }
 
 /** Where some text is, whoever draws it. */
@@ -185,9 +187,13 @@ function layOut(words: Word[]): TextLayout {
   for (const { link, arrow, left, right, top, ascent, size } of words) {
     if (!link || arrow) continue;
     const y = top + ascent + size * 0.14;
-    const known = links.find((other) => other.element === link);
-    if (!known) links.push({ element: link, left, right, y, size });
-    else if (Math.abs(known.y - y) < 4) known.right = right;
+    const before = links.findLast((other) => other.element === link);
+    if (before && Math.abs(before.y - y) < 4) before.right = right;
+    else {
+      const whole = !before;
+      if (before) before.whole = whole;
+      links.push({ element: link, left, right, y, size, whole });
+    }
   }
 
   const lines: Box[] = [];

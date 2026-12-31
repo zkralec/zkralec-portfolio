@@ -148,10 +148,11 @@ const crop = z.tuple([
 ]);
 /** A screenshot on a project's page, and the parts of it that the light points out. */
 const shot = z.object({
-  /** One of `screenshots` below, which has its alt text. */
   src: z.string(),
   /** What it's called where it can't be seen. */
   title: text,
+  /** Not needed for one of `screenshots` below, which has it. */
+  alt: text.optional(),
   /** What shows of it on a wide screen. */
   crop,
   /**
@@ -165,19 +166,29 @@ const shot = z.object({
     .min(2)
     .max(3),
 });
+/** A picture that the project made itself. It keeps its colors, and where it's clear the page shows. */
+const picture = z.object({
+  src: z.string(),
+  title: text,
+  alt: text,
+  caption: text.optional(),
+});
 /** What a project's page says before its full story: about 300 words, the title and the lines included. */
 const short = z.object({
   problem: text,
+  /** On a team project, what all of us built. `built` is then what I did. */
+  team: text.optional(),
   built: text,
   shots: z.array(shot).max(3).default([]),
+  pictures: z.array(picture).default([]),
   decision: text,
   result: text,
 });
 
 /**
- * A case study at /work/<id>/. Its MDX body holds the sections between the lead and the links,
- * in order: Problem and constraints, My role, Architecture, Key decisions and tradeoffs,
- * Results, What's next. The page renders the outcome, facts and links from this data.
+ * A project with a page of its own, /work/<id>/. Its MDX body is the full story, which waits behind a button:
+ * Problem and constraints, My role, Architecture, Key decisions and tradeoffs, Results, What's next. The page
+ * renders everything else from this data.
  */
 const work = defineCollection({
   loader: glob({ base: './src/content/work', pattern: '*.mdx' }),
@@ -188,11 +199,10 @@ const work = defineCollection({
     context: text,
     /** One sentence: what came out of it. The page's lead and the home card's text. */
     outcome: text,
-    /** What /lab/light says about it, in one sentence, and one plain line of proof under that. */
+    /** What the home page and its own say about it, in one sentence, and one plain line of proof under that. */
     line: text,
     proof: text,
-    /** With this, the page is in the light's style and the body waits behind "Full story". */
-    short: short.optional(),
+    short,
     /** A few words for the facts list; the body's "My role" section says the rest. */
     role: text,
     /** For work without repos in the dataset. Repo-backed work takes its dates from commits. */

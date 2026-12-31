@@ -6,8 +6,10 @@ export type SkillGroup = CollectionEntry<'techStack'>['data'];
 
 export type Work = CollectionEntry<'work'>;
 /** What a project's page says before its full story, and a screenshot in that. */
-export type Short = NonNullable<Work['data']['short']>;
+type Short = Work['data']['short'];
 export type Shot = Short['shots'][number];
+/** A picture that the project made itself. */
+export type Picture = Short['pictures'][number];
 export type OtherWork = CollectionEntry<'otherWork'>['data'];
 
 const byOrder = (

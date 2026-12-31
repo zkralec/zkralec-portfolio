@@ -1,11 +1,13 @@
 /**
- * A project's screenshots, as its page shows them: cut to the part that matters and compressed. For phones it's
- * several parts, one under the other, so that their text can be read. The originals stay in public/images as
- * they are. This runs while the site is built, never in a browser.
+ * A project's pictures, as its page shows them. A screenshot is cut to the part that matters, and for phones
+ * it's several parts, one under the other, so that their text can be read. The originals stay in public/images
+ * as they are. This runs while the site is built, never in a browser.
  */
 import { statSync } from 'node:fs';
 import path from 'node:path';
 import sharp, { type Sharp } from 'sharp';
+import tokensCss from '../styles/tokens.css?raw';
+import { readTokens } from './color';
 import { GRAY } from './lit';
 
 /** A part of a picture, in its own pixels: from its left, from its top, how wide and how tall. */
@@ -35,9 +37,9 @@ const fileOf = (src: string) => path.join(process.cwd(), 'public', src);
 const cut = (src: string, [left, top, width, height]: Crop) =>
   sharp(fileOf(src)).extract({ left, top, width, height }).removeAlpha();
 
-/** Where src/pages/work/shots puts a screenshot for wide screens, or for phones. */
-export const nameOf = (src: string, small = false) =>
-  path.parse(src).name + (small ? '-small' : '');
+/** Where src/pages/work/shots puts a picture, and a version of it: "small", or how wide it is. */
+export const nameOf = (src: string, version?: 'small' | number) =>
+  path.parse(src).name + (version ? `-${version}` : '');
 
 /** Compressing takes a second each. The dev server is asked for the same few again and again. */
 const known = new Map<string, unknown>();
@@ -51,12 +53,19 @@ function once<T>(what: string, src: string, of: unknown, make: () => T): T {
 const APART = 16;
 /** At least this wide is a space between words. */
 const SPACE = 7;
+/** Lines of text that has to wrap are this far apart: a screenshot has two px for each of its text's 14 or so. */
+const LEADING = 42;
+/** Letters have soft edges, this far out. */
+const SOFT = 4;
 /** Darker or lighter than the ground by this much is part of a letter. */
 const INK = 14;
 
-/** A part's ground, which is what most of it is, and the words in it, as [from, to] across the original. */
+/**
+ * A part's ground, which is what most of it is, the words in it, as [from, to] across the original, and the
+ * rows of it that those are in.
+ */
 async function look(src: string, part: Crop) {
-  const [left, , width, height] = part;
+  const [left, top, width, height] = part;
   const pixels = await cut(src, part).raw().toBuffer();
   const grays = Uint8Array.from({ length: width * height }, (_, i) =>
     Math.round(
@@ -68,18 +77,24 @@ async function look(src: string, part: Crop) {
   const plain = count.indexOf(Math.max(...count));
   const at = grays.indexOf(plain) * 3;
   const words: [from: number, to: number][] = [];
+  let [first, last] = [height, 0];
   for (let x = 0; x < width; x++) {
     let inked = false;
-    for (let y = 0; y < height && !inked; y++)
-      inked = Math.abs(grays[y * width + x] - plain) > INK;
+    for (let y = 0; y < height; y++) {
+      if (Math.abs(grays[y * width + x] - plain) <= INK) continue;
+      inked = true;
+      first = Math.min(first, y);
+      last = Math.max(last, y);
+    }
     if (!inked) continue;
-    const last = words.at(-1);
-    if (last && left + x - last[1] < SPACE) last[1] = left + x;
+    const word = words.at(-1);
+    if (word && left + x - word[1] < SPACE) word[1] = left + x;
     else words.push([left + x, left + x]);
   }
   return {
     ground: `rgb(${pixels[at]}, ${pixels[at + 1]}, ${pixels[at + 2]})`,
     words,
+    rows: [top + first, top + last],
   };
 }
 
@@ -95,27 +110,34 @@ const sheetOf = (src: string, small: Small) =>
       const before = parts[i - 1];
       if (before && (before[0] !== left || before[1] + before[3] !== top))
         height += APART;
-      const { ground, words } = await look(src, part);
+      const { ground, words, rows } = await look(src, part);
       const start = height;
       if (wide <= width) {
         strips.push({ from: part, left: 0, top: height });
         height += tall;
       } else {
         const margin = words[0][0] - left;
+        const [upper, lower] = [rows[0] - SOFT, rows[1] + SOFT + 1];
+        height += upper - top;
         for (let first = 0; first < words.length;) {
           const [from] = words[first];
           const room = from + width - 2 * margin;
           let last = first;
           while (last + 1 < words.length && words[last + 1][1] <= room) last++;
-          // A little around it: its letters have soft edges.
+          if (first > 0) height += LEADING;
           strips.push({
-            from: [from - 3, top, words[last][1] - from + 7, tall],
-            left: margin - 3,
+            from: [
+              from - SOFT,
+              upper,
+              words[last][1] - from + 2 * SOFT + 1,
+              lower - upper,
+            ],
+            left: margin - SOFT,
             top: height,
           });
-          height += tall;
           first = last + 1;
         }
+        height += top + tall - upper;
       }
       bands.push({ top: start, height: height - start, ground });
     }
@@ -169,6 +191,27 @@ export const sizeOf = async (src: string, small: Small) => {
   const { width, height } = await sheetOf(src, small);
   return { width, height };
 };
+
+/** How wide the versions of a project's own picture are, in px, next to one as large as it is. */
+const WIDTHS = [780, 1200];
+/** Those, the largest last, and how large that is. */
+export async function versionsOf(src: string) {
+  const { width, height } = await sharp(fileOf(src)).metadata();
+  if (!width || !height) throw new Error(`${src} has no size`);
+  return { width, height, widths: [...WIDTHS, width] };
+}
+/**
+ * One of those. Where the original is clear this one is the page's black. That looks the same there, saves most
+ * of its size, and a browser that opens it by itself doesn't put it on white.
+ */
+export const compressOwn = (src: string, width: number) =>
+  once('own', src, width, () =>
+    encoded(
+      sharp(fileOf(src))
+        .resize({ width })
+        .flatten({ background: readTokens(tokensCss)['--color-light-void'] }),
+    ),
+  );
 
 const percent = (part: number, whole: number) =>
   `${+((100 * part) / whole).toFixed(2)}%`;

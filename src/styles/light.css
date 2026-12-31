@@ -69,7 +69,7 @@ html:not(.lit) .menu a:hover {
 .lit .menu.away {
   animation: none;
 }
-@media (max-width: 47.99rem) {
+@media (max-width: 31.99rem) {
   .menu.away {
     left: var(--spacing-gutter);
   }
@@ -171,7 +171,6 @@ html:not(.lit) .menu a:hover {
   margin-top: var(--spacing-2);
   font-size: clamp(1.125rem, 1.02rem + 0.42vw, 1.375rem);
 }
-
 /* At the very end of a page: it stops what keeps moving. */
 .pause {
   position: absolute;
@@ -486,15 +485,11 @@ html:not(.lit) .menu a:hover {
 
 /* ------------------------------------------------------------------------------- A project's own page */
 .study {
-  --project: var(--color-light-name);
-  /* The drawing at its top and the words beside that are columns all the way down. */
+  /* The picture at its top and the words beside that are columns all the way down. */
   --side: clamp(16rem, 31vw, 32rem);
   --between: clamp(3rem, 6.6vw, 8rem);
   /* The room around the picture of the tower can be more than a narrow page has. */
   overflow-x: clip;
-}
-.study-cmmc {
-  --project: var(--color-light-cmmc);
 }
 .study .piece {
   --ink: var(--project);
@@ -507,29 +502,54 @@ html:not(.lit) .menu a:hover {
 .study .piece h2 {
   font-size: var(--text-h2);
 }
-.study .piece-cmmc {
+/* The picture comes first, but where that's a screenshot. None of it is under the menu. */
+.study .top {
+  --menu: calc(var(--spacing-3) + var(--target-min) + var(--spacing-3));
+  display: grid;
+  align-content: center;
+  gap: var(--spacing-7);
   min-height: 100svh;
-  padding-block: var(--spacing-gutter);
+  padding-block: var(--menu) var(--spacing-gutter);
+}
+@media (max-width: 31.99rem) {
+  .study .top {
+    --menu: calc(var(--spacing-3) + 2 * var(--target-min) + var(--spacing-4));
+  }
+  .study .top-cmmc {
+    --menu: calc(var(--spacing-3) + 2 * var(--target-min));
+  }
+}
+@media (min-width: 48rem) {
+  .study .top-cmmc {
+    padding-top: var(--spacing-gutter);
+  }
+}
+.top .words {
+  position: relative;
+  order: 1;
+}
+.top-triage .words {
+  order: 0;
 }
 /*
- * There its room is no larger than it is: a floor is a whole number of the light's rows high, all of it is 17.7
+ * The tower's room is no larger there than it is: a floor is a whole number of the light's rows high, all of it is 17.7
  * floors high, and it's just wide enough for windows as far apart as the floors, or 1.32 times as far on a phone
  * (cmmc/tower.ts). The picture of it has some more around that, for the light (scripts/light/still.ts).
  */
-.stands {
+.top-cmmc {
   --row: 2.5px;
   /* No wider than the page either, with room for the light beside it. */
   --high: min(54svh, 100svh - 26rem, (100vw - 4rem) * 1.45);
   --wide: 12.21;
 }
-.stands .tower {
+.top .tower {
   --floor: calc(max(19rem, var(--high)) / 17.7);
   --floor: round(down, max(19rem, var(--high)) / 17.7, var(--row));
   width: calc(var(--floor) * var(--wide));
   height: calc(var(--floor) * 17.7 + 0.5px);
   min-height: 0;
 }
-.stands .still {
+.top .still {
   position: absolute;
   left: calc(var(--floor) * -0.4);
   bottom: calc(var(--floor) * -0.4);
@@ -537,13 +557,18 @@ html:not(.lit) .menu a:hover {
   max-width: none;
   height: auto;
 }
-.stands .words {
-  position: relative;
+.top .bay {
+  height: max(18rem, min(54svh, 100svh - 27rem));
 }
-@media (max-width: 47.99rem) {
-  .study .piece-cmmc {
-    padding-top: calc(var(--spacing-3) + 2 * var(--target-min));
-  }
+/* All of the plant's words are together, with the link to it at their end. */
+.top-artata .shot {
+  display: contents;
+}
+.top-artata .words {
+  margin-bottom: calc(-1 * var(--spacing-6));
+}
+.top-artata figcaption {
+  order: 2;
 }
 
 .notes {
@@ -561,7 +586,7 @@ html:not(.lit) .menu a:hover {
   line-height: 1.5;
 }
 
-/* A screenshot goes from edge to edge of a phone, so its text is as large as it gets. */
+/* A picture goes from edge to edge of a phone, so what's in it is as large as it gets. */
 .shot {
   display: grid;
   gap: var(--spacing-5);
@@ -627,11 +652,11 @@ html:not(.lit) .mark {
 .lit-filter {
   position: absolute;
 }
-html:not(.lit) .frame img,
+html:not(.lit) .frame[data-shot] img,
 .told .work-shot-link img {
   filter: url('#lit');
 }
-html:not(.lit) .frame picture::after,
+html:not(.lit) .frame::after,
 .told .work-shot-link::after {
   content: '';
   position: absolute;
@@ -731,7 +756,8 @@ html:not(.lit) .frame picture::after,
   gap: var(--spacing-5);
   font-family: var(--font-display);
   font-weight: var(--display-weight);
-  font-size: var(--text-h2);
+  /* A name or two fits on one line. */
+  font-size: clamp(1.75rem, 1.55rem + 0.75vw, 2.25rem);
   line-height: 1.2;
   letter-spacing: var(--tracking-display);
 }
@@ -755,7 +781,7 @@ html:not(.lit) .frame picture::after,
 }
 
 @media (min-width: 48rem) {
-  .stands {
+  .top-cmmc {
     --row: 3px;
   }
   .piece-name h1 {
@@ -836,7 +862,29 @@ html:not(.lit) .frame picture::after,
   .tower {
     height: calc(100svh - 2 * var(--spacing-gutter));
   }
-  .stands {
+  .study .top:not(.top-triage) {
+    grid-template-columns: var(--side) minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--between);
+  }
+  .top:is(.top-artata, .top-bay) .words {
+    order: 0;
+  }
+  .top .bay {
+    grid-area: 1 / 2;
+    height: calc(100svh - var(--menu) - var(--spacing-gutter));
+  }
+  .top-artata .words {
+    align-self: end;
+  }
+  .top-artata .frame {
+    grid-area: 1 / 2 / 3;
+    justify-self: center;
+  }
+  .top-artata figcaption {
+    align-self: start;
+  }
+  .top-cmmc {
     --high: min(
       100svh - 2 * var(--spacing-gutter),
       (var(--side) + var(--spacing-4)) * 17.7 / 9.97
@@ -856,6 +904,14 @@ html:not(.lit) .frame picture::after,
   .frame {
     width: 100%;
     margin-inline: 0;
+  }
+}
+/* Any narrower, and the text of a screenshot beside the words would be too small. */
+@media (min-width: 72rem) {
+  .study .top-triage {
+    grid-template-columns: var(--side) minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--between);
   }
 }
 /* Headings on the left, what they're about on the right, under the words beside the drawing. */
@@ -880,6 +936,25 @@ html:not(.lit) .frame picture::after,
     column-gap: var(--between);
     align-items: baseline;
     width: var(--as-large);
+  }
+  /* The panel's text is large. Wider, and it'd be larger than the page's. */
+  .study-triage .shot {
+    --as-large: min(100%, 70rem, (100svh - 12.5rem) * var(--shape));
+  }
+  .top .own {
+    --as-large: min(
+      100%,
+      (100svh - var(--menu) - var(--spacing-gutter)) * var(--shape)
+    );
+  }
+  .own .frame {
+    margin-inline: auto;
+  }
+  .own figcaption {
+    width: 100%;
+  }
+  .top .own figcaption {
+    display: block;
   }
   .mark {
     inset: var(--wide);

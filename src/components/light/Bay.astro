@@ -5,6 +5,13 @@
  */
 import { bay } from '../../lib/bay';
 
+interface Props {
+  /** It's at the top of the project's own page: just the finished map. */
+  own?: boolean;
+}
+
+const { own = false } = Astro.props;
+
 /** From the north down, and from one shore to the other. None of them is where Chessie comes up. */
 const checks = [
   bay.at(-76.58, 39.2633), // Baltimore
@@ -63,11 +70,15 @@ const checks = [
     />
   ))}
 </svg>
-<button
-  type="button"
-  class="reach"
-  data-sea
-  aria-label="Call Chessie"
-  hidden
-></button>
-<p class="sr-only" role="status" data-sighting></p>
+{!own && (
+  <>
+    <button
+      type="button"
+      class="reach"
+      data-sea
+      aria-label="Call Chessie"
+      hidden
+    />
+    <p class="sr-only" role="status" data-sighting />
+  </>
+)}

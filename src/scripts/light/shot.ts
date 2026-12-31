@@ -3,7 +3,7 @@
  * at the top of a page has the title in it too, which the light writes first.
  */
 import type { Stage } from './director';
-import { build, entry, steer, type Script } from './light';
+import { build, entry, light, steer, type Script } from './light';
 import { createPicture } from './picture';
 import { blockOf, extentOf, piece, show, wipe, type Frame } from './piece';
 import type { Renderer } from './render';
@@ -42,14 +42,12 @@ export function createShot(renderer: Renderer, stage: Stage, name: string) {
     *script(): Script {
       yield* plain.script();
       while (!picture.ready()) steer(within(entry(laid.plan)), yield);
+      if (picture.missing()) return;
       yield* build(laid);
       if (spots) yield* spots.point();
     },
-    /** Where it points, or at the picture's corner. */
-    rest(): Place {
-      const { right, top, bottom } = picture.box();
-      return spots?.rest() ?? { x: right, y: bottom + (bottom - top) * 0.03 };
-    },
+    /** Where it points, or else at the end of the last line. */
+    rest: (): Place => spots?.rest() ?? made.texts.at(-1)?.end ?? light,
     finish() {
       plain.finish();
       show(laid);

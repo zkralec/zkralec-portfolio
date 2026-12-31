@@ -4,7 +4,64 @@ title: Ticket Triage
 context: Atlassian Codegeist 2026
 outcome: A Jira Cloud panel that reads a ticket and names the support team that should take it, quoting the sentence that decided it, or asks the one question that would settle it.
 line: It reads a support ticket and shows the sentence that decided who gets it.
-proof: Built alone for Atlassian Codegeist 2026, with JavaScript and Forge.
+proof: Built with a coding agent for Atlassian Codegeist 2026, using JavaScript and Forge.
+short:
+  problem: On a service desk, the first person to read a ticket often knows the symptom but not whose job it is. A VPN that keeps dropping could be one for the network team or for the people who look after laptops. Guess wrong and the ticket comes back, and someone starts over.
+  built: A panel inside Jira that gives a second opinion. It reads the ticket, names one of three teams and quotes the sentence that decided it. If two teams fit, or none does, it asks the question that would settle it. It never changes the ticket, stores anything or sends it anywhere. I wrote the spec, then reviewed and tested every change. A coding agent wrote much of the code.
+  shots:
+    - src: /images/ticket-triage-team.webp
+      title: A recommended team
+      alt: A Jira ticket titled “VPN disconnects every ten minutes”. Its description reads “Three coworkers on the same office Wi-Fi also disconnect at the same time.” Under it, the Ticket Triage panel recommends Network Operations, quotes that sentence, and says this team owns connectivity disruptions affecting multiple people on a shared network.
+      crop: [0, 0, 1420, 720]
+      small:
+        width: 750
+        parts:
+          - [0, 8, 750, 164]
+          - [0, 172, 1060, 66]
+          - [0, 394, 750, 168]
+          - [0, 562, 1085, 74]
+          - [0, 636, 1345, 72]
+      spots:
+        - caption: The sentence that decided it
+          at: [40, 190, 1006, 32]
+        - caption: The team that should get it
+          at: [40, 452, 272, 86]
+        - caption: The reason, in one line
+          at: [40, 658, 1290, 34]
+    - src: /images/ticket-triage-conflict.webp
+      title: Conflicting evidence
+      alt: The same ticket with another description. “Five employees on the same office Wi-Fi lose their VPN connection at the same time. So far, failures are limited to laptops that installed a recent VPN client update.” The panel says the evidence conflicts, lists Network Operations and Endpoint Support with one of these sentences each, and asks “Do devices without the VPN client update also disconnect on the same network?”
+      crop: [0, 0, 1320, 824]
+      small:
+        width: 700
+        parts:
+          - [0, 4, 700, 64]
+          - [0, 396, 700, 162]
+          - [0, 558, 1130, 56]
+          - [0, 614, 700, 62]
+          - [0, 676, 1040, 72]
+          - [0, 748, 1050, 64]
+      spots:
+        - caption: Two teams, each with evidence
+          at: [38, 504, 1070, 214]
+        - caption: The question that would settle it
+          at: [38, 764, 990, 30]
+    - src: /images/ticket-triage-question.webp
+      title: Not enough evidence
+      alt: The same ticket without a description. The panel says there is insufficient evidence to recommend a team and asks “Are other users on the same network affected?”
+      crop: [0, 0, 1420, 544]
+      small:
+        width: 770
+        parts:
+          - [0, 8, 770, 172]
+          - [0, 340, 770, 190]
+      spots:
+        - caption: It asks instead of guessing
+          at: [40, 402, 696, 110]
+        - caption: This ticket has no description
+          at: [40, 136, 234, 30]
+  decision: It follows plain rules, not an AI model. The same ticket always gets the same answer, no ticket text leaves Atlassian, and anyone can check the answer in seconds. The cost is reach, because the rules only know the wording they were written for. When they aren’t sure, the panel says so. It answers less often than a guess would, but you can trust each answer.
+  result: It went from a spec to a public release in about a week, and I submitted it to Codegeist with a demo video. 30 automated tests cover every rule and every kind of answer. I haven’t measured whether it makes triage any faster.
 role: Solo
 repos:
   - zkralec/ticket-triage

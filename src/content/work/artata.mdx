@@ -6,6 +6,19 @@ context: Personal project
 outcome: A local-first particle workspace in the browser that draws seeded forms, gives every CSV row its own particle with a stable ID, and holds 60 frames a second at 250,000 particles.
 line: Give it a spreadsheet and every row becomes one glowing particle.
 proof: Built with TypeScript, three.js and coding agents. 250,000 particles at 60 frames a second.
+short:
+  problem: I’ve always loved visualizing data, and I wanted to see how far a browser can go when every particle stands for something. A row of a spreadsheet has to stay one particle that you can pick out and follow, even among 250,000 of them, and none of it may leave your computer.
+  built: Artata draws three forms, a lily, a galaxy and a knot, and turns any one into another. Load a spreadsheet as a CSV file and every row becomes one particle, which stays the same row whatever form it’s in. I built it alone, with coding agents writing much of the code. The ideas and the direction are mine, and I review every change before it goes in.
+  pictures:
+    - src: /images/artata-plant.webp
+      title: Lily plant
+      alt: A lily plant made of glowing particles on black, with pink and gold flowers in full bloom and buds on tall green stems.
+    - src: /images/artata-galaxy.webp
+      title: Galaxy
+      alt: A spiral galaxy made of glowing particles on black, blue-white along its three arms and gold at its center.
+      caption: The galaxy, one of the three forms. The same seed always gives the same picture.
+  decision: Working out where 250,000 particles go used to freeze the page for three quarters of a second. I moved that work to the background, so the old picture keeps moving until the new one is ready. That takes a little longer, 845 milliseconds instead of 762, but the longest pause fell from 762 milliseconds to 20. A slightly later picture beats a frozen one.
+  result: 250,000 particles hold 60 frames a second, and a file with 250,000 rows turns into a picture in about a second. I measured all of that on one 2022 MacBook Air, so phones and other computers are still untested. Next, every particle gets its own momentum, so the forms can flow into each other.
 role: Solo, with coding agents
 repos:
   - artata
@@ -20,8 +33,8 @@ stack:
   - Blender
   - Playwright
 links: []
-# On hold: screenshots or a walkthrough go here once I'm happy with how Artata looks.
-linksNote: 'The repo is private. I’ll add screenshots or a recorded walkthrough here once I’m happy with how Artata looks.'
+# On hold: a walkthrough goes here once I'm happy with how Artata looks.
+linksNote: 'The repo is private. I’ll add a recorded walkthrough here once I’m happy with how Artata looks.'
 architecture:
   caption: A count change, a CSV import or a saved project goes from the workspace to a session, which hands it to a worker. The worker builds the geometry off the main thread, the scene swaps it in all at once, and the shaders move it on the GPU.
   nodes:

@@ -18,7 +18,7 @@ import {
 
 interface Props {
   shot: Shot;
-  /** All of the project's screenshots, which have the alt texts. */
+  /** The full story's screenshots. If it's one of those, that has its alt text. */
   screenshots: Work['data']['screenshots'];
   /** Its name as a piece of the page: "shot-1". The one at the top belongs to the title's piece. */
   name?: string;
@@ -26,10 +26,11 @@ interface Props {
 
 const { shot, screenshots, name } = Astro.props;
 const { src, title, crop, small, spots } = shot;
-const original = screenshots.find((each) => each.src === src);
-if (!original) throw new Error(`${src} isn't one of the screenshots`);
+const alt = shot.alt ?? screenshots.find((each) => each.src === src)?.alt;
+if (!alt) throw new Error(`${src} has no alt text`);
 const { light, low, high } = await levelsOf(src, crop);
 const phone = await sizeOf(src, small);
+const shapeOf = (width: number, height: number) => (width / height).toFixed(4);
 const marks = await Promise.all(
   spots.map(
     async ({ at }) =>
@@ -41,7 +42,7 @@ const marks = await Promise.all(
 <figure
   class:list={['shot', { piece: name }]}
   data-piece={name}
-  style={`--shape: ${(crop[2] / crop[3]).toFixed(4)}`}
+  style={`--shape: ${shapeOf(crop[2], crop[3])}; --phone: ${shapeOf(phone.width, phone.height)}`}
 >
   <div
     class="frame"
@@ -51,7 +52,7 @@ const marks = await Promise.all(
     <picture>
       <source
         media="(max-width: 63.99rem)"
-        srcset={`/work/shots/${nameOf(src, true)}.avif`}
+        srcset={`/work/shots/${nameOf(src, 'small')}.avif`}
         width={phone.width}
         height={phone.height}
       />
@@ -59,7 +60,7 @@ const marks = await Promise.all(
         src={`/work/shots/${nameOf(src)}.avif`}
         width={crop[2]}
         height={crop[3]}
-        alt={original.alt}
+        alt={alt}
         loading={name ? 'lazy' : 'eager'}
         decoding="async"
       />

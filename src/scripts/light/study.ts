@@ -43,15 +43,15 @@ function createPager(renderer: Renderer, name: string): Piece {
   });
 }
 
-/** `top` makes the piece at the top of the page. The page's HTML says what comes after it. */
-export function directStudy(top: (renderer: Renderer, stage: Stage) => Piece) {
+/** `top` makes the piece at the top of the page, if that isn't a picture. The page's HTML says what's below it. */
+export function directStudy(top?: (renderer: Renderer, stage: Stage) => Piece) {
   void direct(
     (renderer, stage) =>
       [...document.querySelectorAll<HTMLElement>('[data-piece]')].map(
         (element, i) => {
           const { piece: name = '' } = element.dataset;
-          if (i === 0) return top(renderer, stage);
-          if (element.matches('.shot'))
+          if (i === 0 && top) return top(renderer, stage);
+          if (i === 0 || element.matches('.shot'))
             return createShot(renderer, stage, name);
           if (element.matches('.story')) return createStory(renderer, name);
           if (element.matches('.pager')) return createPager(renderer, name);

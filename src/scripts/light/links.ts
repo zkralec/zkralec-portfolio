@@ -56,8 +56,12 @@ export function createLinks(
     const under = active.state === 'built' && active.under?.();
     return under && shows(under) ? under : null;
   }
-  /** Whether the light is under it, for a link that the page underlines by itself until then (light.css). */
-  const lit = (is: boolean) => link?.element.toggleAttribute('data-lit', is);
+  /**
+   * Whether the light is under it, for a link that the page underlines by itself until then (light.css). One
+   * that takes two lines keeps its own, since the light is only under the second.
+   */
+  const lit = (is: boolean) =>
+    link?.element.toggleAttribute('data-lit', is && link.whole);
   function turnTo(next: Anchor | null) {
     if (next === link) return;
     lit(false);

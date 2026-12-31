@@ -1,89 +1,24 @@
 ---
-/**
- * /work/cmmc-audit/ in the light's style: the finished tower, then what matters about the project in about 300
- * words, and the whole write-up behind "Full story". The words are in src/content/work/cmmc-audit.mdx: `line`,
- * `proof` and `short`, and the body.
- *
- * As on the home page it's all ordinary HTML, which the canvas draws again (src/scripts/light/study.ts).
- */
-import LitFilter from '../../components/light/LitFilter.astro';
-import Pager from '../../components/light/Pager.astro';
+/** /work/cmmc-audit/: the finished tower, and two screens of the Power App. */
 import Shot from '../../components/light/Shot.astro';
-import Story from '../../components/light/Story.astro';
+import Study from '../../components/light/Study.astro';
 import Tower from '../../components/light/Tower.astro';
-import Words from '../../components/light/Words.astro';
-import LightLayout from '../../layouts/LightLayout.astro';
-import { getWork } from '../../lib/content';
-import { LIGHT_HOME } from '../../lib/light';
+import { getProject } from '../../lib/light';
 
-const work = await getWork();
-const project = (slug: string) => {
-  const entry = work.find(({ id }) => id === slug);
-  if (!entry) throw new Error(`src/content/work has no "${slug}"`);
-  return entry;
-};
-const entry = project('cmmc-audit');
-const { title, line, proof, outcome, short, screenshots } = entry.data;
-if (!short) throw new Error('cmmc-audit.mdx has no "short"');
+const slug = 'cmmc-audit';
+const { short, screenshots } = (await getProject(slug)).entry.data;
 ---
 
-<LightLayout
-  title={`${title} | Zachary Kralec`}
-  description={outcome}
-  home={LIGHT_HOME}
-  dark
->
-  <LitFilter token="--color-light-cmmc" />
-  <main id="main-content" class="light study study-cmmc" tabindex="-1">
-    <article>
-      <header class="piece piece-cmmc stands" data-piece="cmmc">
-        <Tower />
-        <Words id="cmmc" title={title} line={line} proof={proof} own />
-      </header>
-
-      <div class="piece notes" data-piece="why">
-        <section class="note" aria-labelledby="problem">
-          <h2 id="problem" data-text>
-            The problem
-          </h2>
-          <p data-text>{short.problem}</p>
-        </section>
-        <section class="note" aria-labelledby="built">
-          <h2 id="built" data-text>
-            What I built
-          </h2>
-          <p data-text>{short.built}</p>
-        </section>
-      </div>
-
-      {short.shots.map((shot, i) => (
-        <Shot name={`shot-${i + 1}`} shot={shot} screenshots={screenshots}>
-          {i === 0 && (
-            <p class="proof">Names, dates and ticket numbers are covered.</p>
-          )}
-        </Shot>
-      ))}
-
-      <div class="piece notes" data-piece="how">
-        <section class="note" aria-labelledby="decision">
-          <h2 id="decision" data-text>
-            One hard decision
-          </h2>
-          <p data-text>{short.decision}</p>
-        </section>
-        <section class="note" aria-labelledby="result">
-          <h2 id="result" data-text>
-            The result
-          </h2>
-          <p data-text>{short.result}</p>
-        </section>
-      </div>
-
-      <Story entry={entry} />
-    </article>
-    <Pager previous={project('artata')} next={project('ticket-triage')} />
-  </main>
-</LightLayout>
+<Study slug={slug} piece="cmmc" moves>
+  <Tower slot="top" />
+  {short.shots.map((shot, i) => (
+    <Shot name={`shot-${i + 1}`} shot={shot} screenshots={screenshots}>
+      {i === 0 && (
+        <p class="proof">Names, dates and ticket numbers are covered.</p>
+      )}
+    </Shot>
+  ))}
+</Study>
 
 <script>
   import { createCmmc } from '../../scripts/light/cmmc/night';

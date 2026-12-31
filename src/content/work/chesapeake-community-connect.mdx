@@ -5,6 +5,12 @@ context: Capstone, St. Mary's College of Maryland
 outcome: On a capstone team building a moderated story map of the Chesapeake Bay, I led QA and built the automation that checks the site’s critical pages with one command.
 line: A story map of the Bay. I led QA and automated its tests.
 proof: Capstone team project. Tested with Python, pytest and Selenium.
+short:
+  problem: Every semester a new class takes over this site and keeps building it for a client at the college. With that many students changing the code each week, nobody could tell quickly whether a change had broken something.
+  team: A map where people around the Chesapeake Bay share environmental stories, with photos and video, each pinned to a place. A new post stays hidden until an administrator approves it, unless its author is trusted. The site is the work of several classes of students, and I was on the team that tested it.
+  built: I was QA lead for two semesters. In the first, I tested the admin pages by hand and wrote browser tests for them with Selenium. In the second, I built one command that sets everything up, starts the site and tells you whether its important pages still work. I also wrote the rules for a good test, and a guide that walks a classmate through adding one.
+  decision: My first tests drove a real browser, which was hard to set up and write for classmates with less coding experience. So I switched to small checks that ask the site for a page and look at the answer. They miss what only a browser sees, such as a map that doesn’t load. But classmates could write them, and they did.
+  result: The QA team tested the site with that one command, and classmates added tests of their own. I built it for the developers too, but I don’t know whether they used it. The tests still have to be started by hand, so next I’d run them on every change. The site itself is no longer online.
 role: QA lead, on a student team
 repos:
   - drsimonread/ChesapeakeCommunityConnect-Old

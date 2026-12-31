@@ -152,6 +152,7 @@ export function createPicture(renderer: Renderer, frame: HTMLElement) {
     box: () => box,
     /** It's here, or it won't come. */
     ready: () => texture !== null || missing,
+    missing: () => missing,
     measure() {
       const place = frame.getBoundingClientRect();
       const snap = (value: number) =>
