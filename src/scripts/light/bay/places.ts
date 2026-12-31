@@ -64,6 +64,7 @@ export function createPlaces(renderer: Renderer, water: Water) {
         place,
       }));
     },
+    passed: () => checks.filter(({ drawn }) => drawn === 1).length,
     done: () => checks.every(({ drawn }) => drawn === 1),
     /** The light goes from one to the next and ticks it off. */
     *check(): Script {

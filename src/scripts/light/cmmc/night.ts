@@ -10,7 +10,16 @@
 import type { Stage } from '../director';
 import { build, goTo, light, type Build, type Script } from '../light';
 import { passOver, plan } from '../path';
-import { block, extentOf, find, piece, show, wipe, type Frame } from '../piece';
+import {
+  block,
+  does,
+  extentOf,
+  find,
+  piece,
+  show,
+  wipe,
+  type Frame,
+} from '../piece';
 import { pointer } from '../pointer';
 import type { Renderer } from '../render';
 import type { Box, Place } from '../rest';
@@ -398,6 +407,12 @@ export function createCmmc(
     }
   }
 
+  const mood = ({ up, slept, behind, peek }: Guy) => {
+    if (!up) return 'waits';
+    if (slept >= 0) return 'sleeps';
+    return behind ? (peek > 0.5 ? 'peeks' : 'hides') : 'watches';
+  };
+
   /** The light goes over and pats one, which is all it needs. It dozes off by itself. */
   function* tuck(guy: Guy): Script {
     guy.called = true;
@@ -691,6 +706,7 @@ export function createCmmc(
       for (const guy of guys)
         for (let s = 0; s < steps; s++) live(guy, dt / steps);
       fill();
+      does(room, guys.map(mood).join(' '));
       if (next && !stage.busy() && here) {
         if (next.slept < 0) stage.perform(made, tuck(next));
         next = null;

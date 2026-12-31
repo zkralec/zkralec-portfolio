@@ -18,6 +18,14 @@ export function colorOf(element: Element, token: string) {
   return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) as Color;
 }
 
+/**
+ * Says in the HTML what a drawing is up to, as `data-does`. The canvas can't be asked, and the tests want to
+ * know. No style depends on it, so it costs no frames.
+ */
+export function does(element: HTMLElement, what: string) {
+  if (element.dataset.does !== what) element.dataset.does = what;
+}
+
 /** Text the light builds in one go. */
 export interface Block extends Build {
   element: HTMLElement;

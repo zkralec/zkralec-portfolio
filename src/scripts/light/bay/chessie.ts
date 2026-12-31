@@ -8,7 +8,7 @@
  */
 import type { Stage } from '../director';
 import { light, type Script } from '../light';
-import type { Frame } from '../piece';
+import { does, type Frame } from '../piece';
 import type { Color, Renderer } from '../render';
 import type { Place } from '../rest';
 import { view, within } from '../view';
@@ -141,6 +141,12 @@ export function createBay(renderer: Renderer, stage: Stage) {
   /** The light is out on the water, and has done something since they last played. */
   const tempted = () =>
     !!toy() && !has && (!done || apart(done, light) > 20 * size);
+
+  const doing = () => {
+    if (flight) return 'leaps';
+    if (has) return 'balances';
+    return now.up > 0.5 ? 'up' : 'under';
+  };
 
   // --------------------------------------------------------------------------------- What it does
   function* pause(seconds: number, meanwhile?: (t: number) => void): Script {
@@ -843,6 +849,7 @@ export function createBay(renderer: Renderer, stage: Stage) {
           light.vx = light.vy = 0;
         }
       }
+      does(made.element, places.done() ? doing() : `${places.passed()} passed`);
       splash.tick(dt);
       // The light leaves a wake as well.
       if (here && !stage.busy() && water.wet(light.x, light.y))

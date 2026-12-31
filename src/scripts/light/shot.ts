@@ -7,7 +7,16 @@ import { CURVE, FLOOR, GRAY, KNEE, LEFT } from '../../lib/lit';
 import type { Stage } from './director';
 import { build, light, type Build, type Script } from './light';
 import { plan } from './path';
-import { block, extentOf, find, piece, show, wipe, type Frame } from './piece';
+import {
+  block,
+  does,
+  extentOf,
+  find,
+  piece,
+  show,
+  wipe,
+  type Frame,
+} from './piece';
 import { BOX_VERTEX, flat, UNEASE, type Renderer } from './render';
 import type { Box, Place } from './rest';
 import { view } from './view';
@@ -217,6 +226,7 @@ export function createShot(renderer: Renderer, stage: Stage, name: string) {
         over ||= held > HOLDS;
       }
       const shows = over && made.state === 'built';
+      does(frame, shows ? 'shows the original' : 'rests');
       const wants = shows
         ? Math.min(AROUND, (box.right - box.left) * SHARE)
         : 0;
