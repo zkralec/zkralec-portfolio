@@ -22,6 +22,7 @@ import {
   wide,
   withoutWebGL,
 } from './light';
+import { patience } from './machine';
 
 // The home page: one point of light builds it, piece by piece, as the visitor comes to each. What there is to play
 // with in three of the pieces is in light-pieces.spec.ts.
@@ -518,7 +519,7 @@ test.describe('pause motion', () => {
     await expectBuilt(page, name);
     const much = expect.poll(() => changes(page), {
       message: `${name} ${moves ? 'moves' : 'holds still'}`,
-      timeout: 15_000,
+      timeout: 15_000 * patience,
     });
     if (moves) await much.toBeGreaterThan(400);
     else await much.toBeLessThan(40);

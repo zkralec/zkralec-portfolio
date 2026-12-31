@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import { menu, open, phone, piece, wide } from './light';
+import { patience } from './machine';
 import { caseStudies } from './work';
 
 // What holds for the whole site: what search engines and shared links get, its files, its links and the older ones
@@ -233,7 +234,7 @@ test.describe('an address without a page', () => {
         await expect(piece(page, 'lost')).toHaveAttribute(
           'data-state',
           'built',
-          { timeout: 15_000 },
+          { timeout: 15_000 * patience },
         );
         await expect(page.locator('.line')).toBeInViewport({ ratio: 1 });
         await expect(menu(page).getByRole('link')).toHaveText([

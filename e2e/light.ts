@@ -1,6 +1,7 @@
 // What the tests of the pages share: the home page, and the projects' own.
 import { expect, type Locator, type Page } from '@playwright/test';
 import sharp from 'sharp';
+import { patience } from './machine';
 
 export const home = '/';
 
@@ -61,7 +62,7 @@ export const jumpTo = async (page: Page, name: string) =>
   jump(page, await topOf(piece(page, name)));
 export const expectBuilt = (page: Page, name: string) =>
   expect(piece(page, name)).toHaveAttribute('data-state', 'built', {
-    timeout: 10_000,
+    timeout: 10_000 * patience,
   });
 
 /** Screens that not every piece fits on: small phones, tablets, a phone held sideways, and a laptop at 200%. */

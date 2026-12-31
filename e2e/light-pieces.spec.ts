@@ -12,6 +12,7 @@ import {
   piece,
   wide,
 } from './light';
+import { patience } from './machine';
 
 // The three pieces of the home page with something to play with: the CMMC audit program's tower, Ticket Triage's
 // tickets, and Chessie in the Chesapeake Bay. By mouse, by touch and by keyboard.
@@ -44,7 +45,7 @@ test.describe('the CMMC audit program’s tower', () => {
     expect(tower(page)).toHaveAttribute(
       'data-does',
       Array(5).fill(does).join(' '),
-      { timeout: 10_000 },
+      { timeout: 10_000 * patience },
     );
   /** The top computer's eyes, on the screen: the first bright white there is, from the roof down. */
   async function eyes(page: Page) {
@@ -175,13 +176,18 @@ test.describe('the CMMC audit program’s tower', () => {
       await asOnAnIPhone(page);
       await openAt(page, 'cmmc');
       await everyone(page, 'watches');
-      // From where it rests, the light has to go all the way across.
+      // From where it rests, the light has to go all the way across. On a slow computer it can be past them between
+      // one frame and the next, so then there's another try, once it's back.
       const box = (await button(page).boundingBox())!;
-      await page.touchscreen.tap(
-        box.x + box.width * 0.2,
-        box.y + box.height * 0.5,
-      );
-      await expect(tower(page)).toHaveAttribute('data-does', /hides/);
+      await expect(async () => {
+        await page.touchscreen.tap(
+          box.x + box.width * 0.2,
+          box.y + box.height * 0.5,
+        );
+        await expect(tower(page)).toHaveAttribute('data-does', /hides/, {
+          timeout: 1500 * patience,
+        });
+      }).toPass();
       await everyone(page, 'watches');
     });
 
@@ -405,7 +411,9 @@ test.describe('Chessie', () => {
     return { x: x + width * 0.69, y: y + height * 0.6 };
   }
   const expectDoes = (page: Page, does: string) =>
-    expect(bay(page)).toHaveAttribute('data-does', does, { timeout: 15_000 });
+    expect(bay(page)).toHaveAttribute('data-does', does, {
+      timeout: 15_000 * patience,
+    });
 
   test.describe('first', () => {
     test.use(wide);
@@ -453,10 +461,10 @@ test.describe('Chessie', () => {
       await expect(said(page)).toHaveText('Here comes Chessie');
       await expect(said(page)).toHaveText(
         'Chessie balances the light on its nose',
-        { timeout: 15_000 },
+        { timeout: 15_000 * patience },
       );
       await expect(said(page)).toHaveText('and flips it back to you', {
-        timeout: 15_000,
+        timeout: 15_000 * patience,
       });
       const did = didOf(await read());
       expect(did.indexOf('leaps')).toBeGreaterThan(-1);
@@ -474,15 +482,16 @@ test.describe('Chessie', () => {
       await openAt(page, 'bay');
       await expectDoes(page, 'up');
       const { x, y } = await middle(water(page));
-      // Round and round for a while.
-      for (let i = 0; i < 150; i++) {
+      // Round and round until it does.
+      const does = () => bay(page).getAttribute('data-does');
+      for (let i = 0; (await does()) !== 'leaps'; i++) {
+        expect(i).toBeLessThan(600);
         await page.mouse.move(
           x + Math.cos(i / 9) * 26,
           y + Math.sin(i / 9) * 60,
         );
         await pass(page, 16);
       }
-      await expectDoes(page, 'leaps');
       await page.mouse.move(x, y);
       await expectDoes(page, 'balances');
       await expectDoes(page, 'up');
