@@ -335,6 +335,8 @@ for (const [path, shots] of Object.entries(pages))
         for (const shot of shots) {
           const parts = shotIn(page, shot.name);
           await does(parts.frame, 'rests at 1');
+          // Away from where the last one was, which can be on this one once the page has scrolled.
+          await aside(page);
           await parts.frame.scrollIntoViewIfNeeded();
           const diary = await follow(parts.frame);
           await parts.captions.nth(1).click();
