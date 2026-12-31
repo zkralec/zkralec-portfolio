@@ -772,6 +772,8 @@ export function createBay(renderer: Renderer, stage: Stage) {
     measure() {
       plain.measure();
       size = 2.57 * clamp(chart.scale() * 2.55, 0.72, 1.2);
+      // A phone's Bay is small, and most of it should show.
+      if (view.width < 768) size /= 2;
       const start = onPage(0, 0);
       const end = onPage(963, 2000);
       jumps = findJumps(
