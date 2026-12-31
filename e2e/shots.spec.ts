@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import sharp from 'sharp';
 import {
   expectBuilt,
   follow,
@@ -347,6 +348,42 @@ for (const [path, shots] of Object.entries(pages))
             'points at 2',
           ]);
         }
+      });
+
+      test('there’s no line around anything before its picture is there', async ({
+        page,
+      }) => {
+        let arrive = () => {};
+        const arrives = new Promise<void>((resolve) => {
+          arrive = resolve;
+        });
+        await page.route(/\/work\/shots\/.*\.avif$/, async (route) => {
+          await arrives;
+          await route.continue();
+        });
+        await page.goto(path, { waitUntil: 'commit' });
+        await expect(page.locator('html')).toHaveAttribute('data-light', 'on');
+        const { frame, marks } = shotIn(page, shots[0].name);
+        await frame.scrollIntoViewIfNeeded();
+        await does(frame, 'rests at 1');
+        /** The brightest there is on the left side of the first spot's line, which the light isn't near. */
+        const line = async () => {
+          const { x, y, height } = (await marks.first().boundingBox())!;
+          const clip = {
+            x: x - 11,
+            y: y + height / 2 - 4,
+            width: 6,
+            height: 8,
+          };
+          const { channels } = await sharp(
+            await page.screenshot({ clip }),
+          ).stats();
+          return Math.max(...channels.map(({ max }) => max));
+        };
+        await page.waitForTimeout(300);
+        expect(await line()).toBeLessThan(60);
+        arrive();
+        await expect.poll(line).toBeGreaterThan(150);
       });
     });
 

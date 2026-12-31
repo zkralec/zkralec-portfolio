@@ -153,6 +153,7 @@ export function createPicture(renderer: Renderer, frame: HTMLElement) {
     /** It's here, or it won't come. */
     ready: () => texture !== null || missing,
     missing: () => missing,
+    shown: () => texture !== null && !missing,
     measure() {
       const place = frame.getBoundingClientRect();
       const snap = (value: number) =>

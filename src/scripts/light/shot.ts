@@ -72,7 +72,8 @@ export function createShot(renderer: Renderer, stage: Stage, name: string) {
     draw(look: Frame) {
       plain.draw(look);
       picture.draw(made.color, made.shine, spots?.pointing());
-      spots?.draw(made.color, made.shine);
+      // With reduced motion everything is finished at once, but a picture still has to arrive.
+      if (picture.shown()) spots?.draw(made.color, made.shine);
     },
   });
 }
