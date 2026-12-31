@@ -1005,8 +1005,14 @@ html:not(.lit) .frame::after,
   .top-artata .frame {
     grid-area: 1 / 2;
     justify-self: center;
-    width: max(20rem, min(100%, (100svh - var(--spacing-7)) * var(--phone)));
+    width: max(
+      min(100%, var(--least, 20rem)),
+      min(100%, (100svh - var(--spacing-7)) * var(--phone))
+    );
     margin-inline: 0;
+  }
+  .study-cmmc {
+    --least: 24rem;
   }
   .top .frame,
   .top-artata .frame {
