@@ -163,7 +163,13 @@ html:not(.lit) .menu a:hover {
   color: transparent;
   text-decoration: none;
 }
-/* There the light takes the place of a link's own line. */
+/* There the light takes the place of a link's own line, which is where and as thick as it'd draw one (ink.ts). */
+.study .piece :is(a, .act) {
+  --thick: clamp(1px, 1em / 18, 2px);
+  text-decoration-thickness: var(--thick);
+  text-decoration-skip-ink: none;
+  text-underline-offset: calc(0.14em - var(--thick) / 2);
+}
 .lit .study [data-lit] {
   text-decoration-color: transparent;
 }
