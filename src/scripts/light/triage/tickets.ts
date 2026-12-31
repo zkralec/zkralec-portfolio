@@ -21,6 +21,7 @@ import {
 import type { Renderer } from '../render';
 import type { Place } from '../rest';
 import { within } from '../view';
+import { createVoice } from '../voice';
 import { createDesk, dotOf, HURRY, partsOf, sceneOf, type Scene } from './desk';
 
 export function createTriage(renderer: Renderer, stage: Stage) {
@@ -28,7 +29,7 @@ export function createTriage(renderer: Renderer, stage: Stage) {
   const line = find('[data-next-line]');
   const button = find<HTMLButtonElement>('[data-next]');
   const more = blockOf(line, 0.1);
-  const status = find('[data-heard]');
+  const voice = createVoice('[data-heard]', stage);
   const scenes = [
     ...find('[data-tickets]').querySelectorAll<HTMLElement>('[data-scene]'),
   ].map(sceneOf);
@@ -118,9 +119,11 @@ export function createTriage(renderer: Renderer, stage: Stage) {
     const says = [...element.querySelectorAll('[data-says]')]
       .map(textOf)
       .join(' ');
-    status.textContent = team
-      ? `${says} ${textOf(team.element)}.`
-      : `${says} It asks: ${textOf(asks?.element)}`;
+    voice.say(
+      team
+        ? `${says} ${textOf(team.element)}.`
+        : `${says} It asks: ${textOf(asks?.element)}`,
+    );
   }
   const ready = () => stage.here(made) && made.state === 'built';
 
@@ -145,13 +148,15 @@ export function createTriage(renderer: Renderer, stage: Stage) {
     desk.leave(old);
     stage.perform(made, stays && rest ? again() : tell());
   }
-  button.addEventListener('click', () => {
+  button.addEventListener('click', ({ detail }) => {
+    voice.after(detail === 0);
     if (ready()) turnTo(nextTicket(), false);
   });
   for (const { who } of scenes) {
     if (!who) continue;
     who.button.disabled = false;
-    who.button.addEventListener('click', () => {
+    who.button.addEventListener('click', ({ detail }) => {
+      voice.after(detail === 0);
       if (ready()) turnTo(nextWay(), true);
     });
   }
@@ -187,7 +192,7 @@ export function createTriage(renderer: Renderer, stage: Stage) {
       // However far someone got, it starts with the first one.
       if (scene === scenes[0]) desk.fresh(partsOf(scene));
       else enter(scenes[0]);
-      status.textContent = '';
+      voice.hush();
     },
     /** What the light was in the middle of is there when the visitor comes back. */
     keep() {
@@ -213,6 +218,7 @@ export function createTriage(renderer: Renderer, stage: Stage) {
     tick(dt: number) {
       for (const each of made.blocks) if (each.done) each.clock += dt;
       desk.tick(dt);
+      voice.tick(dt);
       // The next ones' letters, while there's nothing else to do.
       if (made.state !== 'built' || stage.busy()) return;
       if (Math.hypot(light.vx, light.vy) > 8) return;

@@ -8,10 +8,11 @@
  */
 import type { Stage } from '../director';
 import { light, type Script } from '../light';
-import { find, type Frame } from '../piece';
+import type { Frame } from '../piece';
 import type { Color, Renderer } from '../render';
 import type { Place } from '../rest';
 import { view, within } from '../view';
+import { createVoice } from '../voice';
 import { arc, findJumps, type Arc, type Jump } from './leap';
 import { clamp, mix, rise } from '../outline';
 import { createChart } from './chart';
@@ -73,7 +74,7 @@ export function createBay(renderer: Renderer, stage: Stage) {
   const splash = createSplash(renderer);
   const places = createPlaces(renderer, water);
   const checks = [...document.querySelectorAll<SVGPathElement>('[data-check]')];
-  const status = find('[data-sighting]');
+  const voice = createVoice('[data-sighting]', stage);
 
   let size = 1;
   let clock = 0;
@@ -112,7 +113,6 @@ export function createBay(renderer: Renderer, stage: Stage) {
   let sent: Place | undefined;
   let stays = 0;
   let calls = 0;
-  let byKey = false;
   /** Seconds the light has held still, and where it was when they last finished playing. */
   let quiet = 0;
   let done: Place | undefined;
@@ -303,7 +303,7 @@ export function createBay(renderer: Renderer, stage: Stage) {
     has = true;
     grip = 0;
     stage.perform(made, isHeld());
-    if (byKey) status.textContent = 'Chessie balances the light on its nose';
+    voice.say('Chessie balances the light on its nose');
     const held = toy() ?? light;
     const from = { ...held };
     let t = 0;
@@ -332,7 +332,7 @@ export function createBay(renderer: Renderer, stage: Stage) {
       want.mouth = s > 0.2 ? 0.8 : 0;
     });
     done = { x: light.x, y: light.y };
-    if (byKey) status.textContent = 'and flips it back to you';
+    voice.say('and flips it back to you');
     return true;
   }
   /** The light lies on its nose. `tick` keeps it there, since that's where its nose is known. */
@@ -688,7 +688,9 @@ export function createBay(renderer: Renderer, stage: Stage) {
       pose();
       return;
     }
-    byKey = event.detail === 0;
+    // A click that comes from nowhere on the page is a key.
+    const byKey = event.detail === 0;
+    voice.after(byKey);
     const spot = byKey
       ? haven(CALLS[(calls - 1) % CALLS.length])
       : { x: event.clientX + scrollX, y: event.clientY + scrollY };
@@ -699,7 +701,7 @@ export function createBay(renderer: Renderer, stage: Stage) {
       sent = spot;
       stays = SENT;
     }
-    if (byKey) status.textContent = 'Here comes Chessie';
+    voice.say('Here comes Chessie');
   });
   // A finger that has been leading it leaves the light where it lifts off.
   cover.addEventListener('pointerup', (event) => {
@@ -721,7 +723,7 @@ export function createBay(renderer: Renderer, stage: Stage) {
     const from = sent ?? haven(CALLS[1]);
     sent = water.nearest(from.x + step[0] * 36, from.y + step[1] * 36);
     stays = SENT;
-    byKey = true;
+    voice.after(true);
   });
 
   // ------------------------------------------------------------------------------------- The piece
@@ -736,7 +738,7 @@ export function createBay(renderer: Renderer, stage: Stage) {
     again = false;
     was = false;
     splash.clear();
-    status.textContent = '';
+    voice.hush();
     life = lives();
   }
   /** Without motion it's just there, with the light on its nose. Calling it finds it somewhere else. */
@@ -799,6 +801,7 @@ export function createBay(renderer: Renderer, stage: Stage) {
     },
     tick(dt: number, time: number) {
       plain.tick(dt, time);
+      voice.tick(dt);
       if (!laid.done) return;
       if (stage.still.matches) {
         if (posed) return;

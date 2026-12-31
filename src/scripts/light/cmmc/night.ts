@@ -15,6 +15,7 @@ import { pointer } from '../pointer';
 import type { Renderer } from '../render';
 import type { Box, Place } from '../rest';
 import { view, within } from '../view';
+import { createVoice } from '../voice';
 import {
   ASLEEP,
   drawGuys,
@@ -99,12 +100,7 @@ export function createCmmc(renderer: Renderer, stage: Stage) {
   const plain = { ...made };
   const room = find('[data-tower]');
   const reach = find<HTMLButtonElement>('[data-reach]');
-  const status = find('[data-status]');
-  /** Said to someone with a keyboard or a screen reader. Others see it, and new text costs Chrome three frames. */
-  let byKey = false;
-  const say = (text: string) => {
-    if (byKey) status.textContent = text;
-  };
+  const voice = createVoice('[data-status]', stage);
   const tower = createTower(renderer);
   const laid: Build = { clock: -1, done: false };
   const round: Build = { clock: -1, done: false };
@@ -426,7 +422,7 @@ export function createCmmc(renderer: Renderer, stage: Stage) {
     if (guy.slept >= 0) return;
     guy.slept = 0;
     const left = waiting().length;
-    say(left ? `${left} still up` : 'Everyone’s asleep');
+    voice.say(left ? `${left} still up` : 'Everyone’s asleep');
     if (left) return;
     // From the last one's window it goes round the whole house.
     const from = tower.middle(guy.id);
@@ -460,7 +456,7 @@ export function createCmmc(renderer: Renderer, stage: Stage) {
       }),
     );
     yield* rounds();
-    say(`${guys.length} still up`);
+    voice.say(`${guys.length} still up`);
   }
 
   /** The one that's meant: by key the next one down, otherwise the one under the finger, or its window. */
@@ -485,7 +481,9 @@ export function createCmmc(renderer: Renderer, stage: Stage) {
   let next: Guy | null = null;
   reach.addEventListener('click', (event) => {
     if (!stage.here(made) || made.state !== 'built') return;
-    byKey = event.detail === 0;
+    // A click that comes from nowhere on the page is a key.
+    const byKey = event.detail === 0;
+    voice.after(byKey);
     const at = { x: event.clientX + scrollX, y: event.clientY + scrollY };
     const guy = meant(byKey ? null : at);
     if (!guy) {
@@ -660,10 +658,11 @@ export function createCmmc(renderer: Renderer, stage: Stage) {
       peace = 0;
       sent = null;
       next = null;
-      status.textContent = '';
+      voice.hush();
     },
     tick(dt: number, now: number) {
       plain.tick(dt, now);
+      voice.tick(dt);
       if (laid.done) laid.clock += dt;
       if (round.done) round.clock += dt;
       if (laid.clock < 0 || stage.still.matches) return;
