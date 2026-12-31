@@ -26,6 +26,17 @@ const phone = {
   hasTouch: true,
 };
 const didOf = (entries: Entry[]) => entries.map(({ does }) => does);
+/** On an iPhone every click says that it comes from a mouse, whatever pressed. */
+const asOnAnIPhone = (page: Page) =>
+  page.addInitScript(() => {
+    const { prototype } = PointerEvent;
+    const { get } = Object.getOwnPropertyDescriptor(prototype, 'pointerType')!;
+    Object.defineProperty(prototype, 'pointerType', {
+      get(this: PointerEvent) {
+        return this.type === 'click' ? 'mouse' : (get!.call(this) as string);
+      },
+    });
+  });
 
 test.describe('the CMMC audit program’s tower', () => {
   const tower = (page: Page) => page.locator('[data-tower]');
@@ -159,6 +170,22 @@ test.describe('the CMMC audit program’s tower', () => {
       await page.touchscreen.tap(x, y);
       await expect(tower(page)).toHaveAttribute('data-does', /^sleeps/);
       await expect(said(page)).toHaveText('4 still up');
+    });
+
+    test('a tap on an empty window sends the light there, and they hide', async ({
+      page,
+    }) => {
+      await asOnAnIPhone(page);
+      await openAt(page, 'cmmc');
+      await everyone(page, 'watches');
+      // From where it rests, the light has to go all the way across.
+      const box = (await button(page).boundingBox())!;
+      await page.touchscreen.tap(
+        box.x + box.width * 0.2,
+        box.y + box.height * 0.5,
+      );
+      await expect(tower(page)).toHaveAttribute('data-does', /hides/);
+      await everyone(page, 'watches');
     });
 
     test('two fingers zoom in on it', async ({ page }) => {
@@ -438,6 +465,7 @@ test.describe('Chessie', () => {
 
     test('a tap on the water does the same', async ({ page }) => {
       test.slow();
+      await asOnAnIPhone(page);
       await openAt(page, 'bay');
       await expectDoes(page, 'up');
       const { x, y } = await middle(water(page));
