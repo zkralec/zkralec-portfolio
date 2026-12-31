@@ -19,6 +19,8 @@ function createStory(renderer: Renderer, name: string): Piece {
   return Object.assign(made, {
     measure() {
       plain.measure();
+      // Asking where it is while it's closed would make the browser get its fonts.
+      if (!details.open) return;
       const box = told.getBoundingClientRect();
       top = box.top + scrollY;
       bottom = box.bottom + scrollY;
@@ -29,7 +31,8 @@ function createStory(renderer: Renderer, name: string): Piece {
     },
     rest(): Place {
       const eye = view.scroll + view.tall * 0.42;
-      if (!details.open || eye < top) return plain.rest();
+      // It's measured right after it opens.
+      if (!details.open || !bottom || eye < top) return plain.rest();
       return { x: margin, y: Math.min(bottom, eye) };
     },
   });

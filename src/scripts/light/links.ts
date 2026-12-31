@@ -19,8 +19,12 @@ export function createLinks(
   const linked = document.querySelectorAll<HTMLElement>(
     '.menu a, .piece :is(a, .act)',
   );
-  /** What someone with a keyboard gets to in a piece, but for buttons as big as that. */
-  const stops = '.piece :is(a, .act, .spot)';
+  /**
+   * What someone with a keyboard gets to in a piece, but for buttons as big as that. Not what's in a closed
+   * story: asking where that is would make the browser lay it out, and get its fonts.
+   */
+  const stops =
+    '.piece :is(a, .act, .spot):not(details:not([open]) > :not(summary) *)';
   for (const element of linked) {
     element.addEventListener('pointerenter', ({ pointerType }) => {
       if (pointerType !== 'touch') pointed = element;
