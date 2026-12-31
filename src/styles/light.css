@@ -115,7 +115,28 @@ html:not(.lit) .menu a:hover {
   line-height: 1.5;
   text-wrap: balance;
 }
-.how {
+/* A button that looks like a link, and that the light underlines like one. */
+.act {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.lit .piece .act {
+  color: transparent;
+  text-decoration: none;
+}
+.how,
+.more {
   max-width: none;
   margin-top: var(--spacing-2);
   font-size: clamp(1.125rem, 1.02rem + 0.42vw, 1.375rem);
@@ -157,39 +178,111 @@ html:not(.lit) .menu a:hover {
   grid-template-rows: auto 1fr auto;
   gap: var(--spacing-5);
 }
-.ticket {
-  position: relative;
+/* Tickets share one place, one at a time, and the tallest decides how tall that is. */
+.scenes {
+  --says: 1.0625rem;
+  /* The longest opening words fit on one line of the narrowest phone. */
+  --decided: min(1.625rem, 6.45vw);
+  --team: 15.4vw;
   display: grid;
-  gap: 1.5em;
-  align-self: center;
-  font-size: 1.0625rem;
+}
+.scene {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: var(--spacing-5);
+  visibility: hidden;
+}
+.scene[data-on] {
+  visibility: visible;
+}
+.case {
+  display: grid;
+  align-content: center;
+  gap: var(--spacing-3);
+}
+.said {
+  display: grid;
+  gap: calc(1.5 * var(--says));
+}
+.said p {
+  max-width: none;
+  font-size: var(--says);
   line-height: 1.4;
 }
-.ticket p {
-  max-width: none;
-}
-.ticket .decided {
-  font-size: 1.625rem;
+/*
+ * As the page has it, the sentence that decided it is large. As the ticket comes in (data-list) none is, and
+ * while its opening words are new the first one is (data-large). Those two are only ever on the canvas.
+ */
+.scene:not([data-list]) .decided,
+.scene[data-large] .said p:first-child {
+  font-size: var(--decided);
   line-height: 1.24;
+  text-wrap: balance;
 }
-/* The light fades the first two, so they end up unseen. They're still there to be read out. */
-.lit .ticket p:not(.decided) {
-  position: absolute;
-  opacity: 0;
+.scene:is([data-list], [data-large]) .asks {
+  display: none;
 }
-/* The ticket as it comes in, which only the canvas shows: three sentences, one under the other. */
-.lit .ticket[data-list] p {
-  position: static;
-  margin: 0;
+/* The room a team's name takes, so the sentence is where the others have it. */
+.scene[data-large]:not(:has(.team))::after {
+  content: 'A\A A';
+  font: var(--display-weight) var(--team) / 0.98 var(--font-display);
+  white-space: pre;
+}
+.asks {
   max-width: none;
-  font-size: inherit;
-  line-height: inherit;
+  margin-top: var(--spacing-3);
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: 1.875rem;
+  line-height: 1.06;
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
+}
+/* The opening words that can be swapped. They have a line to themselves where they're large. */
+.who {
+  position: relative;
+  gap: 0.36em;
+  min-height: 0;
+}
+.who::after {
+  content: '';
+  position: absolute;
+  inset: calc(50% - var(--target-min) / 2) -0.5rem;
+}
+.who .sr-only {
+  position: absolute;
+}
+.scene:not([data-list]) .decided .who,
+.scene[data-large] .who {
+  display: flex;
+  width: fit-content;
+}
+.swap {
+  width: max(0.62em, 0.8125rem);
+  height: max(0.62em, 0.8125rem);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+.lit .swap {
+  stroke: transparent;
+}
+/* Without the script they're only words. */
+.who:disabled {
+  display: inline;
+  color: inherit;
+  text-decoration: none;
+  cursor: inherit;
+}
+.who:disabled .swap {
+  display: none;
 }
 .team {
   max-width: none;
   font-family: var(--font-display);
   font-weight: var(--display-weight);
-  font-size: 15.4vw;
+  font-size: var(--team);
   line-height: 0.98;
   letter-spacing: var(--tracking-display);
 }
@@ -358,21 +451,40 @@ html:not(.lit) .menu a:hover {
     inset: 0 0 0 30%;
     margin: 0;
   }
-  .ticket {
-    gap: 1.6em;
-    font-size: clamp(1.125rem, 1.5vw, 1.625rem);
+  .scenes {
+    --says: clamp(1.125rem, 1.5vw, 1.625rem);
+    --decided: clamp(1.875rem, 2.95vw, 3.25rem);
+    --team: clamp(3rem, 6vw, 6.5rem);
+    grid-area: 2 / 1 / 4;
   }
-  .ticket .decided {
-    max-width: 20.5em;
+  .case {
+    gap: var(--spacing-4);
+  }
+  .said {
+    gap: calc(1.6 * var(--says));
+  }
+  .said p,
+  .case > .asks {
+    width: min(100%, calc(20.5 * var(--decided)));
     margin-inline: auto;
-    font-size: clamp(1.875rem, 2.95vw, 3.25rem);
-    text-wrap: balance;
+  }
+  .asks {
+    margin-top: var(--spacing-5);
+    font-size: clamp(2.5rem, 3.9vw, 4.25rem);
+  }
+  .scene[data-large]:not(:has(.team))::after {
+    content: 'A';
+  }
+  /* Across from the team's name. */
+  .more {
+    grid-area: 3 / 1;
+    align-self: end;
+    justify-self: start;
   }
   .team {
     justify-self: end;
     /* Room for the light at its end. */
     margin-right: var(--spacing-5);
-    font-size: clamp(3rem, 6vw, 6.5rem);
     white-space: nowrap;
   }
   .time {

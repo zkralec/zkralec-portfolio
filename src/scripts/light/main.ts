@@ -6,7 +6,7 @@ import { direct } from './director';
 import { build, light, wait, type Script } from './light';
 import { block, find, piece } from './piece';
 import { createSprint } from './sprint';
-import { createTriage } from './triage';
+import { createTriage } from './triage/tickets';
 
 void direct(
   (renderer, stage) => {
@@ -30,7 +30,7 @@ void direct(
       createArtata(renderer),
       createCmmc(renderer, stage),
       createSprint(renderer, stage),
-      createTriage(renderer),
+      createTriage(renderer, stage),
       createBay(renderer),
       piece(renderer, 'experience', [block('experience', 'all', 0.8)]),
       piece(renderer, 'more', [block('more', 'all', 0.7)]),

@@ -17,3 +17,6 @@ src/data/commits.json
 
 # The Bay's shoreline, as scripts/direction/shore.ts generated it (see the archive/studies tag)
 src/assets/lab/chesapeake.json
+
+# Ticket Triage's own rules, unchanged (scripts/tickets/tickets.test.ts)
+scripts/tickets/issue-triage.js

@@ -6,6 +6,7 @@
  * All text here is ordinary HTML. When the canvas (src/scripts/light/main.ts) runs it draws the same
  * letters in the same places and the HTML turns transparent; without JavaScript or WebGL 2 the HTML shows.
  */
+import Tickets from '../../components/light/Tickets.astro';
 import Tower from '../../components/light/Tower.astro';
 import Words from '../../components/light/Words.astro';
 import Arrow from '../../components/ui/Arrow.astro';
@@ -70,19 +71,6 @@ const more = [
   title,
   href: other(title).links.find(({ label }) => label === 'Repository')?.href,
 }));
-
-// The README's conflicting ticket with its follow-up sentence added. src/frontend/issue-triage.js in
-// zkralec/ticket-triage, run on these three sentences with the summary "VPN disconnects every ten minutes",
-// recommends Network Operations and quotes the last one as its evidence.
-const ticket = {
-  before: [
-    'Five employees on the same office Wi-Fi lose their VPN connection at the same time.',
-    'So far, failures are limited to laptops that installed a recent VPN client update.',
-  ],
-  evidence:
-    'Four coworkers on the same office Wi-Fi disconnect at the same time on laptops with and without the recent VPN client update.',
-  team: 'Network Operations',
-};
 ---
 
 <LightLayout
@@ -140,17 +128,7 @@ const ticket = {
       aria-labelledby="triage"
     >
       <Words id="triage" {...study('ticket-triage')} />
-      <div class="ticket" data-ticket>
-        <p data-ink="first">{ticket.before[0]}</p>
-        <p data-ink="second">{ticket.before[1]}</p>
-        <p class="decided" data-ink="third">
-          <mark>{ticket.evidence}</mark>
-        </p>
-      </div>
-      <p class="team" data-ink="team">
-        <span class="sr-only">That goes to </span>
-        {ticket.team}
-      </p>
+      <Tickets />
     </section>
 
     <section class="piece piece-bay" data-piece="bay" aria-labelledby="bay">
