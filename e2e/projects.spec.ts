@@ -116,8 +116,8 @@ const projects: Project[] = [
       'The result',
     ],
     stops: [
-      'GitHub (Ticket Triage)',
-      'Demo video (Ticket Triage)',
+      'GitHub (Ticket Triage) (opens in a new tab)',
+      'Demo video (Ticket Triage) (opens in a new tab)',
       'The sentence that decided it',
       'The team that should get it',
       'The reason, in one line',

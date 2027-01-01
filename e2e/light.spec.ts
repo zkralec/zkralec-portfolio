@@ -46,7 +46,7 @@ const projects = [
   ['cmmc', 'How it works (CMMC audit program)', '/work/cmmc-audit/'],
   [
     'sprint',
-    'App Store (Sprint Start Pro)',
+    'App Store (Sprint Start Pro) (opens in a new tab)',
     'https://apps.apple.com/us/app/sprint-start-pro/id6760863199',
   ],
   ['triage', 'How it works (Ticket Triage)', '/work/ticket-triage/'],
@@ -121,9 +121,9 @@ test.describe('links', () => {
     await expect(more.getByRole('listitem')).toHaveText([
       'Knowledge Base Review Automation',
       'Infrastructure & Endpoint Automation',
-      'Personal Dot',
-      'AI Interview Simulator',
-      'Everything else on GitHub',
+      'Personal Dot (opens in a new tab)',
+      'AI Interview Simulator (opens in a new tab)',
+      'Everything else on GitHub (opens in a new tab)',
     ]);
     const links = await more
       .getByRole('link')
@@ -142,8 +142,8 @@ test.describe('links', () => {
     const contact = piece(page, 'contact');
     for (const [name, href] of [
       ['zkralec@icloud.com', 'mailto:zkralec@icloud.com'],
-      ['GitHub', github],
-      ['LinkedIn', /^https:\/\/www\.linkedin\.com\/in\//],
+      ['GitHub (opens in a new tab)', github],
+      ['LinkedIn (opens in a new tab)', /^https:\/\/www\.linkedin\.com\/in\//],
       ['Résumé', '/Zachary-Kralec-Resume.pdf'],
     ] as const)
       await expect(
@@ -221,7 +221,10 @@ test.describe('links', () => {
         'Put the next computer to bed',
         'How it works (CMMC audit program)',
       ],
-      sprint: ['App Store (Sprint Start Pro)', 'Reaction test'],
+      sprint: [
+        'App Store (Sprint Start Pro) (opens in a new tab)',
+        'Reaction test',
+      ],
       triage: [
         'How it works (Ticket Triage)',
         'Everyone on the office Wi-Fi, swap',

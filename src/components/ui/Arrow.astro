@@ -4,7 +4,7 @@
  * text around it and takes its color. Decorative: the link or button text carries the meaning.
  *
  * Use one only where it says where the link goes:
- *   up-right  leaves the site (a new tab or another domain)
+ *   up-right  leaves the site, in a new tab. Those who don't see it hear that.
  *   down      downloads a file
  *   up        returns to the top of the page
  *   left / right  previous and next
@@ -38,3 +38,4 @@ const rotation = {
     <path d="M2.5 8h10.25M9 3.75 13.25 8 9 12.25"></path>
   </g>
 </svg>
+{direction === 'up-right' && <span class="sr-only"> (opens in a new tab)</span>}
