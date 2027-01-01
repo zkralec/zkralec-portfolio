@@ -599,7 +599,8 @@ export function createCmmc(
     extent: () => extentOf([words.plan, laid.plan]),
     measure() {
       plain.measure();
-      const small = view.width < 768;
+      // A phone's, either way up.
+      const small = view.width < 768 || view.tall < 480;
       const painted = tower.paint(
         roomOnPage(),
         view.density,

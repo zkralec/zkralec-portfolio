@@ -566,7 +566,8 @@ html:not(.lit) .menu a:hover {
     --menu: calc(var(--spacing-3) + 2 * var(--target-min));
   }
 }
-@media (min-width: 48rem) {
+@media (min-width: 48rem),
+  (min-width: 35rem) and (max-height: 30rem) and (min-aspect-ratio: 5 / 4) {
   .study .top-cmmc {
     padding-top: var(--spacing-gutter);
   }
@@ -824,10 +825,15 @@ html:not(.lit) .frame::after,
   flex-direction: row-reverse;
 }
 
-@media (min-width: 48rem) {
+/* As in cmmc/night.ts. */
+@media (min-width: 48rem) and (min-height: 30rem) {
   .top-cmmc {
     --row: 3px;
   }
+}
+/* There's as little room under a drawing on a phone held sideways as there is on a wide screen, and as much beside it. */
+@media (min-width: 48rem),
+  (min-width: 35rem) and (max-height: 30rem) and (min-aspect-ratio: 5 / 4) {
   .piece-name h1 {
     font-size: 16.3vw;
     white-space: nowrap;
@@ -897,7 +903,8 @@ html:not(.lit) .frame::after,
   }
 }
 /* A drawing beside its words needs a screen that's wider than it's tall. */
-@media (min-width: 48rem) and (min-aspect-ratio: 5 / 4) {
+@media (min-width: 48rem) and (min-aspect-ratio: 5 / 4),
+  (min-width: 35rem) and (max-height: 30rem) and (min-aspect-ratio: 5 / 4) {
   .piece-cmmc {
     grid-template-columns: clamp(16rem, 31vw, 32rem) minmax(0, 1fr);
     align-items: center;
@@ -952,21 +959,44 @@ html:not(.lit) .frame::after,
 }
 /* A phone held sideways: a ticket or a picture goes beside its words, so that all of it fits on the screen. */
 @media (min-width: 35rem) and (max-width: 63.99rem) and (max-height: 30rem) and (min-aspect-ratio: 5 / 4) {
+  .piece-artata .words {
+    padding-bottom: 0;
+  }
+  /* The lily and the words are clear of each other, also as it sways. */
+  .piece-artata .proof {
+    max-width: 20em;
+  }
+  .lily {
+    left: 38%;
+  }
+  .piece-cmmc {
+    grid-template-columns: 14rem minmax(0, 1fr);
+  }
+  .piece-cmmc .tower {
+    min-height: 0;
+  }
+  .piece-bay {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .piece-triage {
     grid-template: 1fr auto / var(--beside);
     gap: var(--spacing-3) var(--spacing-6);
-    padding-block: var(--spacing-5);
+    padding-block: var(--spacing-4);
   }
   .piece-triage .words {
     grid-area: 1 / 1 / 3;
     align-self: center;
   }
-  .piece-triage h2,
-  .study .top:not(.top-cmmc) h1 {
+  .light:not(.study) .piece:not(.plain) h2,
+  .study .top h1 {
     font-size: 4.4vw;
   }
-  :is(.piece-triage, .top:not(.top-cmmc)) :is(.line, .proof) {
+  :is(.light:not(.study) .piece:not(.piece-name), .top) :is(.line, .proof) {
     margin-top: var(--spacing-3);
+  }
+  /* Clear of the menu, which the tower stands beside. */
+  .top-cmmc .words {
+    margin-top: calc(var(--menu) - var(--spacing-gutter));
   }
   .scenes {
     --says: 1rem;

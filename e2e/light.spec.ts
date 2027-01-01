@@ -7,6 +7,7 @@ import {
   expectNoDeadButtons,
   expectPictures,
   expectText,
+  expectTitleClear,
   holdScript,
   home as path,
   jump,
@@ -254,8 +255,82 @@ test.describe('links', () => {
       test.slow();
       await expectFocusOnScreen(page, path);
     });
+
+    test('the name is clear of the menu', async ({ page }) => {
+      await expectTitleClear(page, path);
+    });
   });
 });
+
+// With Safari's bars an iPhone's screen is only this high.
+for (const [width, height] of [
+  [667, 325],
+  [734, 343],
+  [844, 390],
+])
+  test.describe(`on a phone held sideways, ${width} by ${height}`, () => {
+    test.use({
+      ...phone,
+      viewport: { width, height },
+      reducedMotion: 'reduce',
+    });
+
+    test('the name is on one line, with all of the sentence under it', async ({
+      page,
+    }) => {
+      await open(page);
+      const name = piece(page, 'name');
+      const [first, last] = await name
+        .locator('h1 span')
+        .evaluateAll((words) =>
+          words.map((word) => word.getBoundingClientRect().top),
+        );
+      expect(first).toBe(last);
+      await expect(name.locator('.line')).toBeInViewport({ ratio: 1 });
+    });
+
+    test('each drawing is large and beside its words, and all of both is on the screen', async ({
+      page,
+    }) => {
+      await open(page);
+      for (const [name, drawing] of [
+        ['artata', '[data-lily]'],
+        ['cmmc', '[data-tower]'],
+        ['bay', '[data-bay]'],
+      ]) {
+        await jumpTo(page, name);
+        await expectBuilt(page, name);
+        const whole = (await piece(page, name).boundingBox())!;
+        expect(whole.height, name).toBeLessThanOrEqual(height + 1);
+        const drawn = (await piece(page, name).locator(drawing).boundingBox())!;
+        expect(drawn.height, name).toBeGreaterThan(height * 0.75);
+        // The lily is in the middle of its room, which goes on under the words. They're beside the lowest petals.
+        const middle = drawn.x + drawn.width / 2;
+        const half = name === 'artata' ? height * 0.35 : drawn.width / 2;
+        for (const words of await piece(page, name)
+          .locator('.words > *')
+          .all()) {
+          const [left, right] = await words.evaluate((element) => {
+            const range = document.createRange();
+            const texts = document.createTreeWalker(element, 4);
+            const boxes: DOMRect[] = [];
+            while (texts.nextNode()) {
+              range.selectNodeContents(texts.currentNode);
+              boxes.push(...range.getClientRects());
+            }
+            return [
+              Math.min(...boxes.map((box) => box.left)),
+              Math.max(...boxes.map((box) => box.right)),
+            ];
+          });
+          expect(
+            right <= middle - half || left >= middle + half,
+            `${name}: ${await words.textContent()}`,
+          ).toBe(true);
+        }
+      }
+    });
+  });
 
 test.describe('menu', () => {
   for (const width of [390, 1440]) {

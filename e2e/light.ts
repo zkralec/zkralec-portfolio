@@ -104,15 +104,36 @@ export const expectBuilt = (page: Page, name: string) =>
     timeout: 10_000 * patience,
   });
 
-/** Screens that not every piece fits on: small phones, tablets, a phone held sideways, and a laptop at 200%. */
+/** Screens that not every piece fits on: small phones, tablets, phones held sideways, and a laptop at 200%. */
 const tight = [
   [360, 640],
   [390, 844],
   [768, 1024],
   [1024, 768],
   [844, 390],
+  [734, 343],
   [720, 450],
 ];
+/** Expects the title of a page not to run into its menu on any of those, nor off the screen. */
+export async function expectTitleClear(page: Page, path: string) {
+  await page.goto(path);
+  for (const [width, height] of tight) {
+    await page.setViewportSize({ width, height });
+    const [title, links] = await page.evaluate(() =>
+      ['h1', 'nav ul'].map((selector) => {
+        const range = document.createRange();
+        range.selectNodeContents(document.querySelector(selector)!);
+        const { left, right, top, bottom } = range.getBoundingClientRect();
+        return { left, right, top, bottom };
+      }),
+    );
+    const size = `${width} x ${height}`;
+    expect(title.top, size).toBeGreaterThanOrEqual(links.bottom);
+    expect(title.bottom, size).toBeLessThanOrEqual(height);
+    expect(title.left, size).toBeGreaterThanOrEqual(0);
+    expect(title.right, size).toBeLessThanOrEqual(width);
+  }
+}
 /** What has the focus, and whether all of it is on the screen. */
 const focused = (page: Page) =>
   page.evaluate(() => {

@@ -5,6 +5,7 @@ import { formatYearMonth } from '../src/lib/dates';
 import {
   expectBuilt,
   expectFocusOnScreen,
+  expectTitleClear,
   expectNoDeadButtons,
   expectText,
   follow,
@@ -411,6 +412,10 @@ for (const project of projects) {
       test('all of what has the focus is on the screen', async ({ page }) => {
         test.slow();
         await expectFocusOnScreen(page, path);
+      });
+
+      test('the title is clear of the menu', async ({ page }) => {
+        await expectTitleClear(page, path);
       });
     });
 
