@@ -729,6 +729,20 @@ test.describe('on a slow connection', () => {
   });
 });
 
+/** Has the browser only give a canvas to those who don't mind a slow one. */
+function onlySlowly() {
+  const { getContext } = HTMLCanvasElement.prototype;
+  HTMLCanvasElement.prototype.getContext = function (
+    this: HTMLCanvasElement,
+    kind: string,
+    options?: WebGLContextAttributes,
+  ) {
+    return options?.failIfMajorPerformanceCaveat
+      ? null
+      : getContext.call(this, kind, options);
+  } as typeof getContext;
+}
+
 test.describe('the page is its HTML', () => {
   test('without WebGL 2', async ({ page }) => {
     await withoutWebGL(page);
@@ -752,7 +766,8 @@ test.describe('the page is its HTML', () => {
     expect(pictures.filter((url) => /lily|tower/.test(url))).toEqual([]);
   });
 
-  // The processor would draw it, a few frames a second.
+  // The processor would draw it, a few frames a second. Chrome doesn't give a page that when it asks for better, but
+  // on Linux it only says so when it has a window. There the answer is made up.
   test('on a computer without a graphics card', async ({
     playwright,
     baseURL,
@@ -762,6 +777,7 @@ test.describe('the page is its HTML', () => {
       args: ['--disable-gpu'],
     });
     const page = await browser.newPage({ baseURL });
+    if (process.platform === 'linux') await page.addInitScript(onlySlowly);
     await page.goto(path);
     await expectText(page);
     await expectNoDeadButtons(page);

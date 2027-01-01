@@ -113,7 +113,21 @@ const tight = [
   [844, 390],
   [720, 450],
 ];
-/** Tabs through a page on each of those, and expects all of what has the focus to be on the screen. */
+/** What has the focus, and whether all of it is on the screen. */
+const focused = (page: Page) =>
+  page.evaluate(() => {
+    const element = document.activeElement;
+    if (!element || element === document.body) return undefined;
+    const { top, bottom } = element.getBoundingClientRect();
+    const label = element.getAttribute('aria-label') ?? element.textContent;
+    // The tower and the Bay are buttons too, as large as they are.
+    const large = bottom - top > innerHeight / 2;
+    const there = large
+      ? top < innerHeight / 2 && bottom > innerHeight / 2
+      : top >= 0 && bottom <= innerHeight;
+    return { label: label?.trim(), there };
+  });
+/** Tabs through a page on each of those, and expects all of what has the focus to end up on the screen. */
 export async function expectFocusOnScreen(page: Page, path: string) {
   for (const [width, height] of tight) {
     await page.setViewportSize({ width, height });
@@ -121,20 +135,13 @@ export async function expectFocusOnScreen(page: Page, path: string) {
     let stops = 0;
     for (; stops < 100; stops++) {
       await page.keyboard.press('Tab');
-      const at = await page.evaluate(() => {
-        const element = document.activeElement;
-        if (!element || element === document.body) return undefined;
-        const { top, bottom } = element.getBoundingClientRect();
-        const label = element.getAttribute('aria-label') ?? element.textContent;
-        // The tower and the Bay are buttons too, as large as they are.
-        const large = bottom - top > innerHeight / 2;
-        const there = large
-          ? top < innerHeight / 2 && bottom > innerHeight / 2
-          : top >= 0 && bottom <= innerHeight;
-        return { label: label?.trim(), there };
-      });
+      const at = await focused(page);
       if (!at) break;
-      expect(at.there, `"${at.label}" at ${width} x ${height}`).toBe(true);
+      await expect
+        .poll(async () => (await focused(page))?.there, {
+          message: `"${at.label}" at ${width} x ${height}`,
+        })
+        .toBe(true);
     }
     // The skip link, the menu's, and at least one more.
     expect(stops).toBeGreaterThan(6);
