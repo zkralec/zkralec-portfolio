@@ -26,7 +26,7 @@ interface Props {
 
 const { slug, piece, moves = false } = Astro.props;
 const { entry, previous, next } = await getProject(slug);
-const { title, line, proof, outcome, short } = entry.data;
+const { title, line, proof, short } = entry.data;
 const { problem, team, built, decision, result } = short;
 /** Those of its links that don't wait for the full story. */
 const links = entry.data.links.flatMap(({ short: label, href }) =>
@@ -49,7 +49,12 @@ const [screen] = short.shots;
 const levels = screen && (await levelsOf(screen.src, screen.crop));
 ---
 
-<LightLayout title={`${title} | Zack Kralec`} description={outcome} away dark>
+<LightLayout
+  title={`${title} | Zack Kralec`}
+  description={`${line} ${proof}`}
+  away
+  dark
+>
   {levels && <LitFilter token={token} dark={!levels.light} />}
   <main
     id="main-content"

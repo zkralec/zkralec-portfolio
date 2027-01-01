@@ -59,9 +59,9 @@ stack:
   - Microsoft Lists
   - SharePoint Online
 links:
-  - label: Ask me how it works
+  - label: Ask me how it worked
     href: mailto:zkralec@icloud.com?subject=CMMC%20audit%20program
-linksNote: The code and the data belong to the company, so there’s no public repo or demo. I’m happy to talk through how it works.
+linksNote: The code and the data belong to the company, so there’s no public repo or demo. I’m happy to talk through how it worked.
 architecture:
   caption: The audit as a pipeline. Each inventory export was checked, kept as a batch and matched against the catalog of past decisions. New items went to review, every decision was logged with its reason, and the catalog carried it into the next import.
   nodes:
@@ -78,7 +78,7 @@ architecture:
       narrow: [1, 0]
     - id: match
       label: Matching
-      note: New items wait for a decision
+      note: New items waited for a decision
       at: [2, 0]
       narrow: [1, 1]
     - id: review
