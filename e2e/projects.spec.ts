@@ -422,8 +422,9 @@ for (const project of projects) {
     test('the light builds the title and the pictures, and all other text is there right away', async ({
       page,
     }) => {
-      // Its script never comes, so this is what there is before. The page waits for it on a clock of ours.
-      await page.clock.install();
+      // Its script never comes, so this is what there is before. The page waits for it on a clock that stands still.
+      await page.clock.install({ time: 0 });
+      await page.clock.pauseAt(1000);
       await holdScript(page);
       await page.goto(path, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('html')).toHaveClass(/lit/);
