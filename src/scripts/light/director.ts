@@ -67,7 +67,10 @@ export async function direct(cast: Cast, page: Page = {}) {
   unlight();
 }
 
-/** Waits for the fonts a piece's text is in, but not for longer than anyone would. */
+/**
+ * Waits for the fonts a piece's text is in, but not for longer than anyone would. One that can't be had is fine: the
+ * letters are drawn from whatever the page shows. Android and Linux never have Arial, which stands in for ours.
+ */
 async function fontsOf({ element: whole, blocks }: Piece) {
   const plain = whole.querySelectorAll<HTMLElement>('[data-text]');
   const fonts = [...blocks.map(({ element }) => element), ...plain].flatMap(
@@ -78,7 +81,9 @@ async function fontsOf({ element: whole, blocks }: Piece) {
       }),
   );
   await Promise.race([
-    Promise.all([...new Set(fonts)].map((font) => document.fonts.load(font))),
+    Promise.allSettled(
+      [...new Set(fonts)].map((font) => document.fonts.load(font)),
+    ),
     new Promise((resolve) => setTimeout(resolve, 2500)),
   ]);
 }
