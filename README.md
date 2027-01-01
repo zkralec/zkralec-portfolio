@@ -26,7 +26,7 @@ npm run test:e2e   # Playwright against the production build
 
 The first run of `test:e2e` needs a browser: `npx playwright install chromium`. The tests use every page by mouse, touch and keyboard, at phone and desktop sizes, with reduced motion, without JavaScript, without WebGL and on a slow connection. They also check every link, what search engines and shared links get, and the design rules.
 
-`E2E_URL=https://www.zkralec.dev npm run test:e2e` runs the same tests on the live site.
+`E2E_URL=https://www.zkralec.dev npm run test:e2e -- -g links` runs some of them on the live site. Don't run them all there: Vercel can take that for an attack, and then answers with a security check instead of the site.
 
 GitHub runs the same checks for every pull request into `main`, and after every merge (`.github/workflows/ci.yml`). Its machines have no graphics card, so there the processor draws the light. `E2E_SOFTWARE=1 npm run test:e2e` does that on a Mac.
 
