@@ -58,7 +58,7 @@
   --text-label: 0.75rem; /* 12: mono uppercase labels. The floor. */
   --text-label--line-height: var(--leading-label);
   --text-label--letter-spacing: var(--tracking-label);
-  --text-small: 0.875rem; /* 14: captions in a full story, "Pause motion". */
+  --text-small: 0.875rem; /* 14: captions in a full story, "Pause motion", the menu on the narrowest phones. */
   --text-small--line-height: 1.5;
   --text-control: 1rem; /* 16: the menu, fixed so it doesn't grow. */
   --text-control--line-height: 1.25;

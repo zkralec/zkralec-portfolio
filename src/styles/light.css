@@ -70,10 +70,14 @@ html:not(.lit) .menu a:hover {
   }
   .menu.away ul {
     justify-content: flex-start;
-    column-gap: clamp(var(--spacing-2), 32.5vw - 6rem, var(--spacing-5));
+    column-gap: clamp(var(--spacing-2), 30vw - 5.6rem, var(--spacing-5));
   }
   .menu.away li:first-child {
     flex-basis: 100%;
+  }
+  /* The others share a line on any phone, with room to spare: Android and Linux draw letters a little wider. */
+  .menu.away a {
+    font-size: clamp(var(--text-small), 4.27vw, var(--text-control));
   }
 }
 

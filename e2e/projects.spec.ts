@@ -620,6 +620,29 @@ test('Ticket Triage links to its code and its video, before the full story', asy
     ).toHaveAttribute('href', href);
 });
 
+test('the menu takes two lines on any phone, with room to spare', async ({
+  page,
+}) => {
+  await page.goto('/work/artata/');
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [320, 344, 360, 375, 390, 412, 430]) {
+    await page.setViewportSize({ width, height: 700 });
+    const { lines, left } = await menu(page)
+      .locator('ul')
+      .evaluate((list) => {
+        const boxes = [...list.children].map((each) =>
+          each.getBoundingClientRect(),
+        );
+        return {
+          lines: new Set(boxes.map(({ top }) => Math.round(top))).size,
+          left: list.getBoundingClientRect().right - boxes.at(-1)!.right,
+        };
+      });
+    expect(lines, `${width}px`).toBe(2);
+    expect(left, `${width}px`).toBeGreaterThan(4);
+  }
+});
+
 test.describe('CMMC’s tower', () => {
   test.use(wide);
 
