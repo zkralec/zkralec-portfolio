@@ -3,10 +3,13 @@
  * The home page. One point of light builds all of it, row by row from the bottom up, like a 3D print.
  *
  * All text here is ordinary HTML. When the canvas (src/scripts/light/main.ts) runs it draws the same
- * letters in the same places and the HTML turns transparent; without JavaScript or WebGL 2 the HTML shows.
+ * letters in the same places and the HTML turns transparent; without JavaScript or WebGL 2 the HTML shows, with a
+ * picture of each drawing (the lily's and the tower's are made by `npm run still`).
  *
  * An empty `.alias` is a name that links to the site before this one still use, such as "/#selected-work".
  */
+import lily from '../assets/light/lily.avif';
+import lilyWebp from '../assets/light/lily.webp';
 import Bay from '../components/light/Bay.astro';
 import Pause from '../components/light/Pause.astro';
 import Tickets from '../components/light/Tickets.astro';
@@ -93,7 +96,20 @@ const [sprint, ...more] = await getOtherWork();
       tabindex="-1"
     >
       <span class="alias" id="selected-work"></span>
-      <div class="lily" data-lily aria-hidden="true"></div>
+      <div class="lily" data-lily aria-hidden="true">
+        <picture>
+          <source type="image/avif" srcset={lily.src} />
+          <img
+            class="still"
+            src={lilyWebp.src}
+            width={lily.width}
+            height={lily.height}
+            alt=""
+            loading="lazy"
+            decoding="async"
+          />
+        </picture>
+      </div>
       <Words id="artata" {...study('artata')} />
     </section>
 

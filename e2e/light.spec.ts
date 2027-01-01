@@ -5,6 +5,7 @@ import {
   expectBuilt,
   expectFocusOnScreen,
   expectNoDeadButtons,
+  expectPictures,
   expectText,
   holdScript,
   home as path,
@@ -634,6 +635,33 @@ test.describe('building', () => {
   });
 });
 
+test.describe('fonts that aren’t there', () => {
+  // Android and Linux don't have the ones that stand in until the page's own have come.
+  for (const each of [path, '/work/cmmc-audit/'])
+    test(`the light builds ${each} without Arial`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(error.message));
+      await page.route(`**${each}`, async (route) => {
+        const response = await route.fetch();
+        const body = (await response.text()).replaceAll(
+          /local\("[^"]+"\)/g,
+          'local("No Such Font")',
+        );
+        expect(body).toContain('No Such Font');
+        await route.fulfill({ response, body });
+      });
+      await open(page, each);
+      await expectBuilt(page, each === path ? 'name' : 'cmmc');
+      expect(errors).toEqual([]);
+    });
+
+  test('the light builds the page in another font', async ({ page }) => {
+    await page.route('**/*.woff2', (route) => route.abort());
+    await open(page);
+    await expectBuilt(page, 'name');
+  });
+});
+
 test.describe('on a slow connection', () => {
   test.use(phone);
 
@@ -710,6 +738,22 @@ test.describe('the page is its HTML', () => {
     await withoutWebGL(page);
     await page.goto(path);
     await expectText(page);
+    await expectPictures(page);
+  });
+
+  test('and its pictures are only downloaded when they show', async ({
+    page,
+  }) => {
+    const pictures: string[] = [];
+    page.on('request', (request) => {
+      if (request.resourceType() === 'image') pictures.push(request.url());
+    });
+    await open(page);
+    for (const each of ['artata', 'cmmc']) {
+      await jumpTo(page, each);
+      await expectBuilt(page, each);
+    }
+    expect(pictures.filter((url) => /lily|tower/.test(url))).toEqual([]);
   });
 
   // The processor would draw it, a few frames a second.
@@ -742,6 +786,7 @@ test.describe('the page is its HTML', () => {
     test('and all of it is there', async ({ page }) => {
       await page.goto(path);
       await expectText(page);
+      await expectPictures(page);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(
         'Zack Kralec',
       );

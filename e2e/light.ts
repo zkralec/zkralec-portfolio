@@ -187,6 +187,18 @@ export async function expectText(page: Page) {
   }
 }
 
+/** Expects the home page's lily and tower to be there as pictures. */
+export async function expectPictures(page: Page) {
+  for (const each of ['artata', 'cmmc']) {
+    const picture = piece(page, each).locator('.still');
+    await picture.scrollIntoViewIfNeeded();
+    await expect(picture).toBeVisible();
+    await expect
+      .poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
+  }
+}
+
 /** What a page's script is made of. */
 const parts = /\/_astro\/.*\.js/;
 /** Has the script take this long to come, or never come at all. */

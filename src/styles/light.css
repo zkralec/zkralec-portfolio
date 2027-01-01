@@ -238,9 +238,16 @@ html:not(.lit) .menu a:hover {
   justify-content: flex-end;
 }
 .lily {
+  position: relative;
   flex: 1;
   min-height: 0;
   margin: 0 calc(-1 * var(--spacing-gutter));
+}
+/* Its picture never decides how tall the piece is. */
+.lily .still {
+  position: absolute;
+  inset: 0;
+  object-position: center;
 }
 
 .piece-triage {
@@ -407,7 +414,7 @@ html:not(.lit) .menu a:hover {
   height: min(54svh, 100svh - 24rem);
   min-height: 19rem;
 }
-/* A picture of it, for when there's no canvas. */
+/* A picture of a drawing, for when there's no canvas. */
 .still {
   width: 100%;
   height: 100%;
