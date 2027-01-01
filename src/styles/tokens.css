@@ -99,7 +99,6 @@
   /* A 4 px base, one step per row, roughly doubling every two. p-5 is 24 px, not 20: only these steps
      exist. */
   --spacing: initial;
-  --spacing-0: 0;
   --spacing-1: 0.25rem; /* 4 */
   --spacing-2: 0.5rem; /* 8 */
   --spacing-3: 0.75rem; /* 12 */
