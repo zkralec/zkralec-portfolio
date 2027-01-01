@@ -97,8 +97,18 @@ export async function expectZoom(page: Page, { x, y }: Spot) {
 
 export const topOf = (section: Locator) =>
   section.evaluate((element) => element.getBoundingClientRect().top + scrollY);
-export const jumpTo = async (page: Page, name: string) =>
-  jump(page, await topOf(piece(page, name)));
+/** The same for a piece. A font that's still to come could move it, so it waits for those. */
+export async function jumpTo(page: Page, name: string) {
+  await page.evaluate(() => document.fonts.ready);
+  await piece(page, name).evaluate(
+    (section) =>
+      new Promise<void>((there) => {
+        const top = section.getBoundingClientRect().top + scrollY;
+        scrollTo({ top, behavior: 'instant' });
+        requestAnimationFrame(() => requestAnimationFrame(() => there()));
+      }),
+  );
+}
 export const expectBuilt = (page: Page, name: string) =>
   expect(piece(page, name)).toHaveAttribute('data-state', 'built', {
     timeout: 10_000 * patience,
