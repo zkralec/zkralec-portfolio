@@ -1,0 +1,30 @@
+---
+/** What an address without a page shows. It looks like the opening of the home page. */
+import LightLayout from '../layouts/LightLayout.astro';
+---
+
+<LightLayout
+  title="Page not found | Zack Kralec"
+  description="There’s no page at this address."
+  noindex
+  away
+  dark
+>
+  <main id="main-content" class="light" tabindex="-1">
+    <section class="piece piece-name" data-piece="lost">
+      <h1 data-ink="title">
+        <span>Not</span> <span>found</span>
+      </h1>
+      <p class="line" data-ink="line">
+        There’s no page at this address.
+      </p>
+      <p class="how" data-ink="way">
+        <a href="/">Go to the home page</a>
+      </p>
+    </section>
+  </main>
+</LightLayout>
+
+<script>
+  import '../scripts/light/lost';
+</script>

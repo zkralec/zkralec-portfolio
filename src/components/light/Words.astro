@@ -1,0 +1,50 @@
+---
+/**
+ * What a page says about a project: its name, one sentence, one line of proof, and where to go from there. On the
+ * home page the light writes all of that. On the project's own page it only writes the title, and the rest is there.
+ */
+import Arrow from '../ui/Arrow.astro';
+import Sentences from './Sentences.astro';
+
+interface Props {
+  /** The heading's id, which names the section. The sentence's is the same with "-line". */
+  id: string;
+  title: string;
+  line?: string;
+  proof?: string;
+  links?: { label: string; href: string }[];
+  /** It's the project's own page. */
+  own?: boolean;
+}
+
+const { id, title, line, proof, links = [], own = false } = Astro.props;
+const Heading = own ? 'h1' : 'h2';
+if (!line || !proof) throw new Error(`"${title}" needs a line and a proof`);
+const outside = (href: string) => href.startsWith('https:');
+---
+
+<div class="words" data-ink={own ? undefined : 'words'}>
+  <Heading id={id} data-ink={own ? 'words' : undefined}>
+    {title}
+  </Heading>
+  <p class="line" id={`${id}-line`} data-text={own || undefined}>
+    {own ? <Sentences text={line} /> : line}
+  </p>
+  <p class="proof" data-text={own || undefined}>
+    <Sentences text={proof} />
+  </p>
+  {links.length > 0 && (
+    <p class="how" data-text={own || undefined}>
+      {links.map(({ label, href }) => (
+        <a
+          href={href}
+          target={outside(href) ? '_blank' : undefined}
+          rel={outside(href) ? 'noreferrer' : undefined}
+        >
+          {label} <span class="sr-only">({title})</span>
+          {outside(href) && <Arrow direction="up-right" />}
+        </a>
+      ))}
+    </p>
+  )}
+</div>

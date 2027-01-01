@@ -1,0 +1,48 @@
+---
+/**
+ * The office tower of the CMMC audit program, which the light builds and then checks (src/scripts/light/cmmc).
+ * The button is as big as the tower. Someone with a keyboard puts one computer to bed with every press.
+ *
+ * There's a picture of it too (`npm run still`), for when there's no canvas.
+ */
+import phone from '../../assets/light/tower-phone.avif';
+import phoneWebp from '../../assets/light/tower-phone.webp';
+import wide from '../../assets/light/tower-wide.avif';
+import wideWebp from '../../assets/light/tower-wide.webp';
+
+/** Where it stands beside its words: the same as in light.css. */
+const beside =
+  '(min-width: 48rem) and (min-aspect-ratio: 5 / 4), (min-width: 35rem) and (max-height: 30rem) and (min-aspect-ratio: 5 / 4)';
+---
+
+<div class="tower" data-tower aria-hidden="true">
+  <picture>
+    {[wide, wideWebp].map(({ src, width, height, format }) => (
+      <source
+        media={beside}
+        type={`image/${format}`}
+        srcset={src}
+        width={width}
+        height={height}
+      />
+    ))}
+    <source type="image/avif" srcset={phone.src} />
+    <img
+      class="still"
+      src={phoneWebp.src}
+      width={phone.width}
+      height={phone.height}
+      alt=""
+      loading="lazy"
+      decoding="async"
+    />
+  </picture>
+</div>
+<button
+  type="button"
+  class="reach"
+  data-reach
+  aria-label="Put the next computer to bed"
+  hidden
+></button>
+<p class="sr-only" role="status" data-status></p>

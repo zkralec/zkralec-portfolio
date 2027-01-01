@@ -1,0 +1,166 @@
+/*
+ * Design tokens: one light on near-black.
+ *
+ * The single source for color, type, spacing, radii and motion. The @theme block is Tailwind 4's theme:
+ * each token is a CSS variable on :root and a utility (text-body, font-mono, rounded-hair). Tailwind's
+ * default palette, fonts, sizes, radii, shadows and easings are reset, so only these exist. Tokens with no
+ * Tailwind namespace (strokes, durations, layers) are plain variables in the :root block.
+ *
+ * /styleguide renders every token, and src/lib/color.ts reads this file to check contrast, so colors stay
+ * plain #rrggbb literals or var() aliases of them.
+ */
+
+@theme static {
+  /* ------------------------------------------------------------------------ Color: the page */
+  /* One white-hot point of light builds each piece out of rows, and the rows cool to the piece's own color:
+     one at a time, on near-black. */
+  --color-*: initial;
+  --color-light-void: #060709; /* The page. */
+  --color-light-name: #cfc4b0; /* The name, and all plain text. */
+  --color-light-quiet: #9b9385; /* Labels in a full story, a note under a picture, "Pause motion". */
+  --color-light-rule: #36332f; /* Lines there, and beside a picture's captions. Decorative only. */
+  --color-light-panel: #1b1f24; /* Behind code. */
+
+  /* ------------------------------------------------------------- Color: one for each project */
+  --color-light-artata: #ff982e;
+  --color-light-cmmc: #ff7f9f;
+  --color-light-sprint: #34d980;
+  --color-light-triage: #4c97ff;
+  --color-light-bay: #d48cff;
+
+  /* --------------------------------------------------------------------------- Color: roles */
+  --color-canvas: var(--color-light-void);
+  --color-text: var(--color-light-name);
+  --color-text-quiet: var(--color-light-quiet);
+  --color-rule: var(--color-light-rule);
+  --color-focus-ring: #b6c2ec; /* Everywhere. It's in no project's color. */
+  --color-selection: var(--color-focus-ring);
+  --color-on-selection: var(--color-light-void);
+  --color-action: #f3ead7; /* The skip link. */
+  --color-on-action: var(--color-light-void);
+  --color-highlight: var(
+    --color-light-artata
+  ); /* My part in a diagram of a team's work: a boundary, not text. */
+
+  /* ------------------------------------------------------------------------- Type: families */
+  /* Clash Display 500 for headings; General Sans for everything else; IBM Plex Mono for labels and code. The
+     display face is the one preloaded (BaseLayout.astro). */
+  --font-*: initial;
+  --font-display: var(--font-clash-display, sans-serif);
+  --font-body: var(--font-general-sans, sans-serif);
+  --font-mono: var(--font-plex-mono, monospace);
+  --default-font-family: var(--font-body);
+  --default-mono-font-family: var(--font-mono);
+
+  /* ---------------------------------------------------------------------------- Type: scale */
+  /* Fluid between a 390 px and a 1440 px viewport. Nothing renders below 12 px. */
+  --text-*: initial;
+  --text-label: 0.75rem; /* 12: mono uppercase labels. The floor. */
+  --text-label--line-height: var(--leading-label);
+  --text-label--letter-spacing: var(--tracking-label);
+  --text-small: 0.875rem; /* 14: captions in a full story, "Pause motion", the menu on the narrowest phones. */
+  --text-small--line-height: 1.5;
+  --text-control: 1rem; /* 16: the menu, fixed so it doesn't grow. */
+  --text-control--line-height: 1.25;
+  --text-body: clamp(1rem, 0.93rem + 0.29vw, 1.125rem); /* 16 → 18 */
+  --text-body--line-height: var(--leading-body);
+  --text-lead: clamp(1.125rem, 1.04rem + 0.38vw, 1.3125rem); /* 18 → 21 */
+  --text-lead--line-height: var(--leading-lead);
+  --text-h3: clamp(1.3125rem, 1.2rem + 0.48vw, 1.5rem); /* 21 → 24 */
+  --text-h3--line-height: var(--leading-heading);
+  --text-h2: clamp(2rem, 1.63rem + 1.52vw, 3rem); /* 32 → 48 */
+  --text-h2--line-height: var(--leading-title);
+  /* The pages say little, with a lot of room around it. */
+  --text-light-note: clamp(1.125rem, 1.02rem + 0.42vw, 1.375rem); /* 18 → 22 */
+  --text-light-line: clamp(1.25rem, 1.05rem + 0.85vw, 1.875rem); /* 20 → 29 */
+  --text-light-next: clamp(1.75rem, 1.55rem + 0.75vw, 2.25rem); /* 28 → 36 */
+  --text-light-title: clamp(2.5rem, 1.9rem + 2.4vw, 4rem); /* 40 → 64 */
+
+  --leading-*: initial;
+  --leading-label: 1.4;
+  --leading-body: 1.6;
+  --leading-lead: 1.45;
+  --leading-light: 1.5; /* A project's short texts: bright text on black needs more. */
+  --leading-line: 1.35; /* The one sentence about a project. */
+  --leading-heading: 1.2; /* h3, h4 */
+  --leading-title: 1.06; /* h1, h2 */
+
+  --tracking-*: initial;
+  --tracking-label: 0.12em; /* Mono uppercase labels. */
+  --tracking-heading: -0.015em; /* h3, h4 in the body face. */
+  --tracking-display: -0.01em; /* h1, h2 and whatever else is in the display face. */
+
+  /* -------------------------------------------------------------------------------- Layout */
+  --container-*: initial;
+  --container-measure: 33em; /* Running text: 60–75 characters a line, measured by the tests. */
+  --container-fact: 10rem; /* 160: the narrowest column of a facts list. */
+
+  /* ------------------------------------------------------------------------------- Spacing */
+  /* A 4 px base, one step per row, roughly doubling every two. p-5 is 24 px, not 20: only these steps
+     exist. */
+  --spacing: initial;
+  --spacing-1: 0.25rem; /* 4 */
+  --spacing-2: 0.5rem; /* 8 */
+  --spacing-3: 0.75rem; /* 12 */
+  --spacing-4: 1rem; /* 16 */
+  --spacing-5: 1.5rem; /* 24 */
+  --spacing-6: 2rem; /* 32 */
+  --spacing-7: 3rem; /* 48 */
+  --spacing-8: 4rem; /* 64 */
+  --spacing-gutter: clamp(
+    1.25rem,
+    0.79rem + 1.9vw,
+    3rem
+  ); /* 20 → 48: the page edge. */
+
+  /* --------------------------------------------------------------------------------- Radii */
+  --radius-*: initial;
+  --radius-hair: 2px; /* Pictures in a full story, and code: nearly square. */
+  --radius-control: 6px; /* The skip link. */
+
+  /* No drop shadows, blurs or preset animations. */
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-shadow-*: initial;
+  --animate-*: initial;
+
+  /* -------------------------------------------------------------------------------- Easing */
+  --ease-*: initial;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1); /* Hover and focus. */
+  --ease-in-out: cubic-bezier(
+    0.65,
+    0,
+    0.35,
+    1
+  ); /* From one page to the next. */
+}
+
+:root {
+  --display-weight: 500; /* Goes with --font-display; see Type: families. */
+
+  /* Strokes. */
+  --border-width: 1px;
+  --focus-width: 2px;
+  --focus-offset: 3px;
+  --target-min: 44px; /* The smallest place to tap for a control. */
+
+  /* Motion. The light moves at its own speed (src/scripts/light). Everything else animates only transform,
+     opacity and filter, and hover and focus may fade a color within --duration-quick. */
+  --duration-quick: 160ms; /* Hover and focus color. Never above 200 ms. */
+  --duration-moderate: 320ms; /* From one page to the next. */
+  --duration-slow: 640ms; /* The menu, once the light has written the name. */
+
+  /* Stacking. */
+  --layer-menu: 30;
+  --layer-skip-link: 100;
+}
+
+/* Reduced motion: transitions become short fades. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-quick: 100ms;
+    --duration-moderate: 120ms;
+    --duration-slow: 160ms;
+  }
+}

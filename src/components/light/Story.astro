@@ -1,0 +1,59 @@
+---
+/**
+ * A project's whole write-up, behind a button that works without JavaScript: what came out of it, its facts, its
+ * MDX body and its links.
+ */
+import { render } from 'astro:content';
+import type { Work } from '../../lib/content';
+import { statsFor } from '../../lib/work';
+import ArchitectureDiagram from '../work/ArchitectureDiagram.astro';
+import Screenshots from '../work/Screenshots.astro';
+import WorkFacts from '../work/WorkFacts.astro';
+import WorkLinks from '../work/WorkLinks.astro';
+
+interface Props {
+  entry: Work;
+}
+
+const { entry } = Astro.props;
+const { data } = entry;
+const { Content } = await render(entry);
+const stats = statsFor(data.repos);
+const period =
+  data.period ?? (stats ? { start: stats.first, end: stats.last } : undefined);
+---
+
+<section class="piece story" data-piece="story">
+  <details>
+    <summary class="act" data-text>
+      Full story
+      <svg
+        class="opens"
+        viewBox="0 0 16 16"
+        aria-hidden="true"
+        focusable="false"
+      >
+        <path class="closed" d="M2 8h12M8 2v12"></path>
+        <path class="open" d="M2 8h12"></path>
+      </svg>
+    </summary>
+    <div class="told" data-told>
+      <p class="outcome">{data.outcome}</p>
+      <WorkFacts
+        context={data.context}
+        role={data.role}
+        period={period}
+        stats={stats}
+        stack={data.stack}
+      />
+      <div class="prose">
+        <Content
+          data={data}
+          slug={entry.id}
+          components={{ ArchitectureDiagram, Screenshots }}
+        />
+        <WorkLinks links={data.links} linksNote={data.linksNote} />
+      </div>
+    </div>
+  </details>
+</section>

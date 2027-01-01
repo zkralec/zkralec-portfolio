@@ -1,0 +1,563 @@
+---
+/**
+ * /styleguide: every design token, and the parts that pages share, built from src/styles/tokens.css and the
+ * real content. Nothing here is typed twice: hex values, contrast ratios, sizes and dates are computed at build
+ * time. Nothing links here, and it's kept out of search results.
+ */
+import tokensCss from '../styles/tokens.css?raw';
+import '../styles/light.css';
+import Arrow from '../components/ui/Arrow.astro';
+import DateText from '../components/ui/DateText.astro';
+import ArchitectureDiagram from '../components/work/ArchitectureDiagram.astro';
+import WorkFacts from '../components/work/WorkFacts.astro';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { checkPairs, readTokens } from '../lib/color';
+import { getProfile, getWork } from '../lib/content';
+import { typeset } from '../lib/typeset';
+import { statsFor } from '../lib/work';
+
+const tokens = readTokens(tokensCss);
+const { education } = await getProfile();
+const work = await getWork();
+/** A project that the commit dataset has counts for: real data for the facts. */
+const counted = work
+  .map((entry) => ({ entry, stats: statsFor(entry.data.repos) }))
+  .find(({ stats }) => stats);
+
+interface Token {
+  name: string;
+  value: string;
+}
+/** The tokens that tokens.css declares under a prefix. An override in a media query isn't one of them. */
+function declared(prefix: string): Token[] {
+  const found = new Map<string, string>();
+  for (const [, name, value] of tokensCss.matchAll(
+    new RegExp(`^\\s*(${prefix}[\\w-]*?):\\s*([^;]+);`, 'gm'),
+  ))
+    if (!name.includes('--', 2) && !found.has(name))
+      found.set(name, value.replace(/\s+/g, ' '));
+  return [...found].map(([name, value]) => ({ name, value }));
+}
+
+const colors = declared('--color-').map(({ name }) => ({
+  name,
+  value: tokens[name],
+}));
+const isLight = ({ name }: Token) => name.startsWith('--color-light-');
+const isPage = ({ name }: Token) => /-(void|name|quiet|rule|panel)$/.test(name);
+const palette = [
+  {
+    title: 'The page',
+    colors: colors.filter((each) => isLight(each) && isPage(each)),
+  },
+  {
+    title: 'One for each project',
+    colors: colors.filter((each) => isLight(each) && !isPage(each)),
+  },
+  { title: 'Roles', colors: colors.filter((each) => !isLight(each)) },
+];
+
+const checked = checkPairs(tokens);
+const closest = checked.reduce((a, b) =>
+  a.ratio / a.minimum < b.ratio / b.minimum ? a : b,
+);
+const ratio = (value: number) => `${value.toFixed(2)}:1`;
+
+/** "clamp(1rem, 0.93rem + 0.29vw, 1.125rem)" → "16–18 px"; "0.75rem" → "12 px". */
+const pixels = (value: string) => {
+  const sizes = [...value.matchAll(/([\d.]+)rem/g)].map(
+    ([, rem]) => Math.round(Number(rem) * 160) / 10,
+  );
+  const [least, most] = [sizes[0] ?? 0, sizes.at(-1) ?? 0];
+  return value.startsWith('clamp') ? `${least}–${most} px` : `${least} px`;
+};
+/** What isn't set in the body face. */
+const faces: Record<string, string> = {
+  '--text-label': 'label',
+  '--text-h2': 'display',
+  '--text-light-next': 'display',
+  '--text-light-title': 'display',
+};
+const lists = [
+  { title: 'Leading', tokens: declared('--leading-') },
+  { title: 'Tracking', tokens: declared('--tracking-') },
+  { title: 'Widths', tokens: declared('--container-') },
+  { title: 'Radii', tokens: declared('--radius-') },
+  {
+    title: 'Strokes and targets',
+    tokens: ['--border-', '--focus-', '--target-'].flatMap(declared),
+  },
+  { title: 'Layers', tokens: declared('--layer-') },
+];
+
+const reduced = Object.fromEntries(
+  [
+    ...(/@media \(prefers-reduced-motion: reduce\)([\s\S]*)$/
+      .exec(tokensCss)?.[1]
+      .matchAll(/(--[\w-]+):\s*([^;]+);/g) ?? []),
+  ].map(([, name, value]) => [name, value]),
+);
+
+const typed = [
+  education.school.replace('’', "'"),
+  'the "Living particles" milestone',
+  'Microsoft 365 and Power Platform',
+];
+/** Shows every kind of box and connector. */
+const diagram = {
+  caption:
+    'Each box is a part of the system. A dashed one sits outside the project, and an orange one is the part I built.',
+  nodes: [
+    ['source', 'Source', 'Outside the project', true, false, [0, 0], [0, 0]],
+    ['step', 'Step', 'The team’s part', false, false, [1, 0], [1, 0]],
+    ['mine', 'Mine', 'The part I built', false, true, [2, 0], [1, 1]],
+  ].map(([id, label, note, external, mine, at, narrow]) => ({
+    id: id as string,
+    label: label as string,
+    note: note as string,
+    external: external as boolean,
+    mine: mine as boolean,
+    at: at as [number, number],
+    narrow: narrow as [number, number],
+  })),
+  edges: [
+    { from: 'source', to: 'step', route: 'hv' as const },
+    { from: 'step', to: 'mine', route: 'hv' as const },
+  ],
+};
+const parts = ['Color', 'Contrast', 'Type', 'Space', 'Motion', 'Components'];
+---
+
+<BaseLayout
+  title="Design system | Zack Kralec"
+  description="The design tokens and shared parts of zkralec.dev."
+  noindex
+>
+  <main id="main-content" tabindex="-1" class="guide">
+    <header>
+      <h1>Design system</h1>
+      <p class="lead">
+        One light on near-black. Every value here is read from{' '}
+        <code>src/styles/tokens.css</code> when the site builds, so it can’t
+        drift from the code.
+      </p>
+      <nav aria-label="Sections">
+        <ul class="ways-in">
+          <li>
+            <a href="/">Home</a>
+          </li>
+          {parts.map((part) => (
+            <li>
+              <a href={`#${part.toLowerCase()}`}>{part}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+    </header>
+
+    <section id="color" aria-labelledby="color-title" tabindex="-1">
+      <h2 id="color-title">Color</h2>
+      <p>
+        Each project has its own color, and there’s only ever one at a time. The
+        light’s rows start white-hot and cool to it.
+      </p>
+      {palette.map(({ title, colors }) => (
+        <>
+          <h3>{title}</h3>
+          <ul class="swatches">
+            {colors.map(({ name, value }) => (
+              <li>
+                <span class="chip" style={`background: ${value}`}></span>
+                <code>{name}</code>
+                <span class="value">{value}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ))}
+    </section>
+
+    <section id="contrast" aria-labelledby="contrast-title" tabindex="-1">
+      <h2 id="contrast-title">Contrast</h2>
+      <p>
+        {checked.filter((pair) => pair.passes).length} of {checked.length} pairs{' '}
+        pass WCAG AA. The closest is <code>{closest.text}</code> on{' '}
+        <code>{closest.background}</code>, at {ratio(closest.ratio)}. Text needs{' '}
+        4.5:1, and boundaries and the focus ring need 3:1. A pair that isn’t{' '}
+        listed isn’t allowed: add it to <code>src/lib/color.ts</code> first, and{' '}
+        the test checks it.
+      </p>
+      <div
+        class="wide-table"
+        role="region"
+        aria-label="Contrast of every allowed pair"
+        tabindex="0"
+      >
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Sample</th>
+              <th scope="col">Text</th>
+              <th scope="col">Background</th>
+              <th scope="col">Ratio</th>
+              <th scope="col">Needs</th>
+              <th scope="col">Result</th>
+              <th scope="col">Use</th>
+            </tr>
+          </thead>
+          <tbody>
+            {checked.map((pair) => (
+              <tr>
+                <td>
+                  <span
+                    class:list={['sample', { stroke: pair.minimum < 4.5 }]}
+                    style={`color: ${pair.textHex}; background: ${pair.backgroundHex}`}
+                    aria-hidden={pair.minimum < 4.5 || undefined}
+                  >
+                    {pair.minimum < 4.5 ? '' : 'Aa'}
+                  </span>
+                </td>
+                <td>
+                  <code>{pair.text}</code>
+                </td>
+                <td>
+                  <code>{pair.background}</code>
+                </td>
+                <td>{ratio(pair.ratio)}</td>
+                <td>{pair.minimum}:1</td>
+                <td>{pair.passes ? 'Pass' : 'Fail'}</td>
+                <td>{pair.use}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="type" aria-labelledby="type-title" tabindex="-1">
+      <h2 id="type-title">Type</h2>
+      <p>
+        Fluid between a 390 px and a 1440 px screen. Nothing renders below 12
+        px.
+      </p>
+      <h3>Families</h3>
+      <ul class="tokens">
+        <li>
+          <span class="display">Clash Display 500</span>
+          <code>--font-display</code>
+          <code>--display-weight</code>
+        </li>
+        <li>
+          <span>General Sans 400, 500 and 600</span>
+          <code>--font-body</code>
+        </li>
+        <li>
+          <span class="mono">IBM Plex Mono 400 and 500</span>
+          <code>--font-mono</code>
+        </li>
+      </ul>
+      <h3>Scale</h3>
+      <ul class="scale">
+        {declared('--text-').map(({ name, value }) => (
+          <li>
+            <code>{name}</code>
+            <span class="value">{pixels(value)}</span>
+            <span class={faces[name]} style={`font-size: var(${name})`}>
+              Useful software that’s fun to use
+            </span>
+          </li>
+        ))}
+      </ul>
+      <h3>Line length</h3>
+      <p>
+        Running text stops at <code>--container-measure</code>: 60–75 characters{' '}
+        a line. The test measures the lines of this paragraph.
+      </p>
+      <p data-measure-sample>{work[0].data.outcome}</p>
+      <h3>Quotes and dates</h3>
+      <p>
+        <code>typeset()</code> curls straight quotes and keeps product names on
+        one line. Dates come from data: <code>{education.graduated}</code> reads{' '}
+        <DateText value={education.graduated} />.
+      </p>
+      <ul class="tokens">
+        {typed.map((input) => (
+          <li>
+            <code>{input}</code>
+            <span>{typeset(input)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section id="space" aria-labelledby="space-title" tabindex="-1">
+      <h2 id="space-title">Space</h2>
+      <p>A 4 px base. Only these steps exist in Tailwind, so p-5 is 24 px.</p>
+      <ul class="spacing">
+        {declared('--spacing-').map(({ name, value }) => (
+          <li>
+            <code>{name}</code>
+            <span class="value">{pixels(value)}</span>
+            <span class="bar" style={`width: var(${name})`}></span>
+          </li>
+        ))}
+      </ul>
+      <div class="columns">
+        {lists.map(({ title, tokens }) => (
+          <div>
+            <h3>{title}</h3>
+            <ul class="tokens">
+              {tokens.map(({ name, value }) => (
+                <li>
+                  <code>{name}</code>
+                  <span class="value">{value}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <section id="motion" aria-labelledby="motion-title" tabindex="-1">
+      <h2 id="motion-title">Motion</h2>
+      <p>
+        There’s one light, and it moves at its own speed (
+        <code>src/scripts/light</code>). With reduced motion everything is there
+        from the start and nothing travels. Everything else animates only{' '}
+        <code>transform</code>, <code>opacity</code> and <code>filter</code>,
+        and hover and focus may fade a color within{' '}
+        <code>--duration-quick</code>.
+      </p>
+      <ul class="tokens">
+        {declared('--duration-').map(({ name, value }) => (
+          <li>
+            <code>{name}</code>
+            <span class="value">
+              {value}, or {reduced[name] ?? value} with reduced motion
+            </span>
+          </li>
+        ))}
+        {declared('--ease-').map(({ name, value }) => (
+          <li>
+            <code>{name}</code>
+            <span class="value">{value}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <section id="components" aria-labelledby="components-title" tabindex="-1">
+      <h2 id="components-title">Components</h2>
+      <h3>Links and buttons</h3>
+      <p>
+        The light underlines the one that’s pointed at or has focus. An arrow
+        says that a link leaves the site or downloads a file, or that it leads
+        to the previous or the next page.
+      </p>
+      <div class="piece" style="--ink: var(--color-light-artata)">
+        <p class="how">
+          <a href="#components">How it works</a>
+          <a href="https://github.com/zkralec" target="_blank" rel="noreferrer">
+            GitHub <Arrow direction="up-right" />
+          </a>
+          <button type="button" class="act">
+            Next ticket
+          </button>
+        </p>
+      </div>
+      <h3>Captions of a screenshot</h3>
+      <p>
+        Each is a button that sends the light to one spot in the picture. The
+        current one is in the project’s color.
+      </p>
+      <div class="piece" style="--ink: var(--color-light-cmmc)">
+        <ul class="spots">
+          <li>
+            <button type="button" class="spot" aria-current="true">
+              Why each one is allowed
+            </button>
+          </li>
+          <li>
+            <button type="button" class="spot">
+              An exception for just this computer
+            </button>
+          </li>
+        </ul>
+      </div>
+      <h3>Focus ring</h3>
+      <p>
+        One style everywhere, and only for whoever uses a keyboard: 2 px, 3 px
+        clear of what has focus.
+      </p>
+      <p>
+        <span class="focused">Has focus</span>
+      </p>
+      <h3>Facts, labels and a stack</h3>
+      <p>
+        Labels are for data only, never above a heading. The counts come from
+        the commit dataset.
+      </p>
+      {counted && (
+        <WorkFacts
+          context={counted.entry.data.context}
+          role={counted.entry.data.role}
+          period={{ start: counted.stats!.first, end: counted.stats!.last }}
+          stats={counted.stats}
+          stack={counted.entry.data.stack}
+        />
+      )}
+      <h3>Diagram</h3>
+      <ArchitectureDiagram id="styleguide" {...diagram} />
+      <h3>Long text</h3>
+      <div class="prose">
+        <p>
+          A full story reads from top to bottom in one column.{' '}
+          <strong>Emphasis</strong> is only heavier.
+        </p>
+        <h2>A heading</h2>
+        <ul>
+          <li>The browser owns the scroll.</li>
+          <li>
+            Before calling anything done, run <code>npm run check</code>.
+          </li>
+        </ul>
+      </div>
+    </section>
+  </main>
+</BaseLayout>
+
+<style>
+  .guide {
+    max-width: 78rem;
+    margin-inline: auto;
+    padding: var(--spacing-7) var(--spacing-gutter) var(--spacing-8);
+  }
+  .guide a {
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+  section {
+    margin-top: var(--spacing-8);
+    padding-top: var(--spacing-7);
+    border-top: var(--border-width) solid var(--color-rule);
+  }
+  .lead {
+    margin-block: var(--spacing-5);
+    font-size: var(--text-lead);
+    line-height: var(--leading-lead);
+  }
+  .ways-in {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2) var(--spacing-5);
+  }
+  section > :global(:is(p, ul, dl, figure, div)) {
+    margin-top: var(--spacing-4);
+  }
+  section > h3,
+  .columns h3 {
+    margin-top: var(--spacing-7);
+  }
+  .value {
+    color: var(--color-text-quiet);
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    overflow-wrap: anywhere;
+  }
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+    gap: var(--spacing-5);
+  }
+  .swatches li {
+    display: grid;
+    justify-items: start;
+    gap: var(--spacing-1);
+  }
+  .chip {
+    width: 100%;
+    height: var(--spacing-8);
+    border: var(--border-width) solid var(--color-rule);
+    border-radius: var(--radius-hair);
+  }
+  .wide-table {
+    overflow-x: auto;
+  }
+  table {
+    width: 100%;
+    min-width: 60rem;
+    border-collapse: collapse;
+    font-size: var(--text-small);
+  }
+  :is(th, td) {
+    padding: var(--spacing-2) var(--spacing-4) var(--spacing-2) 0;
+    border-bottom: var(--border-width) solid var(--color-rule);
+    text-align: left;
+  }
+  :is(p, .wide-table) code {
+    white-space: nowrap;
+  }
+  .sample {
+    display: inline-grid;
+    place-content: center;
+    width: var(--spacing-7);
+    height: var(--spacing-6);
+    border: var(--border-width) solid var(--color-rule);
+  }
+  .stroke {
+    border: var(--focus-width) solid currentcolor;
+  }
+  .tokens li,
+  .scale li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--spacing-1) var(--spacing-4);
+    max-width: none;
+    padding-block: var(--spacing-1);
+  }
+  .scale li > :last-child {
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+  }
+  .display {
+    font-family: var(--font-display);
+    font-weight: var(--display-weight);
+    letter-spacing: var(--tracking-display);
+    line-height: var(--leading-title);
+  }
+  .mono {
+    font-family: var(--font-mono);
+  }
+  .spacing li {
+    display: grid;
+    grid-template-columns: 10.5rem 5rem minmax(0, 1fr);
+    align-items: center;
+    gap: var(--spacing-3);
+    max-width: none;
+  }
+  .bar {
+    max-width: 100%;
+    height: var(--spacing-3);
+    background: var(--color-text);
+  }
+  .columns {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    column-gap: var(--spacing-7);
+  }
+  .piece {
+    min-height: 0;
+    padding: 0;
+  }
+  .how {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-2) var(--spacing-6);
+  }
+  .focused {
+    outline: var(--focus-width) solid var(--color-focus-ring);
+    outline-offset: var(--focus-offset);
+  }
+</style>

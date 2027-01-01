@@ -1,0 +1,16 @@
+---
+/** A short text that starts a new line with each sentence, where the page has room for that (light.css). */
+import { sentencesOf } from '../../lib/light';
+
+interface Props {
+  text: string;
+}
+
+const { text } = Astro.props;
+---
+
+{sentencesOf(text).map((each) => (
+  <>
+    <span class="sentence">{each}</span>{' '}
+  </>
+))}

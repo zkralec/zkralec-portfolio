@@ -1,0 +1,55 @@
+---
+/**
+ * A picture that the project made itself. The light builds it in its own colors, and points nothing out. Where
+ * it's clear the page shows.
+ */
+import type { Picture } from '../../lib/content';
+import { nameOf, versionsOf } from '../../lib/shots';
+import Sentences from './Sentences.astro';
+
+interface Props {
+  picture: Picture;
+  /** How wide it is on the page, for the browser to pick a version by. */
+  sizes: string;
+  /** Its name as a piece of the page. The one at the top belongs to the title's piece. */
+  name?: string;
+}
+
+const { picture, sizes, name } = Astro.props;
+const { src, title, alt, caption } = picture;
+const { width, height, widths } = await versionsOf(src);
+const shape = (width / height).toFixed(4);
+const hrefOf = (wide: number) => `/work/shots/${nameOf(src, wide)}.avif`;
+---
+
+<figure
+  class:list={['shot', 'own', { piece: name }]}
+  data-piece={name}
+  style={`--shape: ${shape}; --phone: ${shape}`}
+>
+  <div class="frame">
+    <img
+      src={hrefOf(widths[1])}
+      srcset={widths.map((wide) => `${hrefOf(wide)} ${wide}w`).join(', ')}
+      sizes={sizes}
+      width={width}
+      height={height}
+      alt={alt}
+      loading={name ? 'lazy' : 'eager'}
+      fetchpriority={name ? undefined : 'high'}
+      decoding="async"
+    />
+  </div>
+  <figcaption data-text>
+    {caption && (
+      <p class="line">
+        <Sentences text={caption} />
+      </p>
+    )}
+    <p class="how">
+      <a href={hrefOf(width)}>
+        Open full size <span class="sr-only">({title})</span>
+      </a>
+    </p>
+  </figcaption>
+</figure>

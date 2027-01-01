@@ -1,0 +1,56 @@
+---
+/**
+ * Colors a page's screenshots the way the light does (src/lib/lit.ts), as an SVG filter: `filter: url(#lit)`.
+ * It's for where the canvas doesn't draw: the full story, and the whole page without JavaScript or WebGL 2.
+ */
+import { readTokens } from '../../lib/color';
+import { GRAY, lit } from '../../lib/lit';
+import tokensCss from '../../styles/tokens.css?raw';
+
+interface Props {
+  /** The project's color. */
+  token: string;
+  /** The screenshots are dark already. Light ones get flipped. */
+  dark?: boolean;
+}
+
+const { token, dark = false } = Astro.props;
+const hex = readTokens(tokensCss)[token];
+if (!hex) throw new Error(`tokens.css has no ${token}`);
+const [red, green, blue] = [1, 3, 5].map(
+  (i) => parseInt(hex.slice(i, i + 2), 16) / 255,
+);
+/** A little of both ends goes, as when the contrast of each is stretched by itself. A dark theme is gray. */
+const [LOW, HIGH] = dark ? [0.13, 0.88] : [0.015, 0.985];
+const STEPS = 48;
+const steps = Array.from({ length: STEPS + 1 }, (_, i) =>
+  lit(Math.min(1, Math.max(0, (i / STEPS - LOW) / (HIGH - LOW))), [
+    red,
+    green,
+    blue,
+  ]),
+);
+const table = (channel: 0 | 1 | 2) =>
+  steps.map((color) => +color[channel].toFixed(3)).join(' ');
+/** Every channel becomes how light it is there, or how dark. */
+const gray = dark
+  ? `${GRAY.join(' ')} 0 0`
+  : `${GRAY.map((part) => -part).join(' ')} 0 1`;
+---
+
+<svg
+  class="lit-filter"
+  width="0"
+  height="0"
+  aria-hidden="true"
+  focusable="false"
+>
+  <filter id="lit" color-interpolation-filters="sRGB">
+    <feColorMatrix type="matrix" values={`${gray} ${gray} ${gray} 0 0 0 1 0`} />
+    <feComponentTransfer>
+      <feFuncR type="table" tableValues={table(0)} />
+      <feFuncG type="table" tableValues={table(1)} />
+      <feFuncB type="table" tableValues={table(2)} />
+    </feComponentTransfer>
+  </filter>
+</svg>

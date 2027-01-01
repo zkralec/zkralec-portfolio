@@ -2,7 +2,7 @@
 # only when it changed, so Vercel deploys the new data.
 #
 # GitHub runs scheduled and manually started workflows from the copy of this file on the default
-# branch, so it lives on main as well as on BRANCH, the branch it updates.
+# branch, which is main. That's the live branch too, and the one this updates.
 #
 # Secrets: COMMITS_READ_TOKEN (fine-grained, read-only Contents on the private repos),
 # COMMITS_SALT and COMMITS_PRIVATE_REPOS. build.ts says what each one is.
@@ -21,8 +21,8 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # The branch the dataset is built on and committed to: redesign until launch, then main.
-  BRANCH: redesign
+  # The branch the dataset is built on and committed to.
+  BRANCH: main
 
 jobs:
   build:

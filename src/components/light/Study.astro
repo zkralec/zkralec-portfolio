@@ -1,0 +1,91 @@
+---
+/**
+ * A project's own page in the light's style: a picture with the title, what matters about the project in about
+ * 300 words, and the whole write-up behind "Full story". The words are in src/content/work/<slug>.mdx.
+ *
+ * As on the home page it's all ordinary HTML. The light only writes the title and builds the pictures
+ * (src/scripts/light/study.ts). The one at the top goes in the slot "top", and the others in the middle.
+ */
+import LightLayout from '../../layouts/LightLayout.astro';
+import { getProject } from '../../lib/light';
+import { levelsOf } from '../../lib/shots';
+import LitFilter from './LitFilter.astro';
+import Notes from './Notes.astro';
+import Pager from './Pager.astro';
+import Pause from './Pause.astro';
+import Story from './Story.astro';
+import Words from './Words.astro';
+
+interface Props {
+  slug: string;
+  /** What it's called on the home page, where it has the same color. */
+  piece: 'artata' | 'cmmc' | 'triage' | 'bay';
+  /** What's at the top keeps moving. */
+  moves?: boolean;
+}
+
+const { slug, piece, moves = false } = Astro.props;
+const { entry, previous, next } = await getProject(slug);
+const { title, line, proof, short } = entry.data;
+const { problem, team, built, decision, result } = short;
+/** Those of its links that don't wait for the full story. */
+const links = entry.data.links.flatMap(({ short: label, href }) =>
+  label ? { label, href } : [],
+);
+const token = `--color-light-${piece}`;
+
+const before = [
+  { id: 'problem', heading: 'The problem', text: problem },
+  ...(team ? [{ id: 'team', heading: 'What the team built', text: team }] : []),
+  { id: 'built', heading: team ? 'What I did' : 'What I built', text: built },
+];
+const after = [
+  { id: 'decision', heading: 'One hard decision', text: decision },
+  { id: 'result', heading: 'The result', text: result },
+];
+const middle = Astro.slots.has('default');
+
+const [screen] = short.shots;
+const levels = screen && (await levelsOf(screen.src, screen.crop));
+---
+
+<LightLayout
+  title={`${title} | Zack Kralec`}
+  description={`${line} ${proof}`}
+  away
+  dark
+>
+  {levels && <LitFilter token={token} dark={!levels.light} />}
+  <main
+    id="main-content"
+    class={`light study study-${piece}`}
+    style={`--project: var(${token})`}
+    tabindex="-1"
+  >
+    <article>
+      <header class={`piece top top-${piece}`} data-piece={piece}>
+        <Words
+          id={piece}
+          title={title}
+          line={line}
+          proof={proof}
+          links={links}
+          own
+        />
+        <slot name="top" />
+      </header>
+      {middle ? (
+        <>
+          <Notes name="why" notes={before} />
+          <slot />
+          <Notes name="how" notes={after} />
+        </>
+      ) : (
+        <Notes name="notes" notes={[...before, ...after]} />
+      )}
+      <Story entry={entry} />
+    </article>
+    <Pager previous={previous} next={next} />
+    {moves && <Pause />}
+  </main>
+</LightLayout>

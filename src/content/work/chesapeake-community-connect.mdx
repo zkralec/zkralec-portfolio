@@ -1,0 +1,115 @@
+---
+order: 4
+title: Chesapeake Community Connect
+context: Capstone, St. Mary's College of Maryland
+outcome: On a capstone team building a moderated story map of the Chesapeake Bay, I led QA and built the automation that checks the site’s critical pages with one command.
+line: A story map of the Bay. I led QA and automated its tests.
+proof: Capstone team project. Tested with Python, pytest and Selenium.
+short:
+  problem: Every semester a new class takes over this site and keeps building it for a client at the college. With that many students changing the code each week, nobody could tell quickly whether a change had broken something.
+  team: A map where people around the Chesapeake Bay share environmental stories, with photos and video, each pinned to a place. A new post stays hidden until an administrator approves it, unless its author is trusted. The site is the work of several classes of students, and I was on the team that tested it.
+  built: I was QA lead for two semesters. In the first, I tested the admin pages by hand and wrote browser tests for them with Selenium. In the second, I built one command that sets everything up, starts the site and tells you whether its important pages still work. I also wrote the rules for a good test, and a guide that walks a classmate through adding one.
+  decision: My first tests drove a real browser, which was hard to set up and write for classmates with less coding experience. So I switched to small checks that ask the site for a page and look at the answer. They miss what only a browser sees, such as a map that doesn’t load. But classmates could write them, and they did.
+  result: The QA team tested the site with that one command, and classmates added tests of their own. I built it for the developers too, but I don’t know whether they used it. The tests still have to be started by hand, so next I’d run them on every change. The site itself is no longer online.
+role: QA lead, on a student team
+repos:
+  - drsimonread/ChesapeakeCommunityConnect-Old
+stack:
+  - Python
+  - Django
+  - SQLite
+  - Google Maps
+  - pytest
+  - Selenium
+  - Bash
+links:
+  - label: Repository on GitHub (archived)
+    href: https://github.com/drsimonread/ChesapeakeCommunityConnect-Old
+  - label: The team’s current repository
+    href: https://github.com/drsimonread/ChesapeakeCommunityConnect
+  - label: My pull requests
+    href: https://github.com/drsimonread/ChesapeakeCommunityConnect-Old/pulls?q=is%3Apr+author%3Azkralec
+linksNote: The deployed site is no longer online. My work is in the archived repository, and the runner and smoke tests carried over to the current one.
+architecture:
+  caption: The team’s Django site and the part I built. Pages go to the Django apps for the map, accounts and moderation, which keep posts in SQLite and call Google to geocode addresses and verify sign-ins. The QA runner starts the site and checks its routes over HTTP.
+  nodes:
+    - id: pages
+      label: Web pages
+      note: Django templates, Bulma, jQuery
+      at: [0, 0]
+      narrow: [0, 0]
+    - id: django
+      label: Django apps
+      note: Map, accounts, moderation
+      at: [1, 0]
+      narrow: [0, 1]
+    - id: db
+      label: SQLite
+      note: Posts, tags and members
+      at: [2, 0]
+      narrow: [1, 1]
+    - id: google
+      label: Google APIs
+      note: Maps, geocoding, sign-in
+      external: true
+      at: [2, 1]
+      narrow: [1, 0]
+    - id: qa
+      label: QA runner
+      note: Starts the site, tests each route
+      mine: true
+      at: [1, 1]
+      narrow: [0, 2]
+  edges:
+    - { from: pages, to: django }
+    - { from: django, to: pages }
+    - { from: django, to: db }
+    - { from: django, to: google, route: hvh }
+    - { from: qa, to: django }
+---
+
+## Problem and constraints
+
+Chesapeake Community Connect is a map where people around the Chesapeake Bay share environmental stories as posts pinned to places, with photos and video. It’s a capstone that outlives its students: each semester’s class inherits the code from the last and keeps building it for a client at the college. The class splits into a development team and a QA team.
+
+The requirements set the frame: posts wait for an administrator’s approval before they’re published, the site has to work in Chrome on desktop and mobile, and it’s delivered by demonstration. The stack was inherited too, a Django app with server-rendered pages.
+
+The problem QA had was simple to state. With a class of students changing the code every week, nobody could tell quickly whether a change had broken the site. The goal I wrote for the QA group was that the development team could “run a single command and quickly determine whether critical website functionality still works.”
+
+## My role
+
+I was the QA Lead for two semesters, selected each time by the class lead. In the first, I ran and logged manual test cases for the admin pages and wrote a Selenium suite, with page objects, for the Django admin: searching, filtering and editing users, and handling upload requests. In the second, I built the QA team’s automation: the one-command runner, a shared base URL for every test, the standards for writing a smoke test, and the README that walks a classmate through adding one. I also wrote the smoke-test issues for other QA members, and cleaned up what kept tripping fresh installs: the local SQLite database was in Git, environment files weren’t ignored and two dependencies were missing.
+
+The rest of the site is the team’s work, across several cohorts. The diagram marks the part that’s mine.
+
+## Architecture
+
+The site is a Django project with three apps: the map and its posts, accounts with Google sign-in, and moderation for administrators. Pages are server-rendered templates with Bulma and jQuery, and the map is Google Maps. Posts, tags and members live in SQLite.
+
+<ArchitectureDiagram id={props.slug} {...props.data.architecture} />
+
+The QA runner sits outside the app and talks to it the way a browser would. It creates its own virtual environment, installs the app’s dependencies and its own, runs the migrations, starts the development server and waits until it answers. Then it runs the smoke tests with pytest. A shell trap stops the server whether the tests pass or fail, so a failed run never leaves a server holding the port.
+
+## Key decisions and tradeoffs
+
+**One command, no setup knowledge.** A classmate shouldn’t need to know how to set up Django to find out whether they broke it, so the runner does every step itself. It reinstalls the dependencies on every run, which is slower than reusing an environment, but a result never depends on what happens to be installed on one laptop.
+
+**Smoke tests over HTTP, not a browser.** My first suite used Selenium, which drives a real browser. It was hard to set up and write for classmates with less coding experience, so the smoke tests request a route with `requests` and check the response instead. The standards keep them fast and readable: one route or one small behavior per test, a five-second timeout, no `time.sleep()` and no checks on styling. The tradeoff is that they can’t see what only a browser sees, such as a map that fails to load in the page.
+
+**QA stays out of the application code.** The rule I set for the group was that QA work stays in its own folder and branches, and a broken page becomes an issue for the development team, not a quiet fix in a test pull request. Reviews stay simple, and each team owns its code. I made one exception. My runner was deleting the local SQLite database to get a clean start, which could wipe a developer’s own data. Giving QA a separate database took one line in the app’s settings, and the same pull request repaired migrations and startup errors in the app. That fix reached the development branch, but the current repository still has an earlier runner that shares the local database.
+
+**Publish only after moderation.** This one is the team’s, from the client’s requirements: a new post stays pending until an administrator approves it, unless its author is trusted. It slows publishing, but nothing reaches the public map unseen.
+
+## Results
+
+- The QA team used the runner to test the site, and classmates wrote smoke tests on top of it. I built it for developers to run before merging too, but I don’t know that they did.
+- My manual test runs covered the admin pages, and my Selenium suite covered user management and upload requests in the Django admin.
+- Not measured: test coverage, or how often a smoke test caught a break. The tests don’t run in CI.
+
+## What’s next
+
+What I’d do next, from where the project stands:
+
+- Run the smoke tests on every pull request in CI, so nobody has to remember to.
+- Cover the routes that still have no smoke test.
+- Add a few browser checks for what HTTP can’t see, starting with the map loading.

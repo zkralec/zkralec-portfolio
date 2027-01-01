@@ -1,0 +1,36 @@
+---
+/** Where a case study leads: its links, and a note about them, or only the note when there are none. */
+import type { Work } from '../../lib/content';
+import Arrow from '../ui/Arrow.astro';
+
+type Props = Pick<Work['data'], 'links' | 'linksNote'>;
+
+const { links, linksNote } = Astro.props;
+---
+
+<h2 id="links">Links</h2>
+{links.length > 0 && (
+  <ul>
+    {links.map((link) => {
+      const external = link.href.startsWith('https:');
+      return (
+        <li>
+          <a
+            href={link.href}
+            target={external ? '_blank' : undefined}
+            rel={external ? 'noreferrer' : undefined}
+          >
+            {link.label}
+            {external && (
+              <>
+                {' '}
+                <Arrow direction="up-right" />
+              </>
+            )}
+          </a>
+        </li>
+      );
+    })}
+  </ul>
+)}
+{linksNote && <p>{linksNote}</p>}

@@ -1,0 +1,117 @@
+/* What pages share besides the light's own styles (light.css): the skip link, and the parts of a full story.
+   Each one is on /styleguide. */
+
+@layer components {
+  .skip-link {
+    position: fixed;
+    top: var(--spacing-3);
+    left: var(--spacing-3);
+    z-index: var(--layer-skip-link);
+    padding: var(--spacing-2) var(--spacing-4);
+    border-radius: var(--radius-control);
+    background: var(--color-action);
+    color: var(--color-on-action);
+    font-weight: 500;
+    transform: translateY(-200%);
+  }
+  .skip-link:focus {
+    transform: none;
+  }
+
+  /* Label: small mono capitals for data only — a designation, a count, a date, a status.
+     Never an eyebrow above a heading and never a section number. */
+  .label {
+    font-family: var(--font-mono);
+    font-size: var(--text-label);
+    font-weight: 400;
+    line-height: var(--leading-label);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-quiet);
+  }
+
+  /* Arrows are inline SVG (Arrow.astro): no font in the system has → ↗ ↘. */
+  .arrow {
+    display: inline-block;
+    flex: none;
+    width: 0.875em;
+    height: 0.875em;
+    vertical-align: -0.075em;
+  }
+
+  /* Facts: short labelled values, such as a project's role, dates and counts. */
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(var(--container-fact), 1fr)
+    );
+    gap: var(--spacing-4) var(--spacing-5);
+  }
+  .facts dd {
+    margin-top: var(--spacing-1);
+    font-variant-numeric: tabular-nums;
+  }
+  /* A wrapping set of short items, such as a project's stack. No separators, so nothing dangles at the end of
+     a line. */
+  .tag-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--spacing-1) var(--spacing-5);
+  }
+  .tag-list > li {
+    max-width: none;
+  }
+
+  /* Long-form text: a full story's MDX. Text keeps to the measure; a figure takes the column's full width. */
+  .prose > :not(figure) {
+    max-width: var(--container-measure);
+  }
+  .prose > * + * {
+    margin-top: 1em;
+  }
+  .prose > figure {
+    margin-block: var(--spacing-7);
+  }
+  .prose :where(h2, h3) {
+    font-family: var(--font-body);
+    font-weight: 600;
+    letter-spacing: var(--tracking-heading);
+  }
+  .prose h2 {
+    margin-top: 2.25em;
+    font-size: var(--text-h3);
+    line-height: var(--leading-heading);
+  }
+  .prose h3 {
+    margin-top: 1.75em;
+    font-size: var(--text-body);
+  }
+  .prose :where(h2, h3) + * {
+    margin-top: 0.5em;
+  }
+  .prose strong {
+    font-weight: 600;
+  }
+  .prose :where(ul, ol) {
+    padding-left: 1.25em;
+  }
+  .prose ul {
+    list-style: disc;
+  }
+  .prose ol {
+    list-style: decimal;
+  }
+  .prose li + li {
+    margin-top: 0.35em;
+  }
+  .prose li::marker {
+    color: var(--color-text-quiet);
+  }
+  .prose figcaption {
+    margin-top: var(--spacing-3);
+    color: var(--color-text-quiet);
+    font-size: var(--text-small);
+  }
+}

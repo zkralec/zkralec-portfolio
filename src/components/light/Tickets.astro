@@ -1,0 +1,62 @@
+---
+/**
+ * Ticket Triage's tickets and what comes of each, all in one place on the page with one showing at a time
+ * (src/scripts/light/triage). The first one's opening words are a button that swaps them. Without JavaScript
+ * the first ticket shows, and its words are only words.
+ */
+import { tickets } from '../../lib/tickets';
+---
+
+<div class="scenes" data-tickets>
+  {tickets.map((ways, i) =>
+    ways.map(({ who, says, decided, team, asks }, k) => (
+      <div class="scene" data-scene={i} data-on={i + k === 0 || undefined}>
+        <div class="case">
+          <div class="said">
+            {says.map((each, n) => {
+              const Tag = n === decided ? 'mark' : 'span';
+              return (
+                <p class:list={[{ decided: n === decided }]} data-says>
+                  <Tag>
+                    {n === 0 && who && (
+                      <>
+                        <button type="button" class="act who" data-who disabled>
+                          {who}
+                          <svg
+                            class="swap"
+                            viewBox="0 0 20 20"
+                            aria-hidden="true"
+                          >
+                            <path d="M3 9.5A7 7 0 0 1 15.6 5.8M16.2 2.2V6.3H12.1M17 10.5A7 7 0 0 1 4.4 14.2M3.8 17.8V13.7H7.9" />
+                          </svg>
+                        </button>{' '}
+                      </>
+                    )}
+                    {each}
+                  </Tag>
+                </p>
+              );
+            })}
+          </div>
+          {asks && (
+            <p class="asks" data-asks>
+              {asks}
+            </p>
+          )}
+        </div>
+        {team && (
+          <p class="team" data-team>
+            <span class="sr-only">That goes to </span>
+            {team}
+          </p>
+        )}
+      </div>
+    )),
+  )}
+</div>
+<p class="more" data-next-line hidden>
+  <button type="button" class="act" data-next>
+    Next ticket
+  </button>
+</p>
+<p class="sr-only" role="status" data-heard></p>

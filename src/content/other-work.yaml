@@ -1,0 +1,33 @@
+# What the home page shows that has no page of its own: Sprint Start Pro, and the titles under "More work", in this
+# order. One with a link leads there.
+
+- id: sprint-start-pro
+  order: 1
+  title: Sprint Start Pro
+  line: Hold, wait for the flash, let go.
+  proof: Built with Swift. On the App Store.
+  link:
+    label: App Store
+    href: https://apps.apple.com/us/app/sprint-start-pro/id6760863199
+
+- id: knowledge-base-review-automation
+  order: 2
+  title: Knowledge Base Review Automation
+
+- id: infrastructure-endpoint-automation
+  order: 3
+  title: Infrastructure & Endpoint Automation
+
+- id: personal-dot
+  order: 4
+  title: Personal Dot
+  link:
+    label: GitHub
+    href: https://github.com/zkralec/personal-dot
+
+- id: ai-interview-simulator
+  order: 5
+  title: AI Interview Simulator
+  link:
+    label: GitHub
+    href: https://github.com/zkralec/ai-interview-simulator

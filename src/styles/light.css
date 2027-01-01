@@ -1,0 +1,1197 @@
+/* The pages: the canvas the light draws on, and the text it draws. */
+.light-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100lvh;
+  pointer-events: none;
+  display: none;
+}
+.lit .light-canvas {
+  display: block;
+}
+
+.menu {
+  --ink: var(--color-light-name);
+  position: absolute;
+  z-index: var(--layer-menu);
+  top: var(--spacing-3);
+  right: var(--spacing-gutter);
+}
+.menu ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  column-gap: var(--spacing-5);
+}
+.menu a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  min-height: var(--target-min);
+  color: var(--ink);
+  font-size: var(--text-control);
+  text-decoration: none;
+  transition: color var(--duration-quick) var(--ease-standard);
+}
+.menu a:hover {
+  color: color-mix(in srgb, white 55%, var(--ink));
+}
+html:not(.lit) .menu a:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+/*
+ * The light builds the name first. Tabbing to the menu skips the wait, and so does a slow connection, on which the name
+ * doesn't wait for the light either.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .lit:not(.early, .came-late) .menu {
+    animation: menu-in var(--duration-slow) 1.9s backwards;
+  }
+  .lit:not(.early, .came-late) .menu:focus-within {
+    animation-delay: -1s;
+  }
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* On a project's own page it's there from the start. Its first link leads home, on a phone in a line of its own. */
+.lit:not(.early, .came-late) .menu.away {
+  animation: none;
+}
+@media (max-width: 31.99rem) {
+  .menu.away {
+    left: var(--spacing-gutter);
+  }
+  /* The others share a line, whatever happens: a third one would be over the title. Linux draws letters wider. */
+  .menu.away ul {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    justify-content: start;
+    column-gap: clamp(var(--spacing-2), 30vw - 5.6rem, var(--spacing-5));
+  }
+  .menu.away li:first-child {
+    grid-column: 1 / -1;
+  }
+  .menu.away a {
+    font-size: clamp(var(--text-small), 4.27vw, var(--text-control));
+  }
+}
+
+.light {
+  /* On a phone held sideways: the words' column and what's beside it. */
+  --beside: minmax(0, 5fr) minmax(0, 8fr);
+  position: relative;
+}
+/* What a finger plays with. It still scrolls the page, two zoom in, and then one moves it sideways too. */
+:is(.lily, .track, .reach) {
+  touch-action: pan-y pinch-zoom;
+}
+[data-zoomed] :is(.lily, .track, .reach) {
+  touch-action: auto;
+}
+.piece {
+  --ink: var(--color-light-name);
+  position: relative;
+  box-sizing: border-box;
+  min-height: 100svh;
+  padding: var(--spacing-gutter);
+  color: var(--ink);
+}
+.piece :is(h1, h2, h3, p, a) {
+  color: inherit;
+}
+.piece a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  min-height: var(--target-min);
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+}
+/*
+ * What someone tabs to isn't right at the edge of the screen, and nor is its ring. If its piece fits on there, the
+ * script brings in all of that (links.ts).
+ */
+.piece :is(a, button, summary) {
+  scroll-margin-block: var(--spacing-3);
+}
+/* The color the light leaves on it, so the sentence stands out without the canvas too. */
+.piece mark {
+  color: color-mix(in srgb, white 62%, var(--ink));
+  background: none;
+}
+/*
+ * What the canvas draws. On a project's own page that's only its title. While a slow connection keeps the light
+ * waiting the words show, but not what goes with a picture (LightLayout.astro).
+ */
+.lit
+  .piece
+  :is(h1, h2, h3, p, li, mark, a, output):not(
+    .study *,
+    .early [data-ink],
+    .early [data-ink] *
+  ),
+.lit:not(.early) .study h1 {
+  color: transparent;
+  text-decoration: none;
+}
+.piece h2 {
+  font-size: var(--text-light-title);
+}
+.line {
+  max-width: 21em;
+  margin-top: var(--spacing-4);
+  font-size: var(--text-light-line);
+  line-height: var(--leading-line);
+  text-wrap: balance;
+}
+/* One plain line of proof, under the sentence it backs up. */
+.proof {
+  max-width: 27em;
+  margin-top: var(--spacing-4);
+  font-size: var(--text-body);
+  line-height: var(--leading-light);
+  text-wrap: balance;
+}
+/* A button that looks like a link, and that the light underlines like one. */
+.act {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+.lit .piece .act:not(.study *) {
+  color: transparent;
+  text-decoration: none;
+}
+/* There the light takes the place of a link's own line, which is where and as thick as it'd draw one (ink.ts). */
+.study .piece :is(a, .act) {
+  --thick: clamp(1px, 1em / 18, 2px);
+  text-decoration-thickness: var(--thick);
+  text-decoration-skip-ink: none;
+  text-underline-offset: calc(0.14em - var(--thick) / 2);
+}
+.lit .study [data-lit] {
+  text-decoration-color: transparent;
+}
+.how,
+.more {
+  max-width: none;
+  margin-top: var(--spacing-2);
+  font-size: var(--text-light-note);
+}
+.how:has(a + a) {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--spacing-5);
+}
+/* At the very end of a page: it stops what keeps moving. */
+.pause {
+  position: absolute;
+  bottom: var(--spacing-2);
+  left: var(--spacing-gutter);
+  min-height: var(--target-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-light-quiet);
+  font: inherit;
+  font-size: var(--text-small);
+  cursor: pointer;
+  transition: color var(--duration-quick) var(--ease-standard);
+}
+.pause:hover {
+  color: var(--color-light-name);
+}
+
+.piece-name {
+  display: grid;
+  align-content: center;
+  padding-bottom: 14svh;
+}
+.piece-name h1 {
+  font-size: 29vw;
+  line-height: 0.84;
+  letter-spacing: -0.02em;
+}
+.piece-name h1 span {
+  display: block;
+}
+.piece-name .line {
+  margin-top: var(--spacing-6);
+}
+
+.piece-artata {
+  --ink: var(--color-light-artata);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.lily {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0 calc(-1 * var(--spacing-gutter));
+}
+/* Its picture never decides how tall the piece is. */
+.lily .still {
+  position: absolute;
+  inset: 0;
+  object-position: center;
+}
+
+.piece-triage {
+  --ink: var(--color-light-triage);
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: var(--spacing-5);
+}
+/* Tickets share one place, one at a time, and the tallest decides how tall that is. */
+.scenes {
+  --says: 1.0625rem;
+  /* The longest opening words fit on one line of the narrowest phone. */
+  --decided: min(1.625rem, 6.45vw);
+  --team: 15.4vw;
+  display: grid;
+}
+.scene {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: var(--spacing-5);
+  visibility: hidden;
+}
+.scene[data-on] {
+  visibility: visible;
+}
+.case {
+  display: grid;
+  align-content: center;
+  gap: var(--spacing-3);
+}
+.said {
+  display: grid;
+  gap: calc(1.5 * var(--says));
+}
+.said p {
+  max-width: none;
+  font-size: var(--says);
+  line-height: 1.4;
+}
+/*
+ * As the page has it, the sentence that decided it is large. As the ticket comes in (data-list) none is, and
+ * while its opening words are new the first one is (data-large). Those two are only ever on the canvas.
+ */
+.scene:not([data-list]) .decided,
+.scene[data-large] .said p:first-child {
+  font-size: var(--decided);
+  line-height: 1.24;
+  text-wrap: balance;
+}
+.scene:is([data-list], [data-large]) .asks {
+  display: none;
+}
+/* The room a team's name takes, so the sentence is where the others have it. */
+.scene[data-large]:not(:has(.team))::after {
+  content: 'A\A A';
+  font: var(--display-weight) var(--team) / 0.98 var(--font-display);
+  white-space: pre;
+}
+.asks {
+  max-width: none;
+  margin-top: var(--spacing-3);
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: 1.875rem;
+  line-height: 1.06;
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
+}
+/* The opening words that can be swapped. They have a line to themselves where they're large. */
+.who {
+  position: relative;
+  gap: 0.36em;
+  min-height: 0;
+}
+.who::after {
+  content: '';
+  position: absolute;
+  inset: calc(50% - var(--target-min) / 2) -0.5rem;
+}
+.scene:not([data-list]) .decided .who,
+.scene[data-large] .who {
+  display: flex;
+  width: fit-content;
+}
+.swap {
+  width: max(0.62em, 0.8125rem);
+  height: max(0.62em, 0.8125rem);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+.lit .swap {
+  stroke: transparent;
+}
+/* Without the script they're only words. */
+.who:disabled {
+  display: inline;
+  color: inherit;
+  text-decoration: none;
+  cursor: inherit;
+}
+.who:disabled .swap {
+  display: none;
+}
+.team {
+  max-width: none;
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: var(--team);
+  line-height: 0.98;
+  letter-spacing: var(--tracking-display);
+}
+
+.piece-sprint {
+  --ink: var(--color-light-sprint);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.piece-sprint .words {
+  padding-top: 6svh;
+}
+/* Above the test, which takes up the whole screen. */
+.piece-sprint .how a {
+  position: relative;
+  z-index: 1;
+}
+.track {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  border: 0;
+  background: none;
+}
+.track:focus-visible {
+  outline-offset: calc(-1 * var(--spacing-3));
+}
+.time {
+  position: absolute;
+  inset: 24svh 0 0;
+  display: grid;
+  place-content: center;
+  pointer-events: none;
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: 28.5vw;
+  line-height: 1;
+  white-space: nowrap;
+}
+.time[data-false] {
+  font-size: 14vw;
+}
+
+.piece-cmmc {
+  --ink: var(--color-light-cmmc);
+  display: grid;
+  align-content: center;
+  gap: var(--spacing-7);
+}
+/* What the words leave of a phone's screen. */
+.tower {
+  position: relative;
+  height: min(54svh, 100svh - 24rem);
+  min-height: 19rem;
+}
+/* A picture of a drawing, for when there's no canvas. */
+.still {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: left bottom;
+}
+.lit .still {
+  display: none;
+}
+/* A button over a whole drawing. The script gives it its place. */
+.reach {
+  position: absolute;
+  border: 0;
+  background: none;
+}
+
+.piece-bay {
+  --ink: var(--color-light-bay);
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: var(--spacing-6);
+}
+.bay {
+  width: 100%;
+  /* What the words leave of a small phone's screen. */
+  height: min(58svh, 100svh - 21rem);
+  min-height: 16rem;
+}
+.lit .bay {
+  visibility: hidden;
+}
+.check {
+  fill: none;
+  stroke: color-mix(in srgb, currentcolor 40%, white);
+  stroke-width: 6;
+}
+
+.plain {
+  min-height: 0;
+  padding-block: 14svh;
+}
+.plain h2 {
+  font-size: var(--text-h2);
+}
+.rows {
+  --word: clamp(1.0625rem, 0.3rem + 1.33vw, 1.5rem);
+  margin-top: var(--spacing-6);
+  font-size: var(--word);
+  line-height: 1.4;
+}
+.rows li {
+  display: flex;
+  align-items: center;
+  min-height: var(--spacing-7);
+  max-width: none;
+}
+.rows h3 {
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: normal;
+}
+.rows p {
+  max-width: none;
+}
+.jobs li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: var(--spacing-4);
+  align-items: start;
+  margin-top: var(--spacing-5);
+  min-height: 0;
+}
+.jobs p {
+  grid-column: 1 / -1;
+}
+.jobs .years {
+  grid-area: 1 / 2;
+}
+/* What comes under the jobs is quieter than they are. */
+.quiet {
+  --ink: var(--color-light-quiet);
+  margin-top: var(--spacing-7);
+  color: var(--ink);
+  font-size: var(--text-body);
+}
+.quiet h3 {
+  font-weight: 500;
+}
+/* A place that older links lead to (index.astro). */
+.alias {
+  position: absolute;
+  top: 0;
+}
+.contact {
+  display: grid;
+  align-content: center;
+  min-height: 100svh;
+}
+.email {
+  max-width: none;
+  margin-top: var(--spacing-6);
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: clamp(1.75rem, 8.4vw, 5.5rem);
+  line-height: 1.2;
+  letter-spacing: var(--tracking-display);
+}
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-2) var(--spacing-6);
+  margin-top: var(--spacing-6);
+  font-size: var(--text-lead);
+}
+
+/* ------------------------------------------------------------------------------- A project's own page */
+.study {
+  /* The picture at its top and the words beside that are columns all the way down. */
+  --side: clamp(16rem, 31vw, 32rem);
+  --between: clamp(3rem, 6.6vw, 8rem);
+  /* The room around the picture of the tower can be more than a narrow page has. */
+  overflow-x: clip;
+}
+.study .piece {
+  --ink: var(--project);
+  min-height: 0;
+  padding-block: clamp(3.5rem, 9svh, 6.5rem);
+}
+.study .piece h1 {
+  font-size: var(--text-light-title);
+}
+.study .piece h2 {
+  font-size: var(--text-h2);
+}
+/* The picture comes first, but where that's a screenshot. None of it is under the menu. */
+.study .top {
+  --menu: calc(var(--spacing-3) + var(--target-min) + var(--spacing-3));
+  display: grid;
+  align-content: center;
+  gap: var(--spacing-7);
+  min-height: 100svh;
+  padding-block: var(--menu) var(--spacing-gutter);
+}
+@media (max-width: 31.99rem) {
+  .study .top {
+    --menu: calc(var(--spacing-3) + 2 * var(--target-min) + var(--spacing-4));
+  }
+  .study .top-cmmc {
+    --menu: calc(var(--spacing-3) + 2 * var(--target-min));
+  }
+}
+@media (min-width: 48rem),
+  (min-width: 35rem) and (max-height: 30rem) and (min-aspect-ratio: 5 / 4) {
+  .study .top-cmmc {
+    padding-top: var(--spacing-gutter);
+  }
+}
+.top .words {
+  position: relative;
+  order: 1;
+}
+.top-triage .words {
+  order: 0;
+}
+/*
+ * The tower's room is no larger there than it is: a floor is a whole number of the light's rows high, all of it is 17.7
+ * floors high, and it's just wide enough for windows as far apart as the floors, or 1.32 times as far on a phone
+ * (cmmc/tower.ts). The picture of it has some more around that, for the light (scripts/light/still.ts).
+ */
+.top-cmmc {
+  --row: 2.5px;
+  /* No wider than the page either, with room for the light beside it. */
+  --high: min(54svh, 100svh - 26rem, (100vw - 4rem) * 1.45);
+  --wide: 12.21;
+}
+.top .tower {
+  --floor: calc(max(19rem, var(--high)) / 17.7);
+  --floor: round(down, max(19rem, var(--high)) / 17.7, var(--row));
+  width: calc(var(--floor) * var(--wide));
+  height: calc(var(--floor) * 17.7 + 0.5px);
+  min-height: 0;
+}
+.top .still {
+  position: absolute;
+  left: calc(var(--floor) * -0.4);
+  bottom: calc(var(--floor) * -0.4);
+  width: calc(var(--floor) * (var(--wide) + 3.6));
+  max-width: none;
+  height: auto;
+}
+.top .bay {
+  height: max(18rem, min(54svh, 100svh - 27rem));
+}
+/* All of the plant's words are together, with the link to it at their end. */
+.top-artata .shot {
+  display: contents;
+}
+.top-artata .words {
+  margin-bottom: calc(-1 * var(--spacing-6));
+}
+.top-artata figcaption {
+  order: 2;
+}
+
+.notes {
+  display: grid;
+  gap: var(--spacing-8);
+}
+.note {
+  display: grid;
+  gap: var(--spacing-4);
+}
+.study .line .sentence {
+  display: inline-block;
+}
+.note p {
+  --ink: var(--color-light-name);
+  color: var(--ink);
+  font-size: var(--text-light-note);
+  line-height: var(--leading-light);
+}
+
+/* A picture goes from edge to edge of a phone, so what's in it is as large as it gets. */
+.shot {
+  display: grid;
+  gap: var(--spacing-5);
+}
+.frame {
+  position: relative;
+  width: calc(100% + 2 * var(--spacing-gutter));
+  max-width: 40rem;
+  margin-inline: calc(-1 * var(--spacing-gutter));
+}
+.frame img {
+  width: 100%;
+}
+.lit .frame:not([data-missing]) img {
+  opacity: 0;
+}
+/* What a caption is about. The light draws a line around one of them, and without the canvas they all have one. */
+.mark {
+  position: absolute;
+  inset: var(--small);
+  cursor: pointer;
+}
+html:not(.lit) .mark {
+  outline: 1.5px solid var(--ink);
+  outline-offset: var(--spacing-2);
+}
+/* The captions. The light is at the one that's lit. */
+.spots {
+  display: grid;
+  font-size: var(--text-body);
+  line-height: var(--leading-lead);
+}
+.spot {
+  display: block;
+  width: 100%;
+  min-height: var(--target-min);
+  padding: var(--spacing-2) 0 var(--spacing-2) var(--spacing-4);
+  border: 0 solid var(--color-light-rule);
+  border-left-width: 2px;
+  background: none;
+  color: var(--color-light-name);
+  font: inherit;
+  text-align: left;
+  text-wrap: balance;
+  cursor: pointer;
+  transition:
+    color var(--duration-quick) var(--ease-standard),
+    border-color var(--duration-quick) var(--ease-standard);
+}
+/* The others have a line under them, like everything else here that does something. */
+.spot:not([aria-current], :disabled) {
+  text-decoration: underline;
+  text-decoration-color: var(--color-light-quiet);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.3em;
+}
+.spot:hover {
+  border-color: var(--color-light-quiet);
+}
+.spot[aria-current] {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+/* Without the script they're only text. */
+.spot:disabled {
+  color: var(--color-light-name);
+  cursor: inherit;
+}
+/* What else there is to know about a screenshot isn't one of them. */
+.shot .proof {
+  --ink: var(--color-light-quiet);
+  color: var(--ink);
+}
+/* Without the canvas they're the same color, with the same rows. */
+.lit-filter {
+  position: absolute;
+}
+html:not(.lit) .frame[data-shot] img,
+.told .work-shot-link img {
+  filter: url('#lit');
+}
+html:not(.lit) .frame::after,
+.told .work-shot-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    color-mix(in srgb, var(--color-light-void) 35%, transparent) 0 1px,
+    transparent 1px 3px
+  );
+  pointer-events: none;
+}
+.shot figcaption {
+  max-width: none;
+}
+
+.story {
+  --ink: var(--project);
+}
+.study .story summary {
+  gap: 0.4em;
+  width: fit-content;
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: var(--text-h2);
+  line-height: var(--leading-heading);
+  letter-spacing: var(--tracking-display);
+  list-style: none;
+}
+.story summary::-webkit-details-marker {
+  display: none;
+}
+.opens {
+  width: 0.5em;
+  height: 0.5em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.story details[open] .closed,
+.story details:not([open]) .open {
+  display: none;
+}
+/* The long version is quiet: the page's plain text, with the headings in the project's color. */
+.told {
+  margin-top: var(--spacing-7);
+  color: var(--color-text);
+}
+.told a {
+  color: inherit;
+}
+.study .told h2 {
+  margin-top: var(--spacing-8);
+  color: var(--project);
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: var(--text-h3);
+  letter-spacing: var(--tracking-display);
+}
+.told .outcome {
+  max-width: var(--container-measure);
+  font-size: var(--text-lead);
+  line-height: var(--leading-lead);
+}
+.told .facts {
+  margin-top: var(--spacing-6);
+}
+.told .work-shot-link {
+  position: relative;
+}
+@media (max-width: 47.99rem) {
+  /* The light goes along the edge. */
+  .told {
+    padding-right: var(--spacing-3);
+  }
+}
+
+.pager ul {
+  display: grid;
+  gap: var(--spacing-5);
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  /* A name or two fits on one line. */
+  font-size: var(--text-light-next);
+  line-height: var(--leading-heading);
+  letter-spacing: var(--tracking-display);
+}
+/* High enough that the light comes down to it at the end of the page. */
+.study .pager {
+  --ink: var(--color-light-name);
+  display: grid;
+  align-content: center;
+  min-height: 46svh;
+}
+.pager li:last-child {
+  justify-self: end;
+  text-align: right;
+}
+.pager .arrow {
+  width: 0.6em;
+  height: 0.6em;
+}
+/* The arrow comes after the words in the HTML, as the light draws it after them. */
+.pager .to-previous {
+  flex-direction: row-reverse;
+}
+
+/* As in cmmc/night.ts. */
+@media (min-width: 48rem) and (min-height: 30rem) {
+  .top-cmmc {
+    --row: 3px;
+  }
+}
+/* There's as little room under a drawing on a phone held sideways as there is on a wide screen, and as much beside it. */
+@media (min-width: 48rem),
+  (min-width: 35rem) and (max-height: 30rem) and (min-aspect-ratio: 5 / 4) {
+  .piece-name h1 {
+    font-size: 16.3vw;
+    white-space: nowrap;
+  }
+  .piece-name h1 span {
+    display: inline;
+  }
+  .piece-artata .words {
+    position: relative;
+    padding-bottom: 6svh;
+  }
+  .piece-artata .words .line {
+    max-width: 21rem;
+  }
+  .proof {
+    max-width: 30em;
+  }
+  .proof .sentence {
+    display: inline-block;
+  }
+  .lily {
+    position: absolute;
+    inset: 0 0 0 30%;
+    margin: 0;
+  }
+  .scenes {
+    --says: clamp(1.125rem, 1.5vw, 1.625rem);
+    --decided: clamp(1.875rem, 2.95vw, 3.25rem);
+    --team: clamp(3rem, 6vw, 6.5rem);
+    grid-area: 2 / 1 / 4;
+  }
+  .case {
+    gap: var(--spacing-4);
+  }
+  .said {
+    gap: calc(1.6 * var(--says));
+  }
+  .said p,
+  .case > .asks {
+    width: min(100%, calc(20.5 * var(--decided)));
+    margin-inline: auto;
+  }
+  .asks {
+    margin-top: var(--spacing-5);
+    font-size: clamp(2.5rem, 3.9vw, 4.25rem);
+  }
+  .scene[data-large]:not(:has(.team))::after {
+    content: 'A';
+  }
+  /* Across from the team's name. */
+  .more {
+    grid-area: 3 / 1;
+    align-self: end;
+    justify-self: start;
+  }
+  .team {
+    justify-self: end;
+    /* Room for the light at its end. */
+    margin-right: var(--spacing-5);
+    white-space: nowrap;
+  }
+  .time {
+    font-size: 25vw;
+  }
+  .time[data-false] {
+    font-size: 11vw;
+  }
+}
+/* A drawing beside its words needs a screen that's wider than it's tall. */
+@media (min-width: 48rem) and (min-aspect-ratio: 5 / 4),
+  (min-width: 35rem) and (max-height: 30rem) and (min-aspect-ratio: 5 / 4) {
+  .piece-cmmc {
+    grid-template-columns: clamp(16rem, 31vw, 32rem) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(3rem, 6.6vw, 8rem);
+  }
+  .tower {
+    height: calc(100svh - 2 * var(--spacing-gutter));
+  }
+  .study .top:not(.top-triage) {
+    grid-template-columns: var(--side) minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--between);
+  }
+  .top:is(.top-artata, .top-bay) .words {
+    order: 0;
+  }
+  .top .bay {
+    grid-area: 1 / 2;
+    height: calc(100svh - var(--menu) - var(--spacing-gutter));
+  }
+  .top-artata .words {
+    align-self: end;
+  }
+  .top-artata .frame {
+    grid-area: 1 / 2 / 3;
+    justify-self: center;
+  }
+  .top-artata figcaption {
+    align-self: start;
+  }
+  .top-cmmc {
+    --high: min(
+      100svh - 2 * var(--spacing-gutter),
+      (var(--side) + var(--spacing-4)) * 17.7 / 9.97
+    );
+    --wide: 9.97;
+  }
+  .piece-bay {
+    grid-template: 1fr / minmax(0, 11fr) minmax(0, 14fr);
+    align-items: center;
+  }
+  .bay {
+    grid-area: 1 / 2;
+    height: calc(100svh - 2 * var(--spacing-gutter));
+  }
+}
+@media (min-width: 48rem) and (max-width: 63.99rem) {
+  .frame {
+    width: 100%;
+    margin-inline: 0;
+  }
+}
+/* A phone held sideways: a ticket or a picture goes beside its words, so that all of it fits on the screen. */
+@media (min-width: 35rem) and (max-width: 63.99rem) and (max-height: 30rem) and (min-aspect-ratio: 5 / 4) {
+  .piece-artata .words {
+    padding-bottom: 0;
+  }
+  /* The lily and the words are clear of each other, also as it sways. */
+  .piece-artata .proof {
+    max-width: 20em;
+  }
+  .lily {
+    left: 38%;
+  }
+  .piece-cmmc {
+    grid-template-columns: 14rem minmax(0, 1fr);
+  }
+  .piece-cmmc .tower {
+    min-height: 0;
+  }
+  .piece-bay {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .piece-triage {
+    grid-template: 1fr auto / var(--beside);
+    gap: var(--spacing-3) var(--spacing-6);
+    padding-block: var(--spacing-4);
+  }
+  .piece-triage .words {
+    grid-area: 1 / 1 / 3;
+    align-self: center;
+  }
+  .light:not(.study) .piece:not(.plain) h2,
+  .study .top h1 {
+    font-size: 4.4vw;
+  }
+  :is(.light:not(.study) .piece:not(.piece-name), .top) :is(.line, .proof) {
+    margin-top: var(--spacing-3);
+  }
+  /* Clear of the menu, which the tower stands beside. */
+  .top-cmmc .words {
+    margin-top: calc(var(--menu) - var(--spacing-gutter));
+  }
+  .scenes {
+    --says: 1rem;
+    --decided: clamp(1.25rem, 2.9vw, 1.75rem);
+    --team: 5vw;
+    grid-area: 1 / 2;
+  }
+  .scene {
+    gap: var(--spacing-4);
+  }
+  .said p,
+  .case > .asks {
+    width: 100%;
+  }
+  .asks {
+    margin-top: var(--spacing-3);
+    font-size: clamp(1.375rem, 3.3vw, 2rem);
+  }
+  .scene[data-large]:not(:has(.team))::after {
+    content: 'A';
+  }
+  .piece-triage .more {
+    grid-area: 2 / 2;
+    align-self: end;
+    justify-self: start;
+    margin-top: 0;
+  }
+  .team {
+    justify-self: start;
+    margin-right: 0;
+    white-space: nowrap;
+  }
+  .study .top:not(.top-cmmc),
+  .shot {
+    grid-template-columns: var(--beside);
+    gap: var(--spacing-5) var(--spacing-6);
+    align-items: center;
+  }
+  .top .shot {
+    display: contents;
+  }
+  .top:not(.top-cmmc) .words {
+    grid-area: 1 / 1;
+    align-self: end;
+    margin-bottom: 0;
+  }
+  .top .bay {
+    grid-area: 1 / 2;
+    height: max(16rem, 100svh - var(--menu) - var(--spacing-gutter));
+  }
+  .top-bay .words {
+    align-self: center;
+  }
+  /* No smaller than its text can be read. */
+  .frame,
+  .top-artata .frame {
+    grid-area: 1 / 2;
+    justify-self: center;
+    width: max(
+      min(100%, var(--least, 20rem)),
+      min(100%, (100svh - var(--spacing-7)) * var(--phone))
+    );
+    margin-inline: 0;
+  }
+  .study-cmmc {
+    --least: 24rem;
+  }
+  .top .frame,
+  .top-artata .frame {
+    grid-row: 1 / 3;
+  }
+  .shot figcaption {
+    grid-area: 1 / 1;
+  }
+  .top .shot figcaption {
+    grid-area: 2 / 1;
+    align-self: start;
+  }
+}
+/* Any narrower, and the text of a screenshot beside the words would be too small. */
+@media (min-width: 72rem) {
+  .study .top-triage {
+    grid-template-columns: var(--side) minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--between);
+  }
+}
+/* Headings on the left, what they're about on the right, under the words beside the drawing. */
+@media (min-width: 64rem) {
+  .note {
+    grid-template-columns: var(--side) minmax(0, 1fr);
+    column-gap: var(--between);
+    align-items: baseline;
+  }
+  /* As large as fits on the screen together with its words. */
+  .shot {
+    --as-large: min(100%, (100svh - 12.5rem) * var(--shape));
+  }
+  .frame {
+    width: var(--as-large);
+    max-width: none;
+    margin-inline: 0;
+  }
+  .shot figcaption {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--between);
+    align-items: baseline;
+    width: var(--as-large);
+  }
+  /* The panel's text is large. Wider, and it'd be larger than the page's. */
+  .study-triage .shot {
+    --as-large: min(100%, 70rem, (100svh - 12.5rem) * var(--shape));
+  }
+  .top .own {
+    --as-large: min(
+      100%,
+      (100svh - var(--menu) - var(--spacing-gutter)) * var(--shape)
+    );
+  }
+  .own .frame {
+    margin-inline: auto;
+  }
+  .own figcaption {
+    width: 100%;
+  }
+  .top .own figcaption {
+    display: block;
+  }
+  .mark {
+    inset: var(--wide);
+  }
+  .spots {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    column-gap: var(--spacing-6);
+  }
+  .spot {
+    display: grid;
+    align-content: start;
+    height: 100%;
+    padding: var(--spacing-3) 0 0;
+    border-width: 2px 0 0;
+  }
+  .shot .how {
+    grid-area: 1 / 2;
+    margin-top: 0;
+  }
+  .shot .proof {
+    grid-column: 1 / -1;
+    margin-top: var(--spacing-5);
+  }
+  .told {
+    display: grid;
+    grid-template-columns: var(--side) minmax(0, 1fr);
+    column-gap: var(--between);
+    align-items: baseline;
+  }
+  .told .prose {
+    display: contents;
+  }
+  .told > *,
+  .told .prose > * {
+    grid-column: 2;
+  }
+  .told .prose > h2 {
+    grid-column: 1;
+  }
+  .told .prose > h2 + * {
+    margin-top: var(--spacing-8);
+  }
+  .pager ul {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (min-width: 64rem) {
+  .jobs li {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) calc(9 * var(--word));
+    align-items: center;
+    margin-top: 0;
+    min-height: var(--spacing-7);
+  }
+  .jobs p {
+    grid-column: 2;
+  }
+  .jobs .years {
+    grid-area: 1 / 3;
+  }
+  .quiet li {
+    min-height: calc(var(--spacing-6) + var(--spacing-1));
+  }
+}

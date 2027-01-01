@@ -1,0 +1,6 @@
+{
+  "singleQuote": true,
+  "plugins": ["prettier-plugin-astro"],
+  "astroCompressHTML": "jsx",
+  "overrides": [{ "files": "*.astro", "options": { "parser": "astro" } }]
+}

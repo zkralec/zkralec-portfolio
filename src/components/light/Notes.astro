@@ -1,0 +1,21 @@
+---
+/** A few short parts of a project's page, each with a heading. They're there from the start. */
+interface Props {
+  /** Its name as a piece of the page. */
+  name: string;
+  notes: { id: string; heading: string; text: string }[];
+}
+
+const { name, notes } = Astro.props;
+---
+
+<div class="piece notes" data-piece={name}>
+  {notes.map(({ id, heading, text }) => (
+    <section class="note" aria-labelledby={id}>
+      <h2 id={id} data-text>
+        {heading}
+      </h2>
+      <p data-text>{text}</p>
+    </section>
+  ))}
+</div>

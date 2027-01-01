@@ -1,0 +1,49 @@
+---
+/**
+ * A page that one point of light draws: near-black, with the menu, and a canvas behind the page's own HTML.
+ * Where the canvas (src/scripts/light) draws letters, the HTML's turn transparent. Without JavaScript or
+ * WebGL 2 the HTML shows, and so do its words while a slow connection keeps the light waiting.
+ */
+import Menu from '../components/light/Menu.astro';
+import '../styles/light.css';
+import BaseLayout from './BaseLayout.astro';
+
+interface Props {
+  title: string;
+  description: string;
+  noindex?: boolean;
+  /** The light builds the top of the page, so nothing of it shows before. */
+  dark?: boolean;
+  /** It's on another page than the home page. */
+  away?: boolean;
+}
+
+const { title, description, noindex, dark = false, away } = Astro.props;
+---
+
+<BaseLayout title={title} description={description} noindex={noindex}>
+  {dark && <script is:inline slot="head">
+    // Before the first paint: hide the HTML letters the canvas is about to draw. If the light isn't there within
+    // a second and a half, the words show without it. If it's nowhere in sight after four, so do the pictures.
+    if (window.WebGL2RenderingContext) {
+      (function (root) {
+        root.classList.add('lit');
+        function late(ms, change) {
+          setTimeout(function () {
+            if (!root.dataset.light) change();
+          }, ms - performance.now());
+        }
+        late(1500, function () {
+          root.classList.add('early');
+        });
+        late(4000, function () {
+          root.classList.remove('lit');
+        });
+      })(document.documentElement);
+    }
+  </script>}
+  <slot name="head" slot="head" />
+  <canvas class="light-canvas" data-light-canvas aria-hidden="true"></canvas>
+  <Menu away={away} />
+  <slot />
+</BaseLayout>

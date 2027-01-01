@@ -1,0 +1,23 @@
+---
+/** /work/ticket-triage/: the panel in Jira, with each of its three kinds of answer. */
+import Shot from '../../components/light/Shot.astro';
+import Study from '../../components/light/Study.astro';
+import { getProject } from '../../lib/light';
+
+const slug = 'ticket-triage';
+const { short, screenshots } = (await getProject(slug)).entry.data;
+const [team, ...others] = short.shots;
+---
+
+<Study slug={slug} piece="triage">
+  <Shot slot="top" shot={team} screenshots={screenshots} />
+  {others.map((shot, i) => (
+    <Shot name={`shot-${i + 1}`} shot={shot} screenshots={screenshots} />
+  ))}
+</Study>
+
+<script>
+  import { directStudy } from '../../scripts/light/study';
+
+  directStudy();
+</script>

@@ -1,0 +1,16 @@
+---
+/** /work/chesapeake-community-connect/: the finished map. There's no picture of the site itself. */
+import Bay from '../../components/light/Bay.astro';
+import Study from '../../components/light/Study.astro';
+---
+
+<Study slug="chesapeake-community-connect" piece="bay" moves>
+  <Bay slot="top" own />
+</Study>
+
+<script>
+  import { createMap } from '../../scripts/light/bay/map';
+  import { directStudy } from '../../scripts/light/study';
+
+  directStudy(createMap);
+</script>

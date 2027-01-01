@@ -1,0 +1,188 @@
+---
+order: 2
+title: CMMC audit program
+# RMC cleared this page and its screenshots for publishing in December 2026. README, "CMMC
+# screenshots", says what every image has to cover.
+context: Resource Management Concepts
+# The figures are the résumé's. I left in December 2026, so nothing here says that it runs now.
+outcome: An audit pipeline that turned endpoint inventory exports into reviewable evidence. It covered 100+ endpoints with about 10 minutes of hands-on work a day, replaced an estimated 20+ hours of manual software and service review, and was running every weekday when I left in December 2026.
+line: It checked 100+ computers in about 10 minutes of work a day.
+proof: Built it alone with Python, Power Apps and Power Automate. Replaced an estimated 20+ hours of manual review.
+short:
+  problem: CMMC is the security standard for US defense contractors. To meet it, a company has to show that it has reviewed all the software and every Windows service on its computers. That used to mean going through exported inventories by hand, and the next review started from scratch.
+  built: Every weekday, a small Python launcher checked the latest inventory and handed it to Power Automate, which compared it with a catalog of past decisions. Anything already in the catalog kept its decision. Only what was new waited for a person, who approved or rejected it in a Power App. Every decision was logged with its reason, ready for the auditors.
+  shots:
+    - src: /images/cmmc-findings-detail.png
+      title: Findings screen
+      crop: [36, 22, 1636, 862]
+      small:
+        width: 640
+        parts:
+          - [876, 32, 640, 372]
+          - [86, 350, 640, 404]
+      spots:
+        - caption: 342 programs and services on one computer
+          at: [897, 44, 226, 26]
+        - caption: Why each one is allowed
+          at: [109, 362, 550, 262]
+        - caption: An exception for just this computer
+          at: [102, 694, 375, 46]
+    - src: /images/cmmc-bulk-review.png
+      title: Bulk review screen
+      crop: [50, 34, 1606, 860]
+      small:
+        width: 640
+        parts:
+          - [900, 206, 640, 312]
+          - [100, 264, 388, 180]
+          - [100, 444, 548, 58]
+          - [100, 502, 388, 278]
+      spots:
+        - caption: Windows services waiting for a decision, Xbox included
+          at: [923, 218, 680, 398]
+        - caption: Filter to find the ones that match
+          at: [114, 212, 750, 278]
+        - caption: One decision covers them all
+          at: [114, 512, 750, 265]
+  decision: A failed import never retried on its own. Every run first checked that the files had arrived whole, and nothing changed until someone confirmed it. That cost an extra step every day. In return, an incomplete file was caught before it touched good records.
+  result: It was running every weekday when I left in December 2026. Every run covered 100+ computers and took about 10 minutes of hands-on work a day, plus time to review anything new. It replaced an estimated 20+ hours of manual review, and the next one never started from scratch.
+role: Designer and developer
+# Set by hand: the code isn't in the commit dataset, so the page can't take its dates from there.
+period:
+  start: 2026-08
+  end: 2026-12
+stack:
+  - Python
+  - PowerShell
+  - Power Apps
+  - Power Automate
+  - Microsoft Lists
+  - SharePoint Online
+links:
+  - label: Ask me how it worked
+    href: mailto:zkralec@icloud.com?subject=CMMC%20audit%20program
+linksNote: The code and the data belong to the company, so there’s no public repo or demo. I’m happy to talk through how it worked.
+architecture:
+  caption: The audit as a pipeline. Each inventory export was checked, kept as a batch and matched against the catalog of past decisions. New items went to review, every decision was logged with its reason, and the catalog carried it into the next import.
+  nodes:
+    - id: export
+      label: Inventory
+      note: Exports from the endpoint tool
+      external: true
+      at: [0, 0]
+      narrow: [0, 0]
+    - id: import
+      label: Import
+      note: Check and keep each batch
+      at: [1, 0]
+      narrow: [1, 0]
+    - id: match
+      label: Matching
+      note: New items waited for a decision
+      at: [2, 0]
+      narrow: [1, 1]
+    - id: review
+      label: Review
+      note: One at a time or in bulk
+      at: [3, 0]
+      narrow: [1, 2]
+    - id: baselines
+      label: Catalog
+      note: Every item and its decision
+      at: [2, 1]
+      narrow: [0, 1]
+    - id: log
+      label: Decision log
+      note: Reason, approver and date
+      at: [3, 1]
+      narrow: [0, 2]
+    - id: evidence
+      label: Evidence export
+      note: Spreadsheets for auditors
+      at: [3, 2]
+      narrow: [0, 3]
+  edges:
+    - { from: export, to: import }
+    - { from: import, to: match }
+    - { from: baselines, to: match }
+    - { from: match, to: review }
+    - { from: review, to: log }
+    - { from: log, to: baselines }
+    - { from: log, to: evidence }
+screenshots:
+  - src: /images/cmmc-health.png
+    width: 1325
+    height: 744
+    alt: Health screen in the Power App. A pie chart is mostly approved, with a small unapproved slice, above a table of catalog and import figures. The import status reads Completed. The counts, the date and an alert banner are covered.
+    caption: The health screen, checked after each import. It shows whether the import completed, what still needs a decision and how the catalog splits between approved and unapproved.
+  - src: /images/cmmc-findings-detail.png
+    width: 1708
+    height: 920
+    alt: Device, Software, & Service Findings screen in the Power App. The right side lists a device’s services, and the left side shows the selected one’s review status, decision source and business need. Device names, the approver, the ticket and the date are covered.
+    caption: The findings view. Picking a device lists what’s on it, and each item shows its review status, where the decision came from and the business need behind it.
+  - src: /images/cmmc-bulk-review.png
+    width: 1706
+    height: 922
+    alt: Catalog Bulk Review screen in the Power App, with search, filters and a decision form on the left and a list of Windows services with checkboxes on the right. The approver, business need and date are covered.
+    caption: Bulk review. Filters narrow the catalog, and one documented decision applies to a set of related items after a review-changes step.
+  - src: /images/cmmc-catalog-items.png
+    width: 1528
+    height: 726
+    alt: Catalog Items list in SharePoint, with columns for name, type, publisher, status, reason and business need. One visible row is marked Unapproved and the rest Approved. Approver names, dates and the first row’s item name are covered.
+    caption: The catalog, a Microsoft List. Each row is one software title or service with its decision, and this is the record that was exported for auditors.
+---
+
+## Problem and constraints
+
+For CMMC, the company had to show that all the software and every Windows service on its devices had been reviewed, and that anything the business didn’t need was removed or disabled. Before this program, that review meant working through exported inventory by hand, checking every item against the approved lists and writing each decision down. The next review started from scratch, even though most of the decisions had already been made.
+
+The program had to:
+
+- **Start from the inventory the company already had.** The input was the endpoint management tool’s exports of devices, software, services and hardware.
+- **Stay traceable.** Every finding had to lead back to the import it came from, and every decision to the reason behind it.
+- **Keep open items visible.** Unapproved items and items waiting for approval stayed in view until they were approved with a reason or gone from the devices.
+- **Reuse what’s been decided.** A decision made once should carry into the next import instead of being made again.
+
+## My role
+
+I designed and built both versions of it on my own: a local Python pilot, then the Microsoft 365 version, which was running every weekday when I left in December 2026. Building it took a month or two, and I kept fixing bugs after that.
+
+## Architecture
+
+The program was a data pipeline with a review step in the middle. The first version, a local Python application, ran it end to end. In the second one, a small Python launcher checked the exports and handed them to a Power Automate flow, which updated the inventory and the catalog in Microsoft Lists. The review happened in a Power App.
+
+<ArchitectureDiagram id={props.slug} {...props.data.architecture} />
+
+**Import.** Each run turned the exports into device, software and service records. The raw files were kept under a batch ID, so a run could always be traced to what went into it.
+
+**Matching.** Every unique software title and service was one item in the catalog. An item the catalog already knew kept its decision, a new one started as waiting for approval, and one that was no longer on any device was marked as gone.
+
+**Review.** A reviewer approved or rejected each new item with a reason and a date, one at a time or for a set of related items at once. An item that was fine on one device only could be approved for just that device. Rejected items got a ticket and were removed or disabled.
+
+**Evidence.** The catalog and the log of every decision could be exported to spreadsheets for auditors.
+
+These are four screens from the Microsoft 365 version, with sensitive details covered.
+
+<Screenshots items={props.data.screenshots} />
+
+## Key decisions and tradeoffs
+
+**Make every decision reusable.** Recording a decision once and applying it to later imports is where the hours went away. A reused decision is only as good as the record behind it, though, so none was stored without a reason, an approver and a date. Decisions didn’t expire: one stood until a reviewer changed it, and every change was logged.
+
+**Validate first, then import.** Each run started with a check that the files had arrived intact, and nothing changed until the operator confirmed the import. A failed import was never retried on its own. That added a step to every run, but an incomplete file got caught before it touched good records.
+
+**Keep every batch.** The inventory was updated in place, which kept it small and current. Keeping each run’s raw files as well meant any past review could be traced to exactly what was imported, which is the point of audit evidence.
+
+**Prove it in Python, then move it to Microsoft 365.** The Python application was a pilot, to test what the idea could do and whether it was useful. When the company moved from on-premises systems to Microsoft 365, the program moved with it, which made it easier for everyone to use.
+
+## Results
+
+- **100+ endpoints** covered by every run.
+- **About 10 minutes** of hands-on work a day, plus time to review anything new. The import itself ran for 20 to 40 minutes in the background.
+- **An estimated 20+ hours** of manual software and service review replaced.
+
+The program was running every weekday across the company’s devices when I left in December 2026.
+
+## What’s next
+
+I don’t work on it anymore. When I left, removal applied to every device, and the main improvement left was to have it skip a device that has its own approval.

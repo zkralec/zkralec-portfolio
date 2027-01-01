@@ -1,0 +1,28 @@
+---
+/** /work/cmmc-audit/: the finished tower, and two screens of the Power App. */
+import Shot from '../../components/light/Shot.astro';
+import Study from '../../components/light/Study.astro';
+import Tower from '../../components/light/Tower.astro';
+import { getProject } from '../../lib/light';
+
+const slug = 'cmmc-audit';
+const { short, screenshots } = (await getProject(slug)).entry.data;
+---
+
+<Study slug={slug} piece="cmmc" moves>
+  <Tower slot="top" />
+  {short.shots.map((shot, i) => (
+    <Shot name={`shot-${i + 1}`} shot={shot} screenshots={screenshots}>
+      {i === 0 && (
+        <p class="proof">Names, dates and ticket numbers are covered.</p>
+      )}
+    </Shot>
+  ))}
+</Study>
+
+<script>
+  import { createCmmc } from '../../scripts/light/cmmc/night';
+  import { directStudy } from '../../scripts/light/study';
+
+  directStudy((renderer, stage) => createCmmc(renderer, stage, { own: true }));
+</script>

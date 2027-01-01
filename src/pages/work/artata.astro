@@ -1,0 +1,30 @@
+---
+/** /work/artata/: the lily plant, and the galaxy. */
+import Picture from '../../components/light/Picture.astro';
+import Study from '../../components/light/Study.astro';
+import { getProject } from '../../lib/light';
+
+const slug = 'artata';
+const { short } = (await getProject(slug)).entry.data;
+const [plant, galaxy] = short.pictures;
+// The canvas draws two of its px for each of a phone's at most, so there these are a third less.
+---
+
+<Study slug={slug} piece="artata">
+  <Picture
+    slot="top"
+    picture={plant}
+    sizes="(max-width: 47.99rem) 66vw, min(62vw, 100vh)"
+  />
+  <Picture
+    name="shot-1"
+    picture={galaxy}
+    sizes="(max-width: 47.99rem) 66vw, min(94vw, 130vh)"
+  />
+</Study>
+
+<script>
+  import { directStudy } from '../../scripts/light/study';
+
+  directStudy();
+</script>

@@ -1,0 +1,41 @@
+---
+/**
+ * The menu at the top right: plain links that work without JavaScript. On the home page they go down the page.
+ * On every other one they lead there, and there's one more, to its top.
+ */
+import { getProfile } from '../../lib/content';
+import Arrow from '../ui/Arrow.astro';
+
+interface Props {
+  /** It's on another page than the home page. */
+  away?: boolean;
+}
+
+const { away = false } = Astro.props;
+const home = away ? '/' : '';
+const { resume } = await getProfile();
+const sections = ['Work', 'Experience', 'Contact'];
+---
+
+<header class:list={['menu', { away }]}>
+  <nav aria-label="Primary">
+    <ul>
+      {away && (
+        <li>
+          <a href={home}>Zack Kralec</a>
+        </li>
+      )}
+      {sections.map((section) => (
+        <li>
+          <a href={`${home}#${section.toLowerCase()}`}>{section}</a>
+        </li>
+      ))}
+      <li>
+        <a href={resume} download>
+          Résumé
+          <Arrow direction="down" />
+        </a>
+      </li>
+    </ul>
+  </nav>
+</header>

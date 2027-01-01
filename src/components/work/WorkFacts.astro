@@ -1,0 +1,90 @@
+---
+/**
+ * A project's facts as labelled values: its setting, my role, when, and what it shipped. Counts
+ * and repo dates come from src/data/commits.json through statsFor() (src/lib/work.ts); nothing
+ * here is typed into content. `compact` keeps the card's three: setting, when and commits.
+ */
+import DateRange from '../ui/DateRange.astro';
+import { formatCount, type RepoStats } from '../../lib/work';
+
+interface Props {
+  context: string;
+  role?: string;
+  period?: { start: string; end: string | null };
+  stats?: RepoStats;
+  /** The project's stack, as tags at the end of the list. */
+  stack?: string[];
+  compact?: boolean;
+  class?: string;
+}
+
+const {
+  context,
+  role,
+  period,
+  stats,
+  stack,
+  compact = false,
+  class: className,
+} = Astro.props;
+---
+
+<dl class:list={['facts', className]}>
+  <div>
+    <dt class="label">Context</dt>
+    <dd>{context}</dd>
+  </div>
+  {role && !compact && (
+    <div>
+      <dt class="label">Role</dt>
+      <dd>{role}</dd>
+    </div>
+  )}
+  {period && (
+    <div>
+      <dt class="label">When</dt>
+      <dd>
+        <DateRange {...period} />
+      </dd>
+    </div>
+  )}
+  {stats && (
+    <div>
+      <dt class="label">Commits</dt>
+      <dd>{formatCount(stats.commits)}</dd>
+    </div>
+  )}
+  {stats && !compact && (
+    <>
+      <div>
+        <dt class="label">Lines added</dt>
+        <dd>{formatCount(stats.added)}</dd>
+      </div>
+      <div>
+        <dt class="label">Lines deleted</dt>
+        <dd>{formatCount(stats.deleted)}</dd>
+      </div>
+    </>
+  )}
+  {stack && (
+    <div class="facts-wide">
+      <dt class="label">Stack</dt>
+      <dd>
+        <ul class="tag-list">
+          {stack.map((item) => (
+            <li>{item}</li>
+          ))}
+        </ul>
+      </dd>
+    </div>
+  )}
+</dl>
+
+<style>
+  .facts-wide {
+    grid-column: 1 / -1;
+  }
+  .facts-wide .tag-list {
+    margin-top: var(--spacing-2);
+  }
+</style>

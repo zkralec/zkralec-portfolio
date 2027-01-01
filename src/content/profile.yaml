@@ -1,0 +1,21 @@
+- id: main
+  contactLinks:
+    - label: Email
+      value: zkralec@icloud.com
+      href: mailto:zkralec@icloud.com
+    - label: GitHub
+      value: github.com/zkralec
+      href: https://github.com/zkralec
+    - label: LinkedIn
+      value: Zachary Kralec
+      href: https://www.linkedin.com/in/zachary-kralec-8b5a7a263/
+  # Links from elsewhere lead to this address, so a new résumé takes the old one's place.
+  resume: /Zachary-Kralec-Resume.pdf
+  # The two quiet rows under the jobs.
+  education:
+    degree: B.S. in Computer Science, minor in Business
+    school: St. Mary's College of Maryland
+    graduated: 2026-05
+  certification:
+    name: CompTIA Security+
+    date: 2026-08
