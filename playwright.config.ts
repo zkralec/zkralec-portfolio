@@ -1,9 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
 import { patience, software } from './e2e/machine';
 
-// Its own port, so it never reuses a developer's `astro preview` on the default 4321.
+// A site that's online, such as E2E_URL=https://www.zkralec.dev. Otherwise it's the production build, on its own
+// port, so it never reuses a developer's `astro preview` on the default 4321.
+const online = process.env.E2E_URL;
 const port = Number(process.env.E2E_PORT ?? 4329);
-const baseURL = `http://127.0.0.1:${port}`;
+const baseURL = online ?? `http://127.0.0.1:${port}`;
 // The light needs WebGL 2. Every Mac has a graphics card for it, once headless Chromium is told to use that.
 const graphics = software
   ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']
@@ -25,13 +27,14 @@ export default defineConfig({
     launchOptions: { args: [...graphics, '--ignore-gpu-blocklist'] },
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
-  // Tests run against the static production build, not the dev server.
   // --ignore-lock keeps `astro preview` in the foreground: Astro 7 otherwise moves it to the
   // background when an AI agent runs it, and Playwright would see the command exit.
-  webServer: {
-    command: `npm run build && npm run preview -- --host 127.0.0.1 --port ${port} --ignore-lock`,
-    url: baseURL,
-    reuseExistingServer: !process.env.CI,
-    timeout: 240_000,
-  },
+  webServer: online
+    ? undefined
+    : {
+        command: `npm run build && npm run preview -- --host 127.0.0.1 --port ${port} --ignore-lock`,
+        url: baseURL,
+        reuseExistingServer: !process.env.CI,
+        timeout: 240_000,
+      },
 });

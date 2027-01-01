@@ -26,6 +26,8 @@ npm run test:e2e   # Playwright against the production build
 
 The first run of `test:e2e` needs a browser: `npx playwright install chromium`. The tests use every page by mouse, touch and keyboard, at phone and desktop sizes, with reduced motion, without JavaScript, without WebGL and on a slow connection. They also check every link, what search engines and shared links get, and the design rules.
 
+`E2E_URL=https://www.zkralec.dev npm run test:e2e` runs the same tests on the live site.
+
 GitHub runs the same checks for every pull request into `main`, and after every merge (`.github/workflows/ci.yml`). Its machines have no graphics card, so there the processor draws the light. `E2E_SOFTWARE=1 npm run test:e2e` does that on a Mac.
 
 Scrolling stays native: no smooth-scroll libraries, scroll pinning, scroll-snap, wheel listeners, or non-passive touchmove listeners. ESLint rejects them in `src/`, and the end-to-end tests check the built page: no snapping or wheel interception, and the wheel, PageDown, Space, and a touch swipe all scroll it down.
