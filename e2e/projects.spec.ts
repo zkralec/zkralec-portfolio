@@ -620,26 +620,33 @@ test('Ticket Triage links to its code and its video, before the full story', asy
     ).toHaveAttribute('href', href);
 });
 
-test('the menu takes two lines on any phone, with room to spare', async ({
+test('the menu takes two lines on any phone, also where letters are wider', async ({
   page,
 }) => {
   await page.goto('/work/artata/');
   await page.evaluate(() => document.fonts.ready);
-  for (const width of [320, 344, 360, 375, 390, 412, 430]) {
-    await page.setViewportSize({ width, height: 700 });
-    const { lines, left } = await menu(page)
-      .locator('ul')
-      .evaluate((list) => {
-        const boxes = [...list.children].map((each) =>
-          each.getBoundingClientRect(),
-        );
-        return {
-          lines: new Set(boxes.map(({ top }) => Math.round(top))).size,
-          left: list.getBoundingClientRect().right - boxes.at(-1)!.right,
-        };
-      });
-    expect(lines, `${width}px`).toBe(2);
-    expect(left, `${width}px`).toBeGreaterThan(4);
+  const links = menu(page).getByRole('link');
+  // Linux draws them about as much wider as that by itself.
+  const spacings = [
+    'normal',
+    ...(process.platform === 'darwin' ? ['0.05em'] : []),
+  ];
+  for (const spacing of spacings) {
+    await menu(page).evaluate((nav, spacing) => {
+      nav.style.letterSpacing = spacing;
+    }, spacing);
+    for (const width of [320, 344, 360, 375, 390, 412, 430]) {
+      await page.setViewportSize({ width, height: 700 });
+      const boxes = await links.evaluateAll((all) =>
+        all.map((link) => {
+          const { top, right } = link.getBoundingClientRect();
+          return { top: Math.round(top), right };
+        }),
+      );
+      const at = `${width}px, ${spacing}`;
+      expect(new Set(boxes.map(({ top }) => top)).size, at).toBe(2);
+      expect(boxes.at(-1)!.right, at).toBeLessThan(width - 4);
+    }
   }
 });
 

@@ -68,14 +68,16 @@ html:not(.lit) .menu a:hover {
   .menu.away {
     left: var(--spacing-gutter);
   }
+  /* The others share a line, whatever happens: a third one would be over the title. Linux draws letters wider. */
   .menu.away ul {
-    justify-content: flex-start;
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    justify-content: start;
     column-gap: clamp(var(--spacing-2), 30vw - 5.6rem, var(--spacing-5));
   }
   .menu.away li:first-child {
-    flex-basis: 100%;
+    grid-column: 1 / -1;
   }
-  /* The others share a line on any phone, with room to spare: Android and Linux draw letters a little wider. */
   .menu.away a {
     font-size: clamp(var(--text-small), 4.27vw, var(--text-control));
   }
