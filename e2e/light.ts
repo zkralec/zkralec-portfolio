@@ -161,7 +161,7 @@ export const loseCanvas = (page: Page) =>
 /** Expects none of the buttons that would then do nothing. */
 export async function expectNoDeadButtons(page: Page) {
   for (const button of await page
-    .locator('[data-reach], [data-sea], [data-pause]')
+    .locator('[data-reach], [data-sea], [data-track], [data-pause]')
     .all())
     await expect(button).toBeHidden();
 }

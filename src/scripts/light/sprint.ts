@@ -29,6 +29,7 @@ export function createSprint(
   const made = piece(renderer, 'sprint', [words, time]);
   const text = { ...made };
   const track = find<HTMLButtonElement>('[data-track]');
+  track.hidden = false;
   /** Where the light waits: on the lowest row of the number it's about to build. */
   const waiting: Place = { x: 0, y: 0 };
 

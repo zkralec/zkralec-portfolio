@@ -775,6 +775,7 @@ test.describe('the page is its HTML', () => {
     const browser = await playwright.chromium.launch({
       channel: 'chromium',
       args: ['--disable-gpu'],
+    await expectNoDeadButtons(page);
     });
     const page = await browser.newPage({ baseURL });
     if (process.platform === 'linux') await page.addInitScript(onlySlowly);
@@ -825,6 +826,7 @@ test.describe('the page is its HTML', () => {
         ['Sinclair', 'Associate Development Engineer', 'From January 2027'],
         [
           'Resource Management Concepts',
+      await expectNoDeadButtons(page);
           'Information Technology Intern, then Corporate IT Analyst',
           '2025–2026',
         ],

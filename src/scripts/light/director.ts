@@ -41,7 +41,7 @@ function unlight() {
     spot.disabled = true;
   // Nor is there anything to pause, and no computer to put to bed or Chessie to call.
   for (const each of document.querySelectorAll<HTMLButtonElement>(
-    '[data-pause], [data-reach], [data-sea]',
+    '[data-pause], [data-reach], [data-sea], [data-track]',
   ))
     each.hidden = true;
 }
