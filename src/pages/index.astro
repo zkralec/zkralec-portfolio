@@ -6,7 +6,8 @@
  * letters in the same places and the HTML turns transparent; without JavaScript or WebGL 2 the HTML shows, with a
  * picture of each drawing (the lily's and the tower's are made by `npm run still`).
  *
- * An empty `.alias` is a name that links to the site before this one still use, such as "/#selected-work".
+ * An empty `.alias` is a name that links to the site before this one still use, such as "/#selected-work". It's at the
+ * top of its section, so the light builds that one.
  */
 import lily from '../assets/light/lily.avif';
 import lilyWebp from '../assets/light/lily.webp';
@@ -53,12 +54,11 @@ const yearOf = (month: string) => month.slice(0, 4);
 /** What's under them, more quietly: what, where and when. */
 const learned = [
   {
-    id: 'education',
     what: education.degree,
     where: education.school,
     year: yearOf(education.graduated),
   },
-  { id: 'skills', what: certification.name, year: yearOf(certification.date) },
+  { what: certification.name, year: yearOf(certification.date) },
 ];
 
 const studies = await getWork();
@@ -171,6 +171,8 @@ const [sprint, ...more] = await getOtherWork();
       aria-labelledby="experience-title"
       tabindex="-1"
     >
+      <span class="alias" id="education"></span>
+      <span class="alias" id="skills"></span>
       <div data-ink="all">
         <h2 id="experience-title">Experience</h2>
         <ul class="rows jobs">
@@ -192,8 +194,8 @@ const [sprint, ...more] = await getOtherWork();
         </ul>
       </div>
       <ul class="rows jobs quiet" data-ink="quiet">
-        {learned.map(({ id, what, where, year }) => (
-          <li id={id}>
+        {learned.map(({ what, where, year }) => (
+          <li>
             <h3>{what}</h3>
             {where && <p>{where}</p>}
             <p class="years">{year}</p>

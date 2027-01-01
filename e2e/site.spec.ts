@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
-import { menu, open, phone, piece, swipeUp, wide } from './light';
+import { expectBuilt, menu, open, phone, piece, swipeUp, wide } from './light';
 import { patience } from './machine';
 import { caseStudies } from './work';
 
@@ -189,9 +189,9 @@ test.describe('links', () => {
     ['on a phone', phone],
   ] as const)
     test.describe(where, () => {
-      test.use({ ...use, reducedMotion: 'reduce' });
+      test.use(use);
 
-      test('older ones to a section still lead to what they’re about', async ({
+      test('older ones to a section still lead to what they’re about, and the light builds it', async ({
         page,
       }) => {
         test.slow();
@@ -199,9 +199,10 @@ test.describe('links', () => {
           await page.goto('about:blank');
           await open(page, `/#${id}`);
           const target = ['education', 'skills'].includes(id)
-            ? page.locator(`#${id}`)
+            ? piece(page, name).locator('.quiet')
             : piece(page, name).locator('h1, h2').first();
           await expect(target, `#${id}`).toBeInViewport({ ratio: 0.9 });
+          await expectBuilt(page, name);
           // What's before it isn't what the visitor sees first.
           const above = await piece(page, name).evaluate(
             (section) => section.getBoundingClientRect().top / innerHeight,
