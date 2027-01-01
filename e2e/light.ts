@@ -56,6 +56,45 @@ export const jump = (page: Page, to: number) =>
       }),
     to,
   );
+
+type Spot = { x: number; y: number };
+/**
+ * Fingers that go down on the screen, move, hold still and lift. The browser makes the scroll or the zoom of them
+ * itself, and a listener that cancels them would stop it. Its own commands for a whole swipe or pinch do nothing on
+ * Linux.
+ */
+async function fingers(page: Page, at: (share: number) => Spot[]) {
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (
+    type: 'touchStart' | 'touchMove' | 'touchEnd',
+    spots: Spot[] = [],
+  ) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints: spots.map((spot, id) => ({ ...spot, id })),
+    });
+  await touch('touchStart', at(0));
+  for (let i = 1; i <= 12; i++) {
+    await page.waitForTimeout(12);
+    await touch('touchMove', at(i / 12));
+  }
+  await page.waitForTimeout(100);
+  await touch('touchEnd');
+  await cdp.detach();
+}
+/** A finger goes up the screen, which scrolls the page down. */
+export const swipeUp = (page: Page, { x, y }: Spot, by: number) =>
+  fingers(page, (share) => [{ x, y: y - by * share }]);
+/** Two fingers move apart, and the page should be zoomed in. */
+export async function expectZoom(page: Page, { x, y }: Spot) {
+  await fingers(page, (share) =>
+    [-1, 1].map((side) => ({ x, y: y + side * (40 + 60 * share) })),
+  );
+  await expect
+    .poll(() => page.evaluate(() => visualViewport!.scale))
+    .toBeGreaterThan(1.7);
+}
+
 export const topOf = (section: Locator) =>
   section.evaluate((element) => element.getBoundingClientRect().top + scrollY);
 export const jumpTo = async (page: Page, name: string) =>

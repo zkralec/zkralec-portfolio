@@ -1,8 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import {
-  type Entry,
   expectBuilt,
+  expectZoom,
   follow,
   home,
   jumpTo,
@@ -10,6 +10,7 @@ import {
   pass,
   phone,
   piece,
+  type Entry,
   wide,
 } from './light';
 import { patience } from './machine';
@@ -194,16 +195,10 @@ test.describe('the CMMC audit program’s tower', () => {
     test('two fingers zoom in on it', async ({ page }) => {
       await openAt(page, 'cmmc');
       const box = (await button(page).boundingBox())!;
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send('Input.synthesizePinchGesture', {
+      await expectZoom(page, {
         x: box.x + box.width / 2,
         y: box.y + box.height / 2,
-        scaleFactor: 2,
-        gestureSourceType: 'touch',
       });
-      await expect
-        .poll(() => page.evaluate(() => visualViewport!.scale))
-        .toBeGreaterThan(1.7);
     });
   });
 

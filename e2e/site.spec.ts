@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
-import { menu, open, phone, piece, wide } from './light';
+import { menu, open, phone, piece, swipeUp, wide } from './light';
 import { patience } from './machine';
 import { caseStudies } from './work';
 
@@ -362,17 +362,8 @@ test.describe('native scroll on a touch screen', () => {
       let at = await settledScroll(page);
       expect(at).toEqual({ x: 0, y: 0 });
 
-      // Chrome's synthetic touch gesture goes through the real input pipeline, so a touchmove listener that
-      // cancels it would stop the scroll.
-      const cdp = await page.context().newCDPSession(page);
       for (let swipe = 0; swipe < 2; swipe++) {
-        // A finger dragged 300 px up the screen; a negative yDistance scrolls down.
-        await cdp.send('Input.synthesizeScrollGesture', {
-          x: 195,
-          y: 450,
-          yDistance: -300,
-          gestureSourceType: 'touch',
-        });
+        await swipeUp(page, { x: 195, y: 450 }, 300);
         at = await expectScrolledDown(page, at);
       }
     });

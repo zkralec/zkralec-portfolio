@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import sharp from 'sharp';
 import {
   expectBuilt,
+  expectZoom,
   follow,
   jumpTo,
   lightOf,
@@ -9,6 +10,7 @@ import {
   pass,
   phone,
   scrolled,
+  swipeUp,
   wide,
   withoutWebGL,
 } from './light';
@@ -286,28 +288,12 @@ for (const [path, shots] of Object.entries(pages))
         const { frame, marks } = await show(page, shots[0]);
         await does(frame, 'rests at 1');
         const { read } = await follow(frame);
-        const { x, y } = await middleOf(marks.nth(1));
-        const cdp = await page.context().newCDPSession(page);
         const at = await scrolled(page);
-        await cdp.send('Input.synthesizeScrollGesture', {
-          x,
-          y,
-          yDistance: -120,
-          gestureSourceType: 'touch',
-          speed: 1600,
-        });
+        await swipeUp(page, await middleOf(marks.nth(1)), 120);
         await expect.poll(() => scrolled(page)).toBeGreaterThan(at + 80);
         expect((await read()).map(({ does }) => does)).toEqual(['rests at 1']);
 
-        await cdp.send('Input.synthesizePinchGesture', {
-          x: 195,
-          y: 400,
-          scaleFactor: 2,
-          gestureSourceType: 'touch',
-        });
-        await expect
-          .poll(() => page.evaluate(() => visualViewport!.scale))
-          .toBeGreaterThan(1.7);
+        await expectZoom(page, { x: 195, y: 400 });
       });
     });
 

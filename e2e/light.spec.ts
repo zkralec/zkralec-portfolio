@@ -19,6 +19,7 @@ import {
   phone,
   piece,
   scrolled,
+  swipeUp,
   topOf,
   wide,
   withoutWebGL,
@@ -463,12 +464,7 @@ test.describe('reaction test', () => {
       const shown = await time(page).textContent();
 
       const at = await scrolled(page);
-      await cdp.send('Input.synthesizeScrollGesture', {
-        x: 195,
-        y: 560,
-        yDistance: -300,
-        gestureSourceType: 'touch',
-      });
+      await swipeUp(page, { x: 195, y: 560 }, 300);
       await expect.poll(() => scrolled(page)).toBeGreaterThan(at + 200);
       await expect(time(page)).toHaveText(shown!);
     });
