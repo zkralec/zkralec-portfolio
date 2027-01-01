@@ -39,7 +39,7 @@ function unlight() {
   document.documentElement.classList.remove('lit');
   for (const spot of document.querySelectorAll<HTMLButtonElement>('.spot'))
     spot.disabled = true;
-  // Nor is there anything to pause, and no computer to put to bed or Chessie to call.
+  // Nor is there anything to pause or a flash to wait for, and no computer to put to bed or Chessie to call.
   for (const each of document.querySelectorAll<HTMLButtonElement>(
     '[data-pause], [data-reach], [data-sea], [data-track]',
   ))
@@ -382,6 +382,8 @@ async function start(
       return near(item) && fonts;
     }),
   );
+  // Or while those came.
+  root.classList.add('lit');
   layout();
   // The words that showed before the light came stay where the visitor is. It goes over them.
   if (root.classList.replace('early', 'came-late'))

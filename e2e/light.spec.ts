@@ -725,6 +725,18 @@ test.describe('on a slow connection', () => {
         .evaluateAll((all) => all.map((link) => link.getAttribute('href')!));
       expect(asked.size).toBeGreaterThan(1);
       expect([...asked].filter((part) => !named.includes(part))).toEqual([]);
+  test('or gives up on it while that waits for the fonts', async ({ page }) => {
+    await page.route('**/*.woff2', () => {});
+    const letGo = await holdScript(page);
+    await page.goto(path, { waitUntil: 'commit' });
+    await expect(page.locator('html')).toHaveClass(/early/);
+    await page.waitForTimeout(700);
+    letGo();
+    await expect(page.locator('html')).toHaveAttribute('data-light', 'on');
+    await expect(page.locator('html')).toHaveClass(/lit/);
+    await expectBuilt(page, 'name');
+  });
+
     }
   });
 });
