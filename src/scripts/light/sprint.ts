@@ -39,6 +39,8 @@ export function createSprint(
   let flashAt = -Infinity;
   let flashed = false;
   let clearing = false;
+  /** It has been on the screen since it got the focus. Until then, the page may still be scrolling to it. */
+  let seen = false;
   /** 0 to 1: how tightly the light holds itself together before the flash. */
   let tension = 0;
 
@@ -112,6 +114,9 @@ export function createSprint(
   track.addEventListener('keyup', (event) => {
     if (held && isHold(event)) release(event.timeStamp);
   });
+  track.addEventListener('focus', () => {
+    seen = false;
+  });
   track.addEventListener('blur', drop);
 
   return Object.assign(made, {
@@ -163,13 +168,12 @@ export function createSprint(
           time.out = 0;
         }
       }
-      if (!here(made)) {
-        if (held) drop();
+      const [top, bottom] = made.extent();
+      if (bottom >= view.scroll && top <= view.scroll + view.tall) seen = true;
+      else if (seen && !here(made) && document.activeElement === track)
         // Scrolled on, so the space bar scrolls again. Tab still goes on from here.
-        const [top, bottom] = made.extent();
-        const gone = bottom < view.scroll || top > view.scroll + view.tall;
-        if (gone && document.activeElement === track) track.blur();
-      }
+        track.blur();
+      if (held && !here(made)) drop();
       const there = Math.hypot(light.x - waiting.x, light.y - waiting.y) < 6;
       if (held && !armed && !busy() && !clearing && there) {
         armed = true;

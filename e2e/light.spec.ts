@@ -516,6 +516,30 @@ test.describe('reaction test', () => {
     await expect.poll(() => scrolled(page)).toBeGreaterThan(at + 300);
   });
 
+  // The page scrolls smoothly to what gets the focus, so the test isn't on the screen yet at that moment.
+  for (const [from, side, keys] of [
+    ['cmmc', 'above', ['Tab', 'Tab']],
+    ['triage', 'below', ['Shift+Tab']],
+  ] as const)
+    test(`tabbing to it from ${side} gives it the focus until someone scrolls on`, async ({
+      page,
+    }) => {
+      await open(page);
+      await jumpTo(page, from);
+      await piece(page, from).getByRole('link').first().focus();
+      for (const key of keys) await page.keyboard.press(key);
+      await expectBuilt(page, 'sprint');
+      await expect(track(page)).toBeFocused();
+      await page.keyboard.press('Space');
+      await expect(time(page)).toHaveText('False start');
+
+      await jumpTo(page, 'bay');
+      await expect(track(page)).not.toBeFocused();
+      const at = await scrolled(page);
+      await page.keyboard.press('Space');
+      await expect.poll(() => scrolled(page)).toBeGreaterThan(at + 300);
+    });
+
   test.describe('on a phone', () => {
     test.use({
       viewport: { width: 390, height: 844 },
