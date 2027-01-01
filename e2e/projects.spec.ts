@@ -420,7 +420,7 @@ for (const project of projects) {
       // Its script never comes, so this is what there is before. The page waits for it on a clock of ours.
       await page.clock.install();
       await holdScript(page);
-      await page.goto(path);
+      await page.goto(path, { waitUntil: 'domcontentloaded' });
       await expect(page.locator('html')).toHaveClass(/lit/);
       expect(await hiddenWords(page)).toEqual([project.title]);
       await page.clock.runFor(1600);

@@ -177,14 +177,18 @@ test.describe('the CMMC audit program’s tower', () => {
       await asOnAnIPhone(page);
       await openAt(page, 'cmmc');
       await everyone(page, 'watches');
-      // From where it rests, the light has to go all the way across. On a slow computer it can be past them between
-      // one frame and the next, so then there's another try, once it's back.
+      // Nobody ducks in the moment after they've come out.
+      await pass(page, 1000);
+      // The light has to go all the way across. On a slow computer it can be past them between one frame and the
+      // next, so then there's another try, back from the other side.
       const box = (await button(page).boundingBox())!;
+      let side = 0.2;
       await expect(async () => {
         await page.touchscreen.tap(
-          box.x + box.width * 0.2,
+          box.x + box.width * side,
           box.y + box.height * 0.5,
         );
+        side = 1 - side;
         await expect(tower(page)).toHaveAttribute('data-does', /hides/, {
           timeout: 1500 * patience,
         });

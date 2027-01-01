@@ -247,13 +247,17 @@ export async function expectPictures(page: Page) {
 
 /** What a page's script is made of. */
 const parts = /\/_astro\/.*\.js/;
-/** Has the script take this long to come, or never come at all. */
-export const holdScript = (page: Page, ms = Infinity) =>
-  page.route(parts, async (route) => {
-    if (ms === Infinity) return route.abort();
-    await new Promise((resolve) => setTimeout(resolve, ms));
-    await route.continue();
+/** Keeps the script from coming, until what this returns is called. */
+export async function holdScript(page: Page) {
+  let letGo = () => {};
+  const free = new Promise<void>((resolve) => (letGo = resolve));
+  await page.route(parts, async (route) => {
+    await free;
+    // The test may be over by now.
+    await route.continue().catch(() => {});
   });
+  return letGo;
+}
 /** The words that don't show, since the canvas is to draw them. */
 export const hiddenWords = (page: Page) =>
   page

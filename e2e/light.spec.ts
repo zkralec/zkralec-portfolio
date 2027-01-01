@@ -667,11 +667,19 @@ test.describe('on a slow connection', () => {
   test('the words show within a second and a half, and the light goes over them once it’s there', async ({
     page,
   }) => {
-    await holdScript(page, 2600);
+    const letGo = await holdScript(page);
+    await page.addInitScript(() => {
+      new MutationObserver(() => {
+        if (document.querySelector('html.early')) performance.mark('words');
+      }).observe(document, { subtree: true, attributeFilter: ['class'] });
+    });
     await page.goto(path, { waitUntil: 'commit' });
     const title = page.getByRole('heading', { level: 1 });
     await expect(page.locator('html')).toHaveClass(/early/);
-    expect(await page.evaluate(() => performance.now())).toBeLessThan(2000);
+    const shown = await page.evaluate(
+      () => performance.getEntriesByName('words')[0].startTime,
+    );
+    expect(shown).toBeLessThan(2000);
     await expect(page.locator('html')).not.toHaveAttribute('data-light');
     await expect(title).not.toHaveCSS('color', 'rgba(0, 0, 0, 0)');
     await expect(piece(page, 'name').locator('.line')).not.toHaveCSS(
@@ -682,6 +690,7 @@ test.describe('on a slow connection', () => {
 
     // From then on the name is always there: as text, and then as the canvas's.
     const { sum: asText } = await lightOf(page, title);
+    letGo();
     let least = Infinity;
     while ((await piece(page, 'name').getAttribute('data-state')) !== 'built')
       least = Math.min(least, (await lightOf(page, title)).sum);
@@ -692,11 +701,12 @@ test.describe('on a slow connection', () => {
   test('a link to a section leads there before the script has come', async ({
     page,
   }) => {
-    await holdScript(page, 2600);
+    const letGo = await holdScript(page);
     await page.goto(`${path}#contact`, { waitUntil: 'commit' });
     const email = page.getByRole('link', { name: 'zkralec@icloud.com' });
     await expect(email).toBeInViewport();
     await expect(page.locator('html')).not.toHaveAttribute('data-light');
+    letGo();
     await expectBuilt(page, 'contact');
     await expect(email).toBeInViewport();
   });
@@ -704,14 +714,27 @@ test.describe('on a slow connection', () => {
   test('the light still comes after the page has given up on it', async ({
     page,
   }) => {
-    await holdScript(page, 4600);
+    const letGo = await holdScript(page);
     await page.goto(path, { waitUntil: 'commit' });
     await expect(page.locator('html')).toHaveClass(/lit/);
     await expect(page.locator('html')).not.toHaveClass(/lit/);
+    letGo();
     await expect(page.locator('html')).toHaveAttribute('data-light', 'on');
     await expectBuilt(page, 'name');
     await jumpTo(page, 'artata');
     await expectBuilt(page, 'artata');
+  });
+
+  test('or gives up on it while that waits for the fonts', async ({ page }) => {
+    await page.route('**/*.woff2', () => {});
+    const letGo = await holdScript(page);
+    await page.goto(path, { waitUntil: 'commit' });
+    await expect(page.locator('html')).toHaveClass(/early/);
+    await page.waitForTimeout(700);
+    letGo();
+    await expect(page.locator('html')).toHaveAttribute('data-light', 'on');
+    await expect(page.locator('html')).toHaveClass(/lit/);
+    await expectBuilt(page, 'name');
   });
 
   test('no part of the script waits for another', async ({ page }) => {
@@ -728,18 +751,6 @@ test.describe('on a slow connection', () => {
         .evaluateAll((all) => all.map((link) => link.getAttribute('href')!));
       expect(asked.size).toBeGreaterThan(1);
       expect([...asked].filter((part) => !named.includes(part))).toEqual([]);
-  test('or gives up on it while that waits for the fonts', async ({ page }) => {
-    await page.route('**/*.woff2', () => {});
-    const letGo = await holdScript(page);
-    await page.goto(path, { waitUntil: 'commit' });
-    await expect(page.locator('html')).toHaveClass(/early/);
-    await page.waitForTimeout(700);
-    letGo();
-    await expect(page.locator('html')).toHaveAttribute('data-light', 'on');
-    await expect(page.locator('html')).toHaveClass(/lit/);
-    await expectBuilt(page, 'name');
-  });
-
     }
   });
 });
@@ -764,6 +775,7 @@ test.describe('the page is its HTML', () => {
     await page.goto(path);
     await expectText(page);
     await expectPictures(page);
+    await expectNoDeadButtons(page);
   });
 
   test('and its pictures are only downloaded when they show', async ({
@@ -790,7 +802,6 @@ test.describe('the page is its HTML', () => {
     const browser = await playwright.chromium.launch({
       channel: 'chromium',
       args: ['--disable-gpu'],
-    await expectNoDeadButtons(page);
     });
     const page = await browser.newPage({ baseURL });
     if (process.platform === 'linux') await page.addInitScript(onlySlowly);
@@ -815,6 +826,7 @@ test.describe('the page is its HTML', () => {
       await page.goto(path);
       await expectText(page);
       await expectPictures(page);
+      await expectNoDeadButtons(page);
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(
         'Zack Kralec',
       );
@@ -841,7 +853,6 @@ test.describe('the page is its HTML', () => {
         ['Sinclair', 'Associate Development Engineer', 'From January 2027'],
         [
           'Resource Management Concepts',
-      await expectNoDeadButtons(page);
           'Information Technology Intern, then Corporate IT Analyst',
           '2025–2026',
         ],
